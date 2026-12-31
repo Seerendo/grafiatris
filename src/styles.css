@@ -1,0 +1,287 @@
+@import "@fontsource/outfit/latin-ext-400.css";
+@import "@fontsource/outfit/latin-ext-500.css";
+@import "@fontsource/outfit/latin-ext-600.css";
+@import "@fontsource/literata/latin-ext-400.css";
+@import "@fontsource/literata/latin-ext-400-italic.css";
+@import "@fontsource/literata/latin-ext-600.css";
+@import "@fontsource/literata/latin-ext-700.css";
+@import "tailwindcss";
+
+/*
+ * Little room: a narrow window or phone (measured on the nearest @container) or a very low screen.
+ */
+
+@custom-variant short (@media (max-height: 600px));
+
+@custom-variant compact {
+  @container (width < 40rem) {
+    @slot;
+  }
+  @media (height < 32rem) {
+    @slot;
+  }
+}
+
+@theme {
+  --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Literata", "Iowan Old Style", Palatino, Georgia, serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --color-bg: #0d1117;
+  --color-surface: #151b23;
+  --color-elevated: #212830;
+  --color-inset: #010409;
+  --color-fg: #e6edf3;
+  --color-muted: #9aa2ab;
+  --color-faint: #6e7681;
+  --color-line: #30363d;
+  --color-accent: #58a6ff;
+  --color-accent-fg: #04101f;
+  --color-danger: #ff7b72;
+  --color-mark: #93c5fd;
+
+  --radius-sm: 0.125rem;
+  --radius-md: 0.25rem;
+  --radius-lg: 0.375rem;
+  /* That of `rounded`: what is pointed at in a list follows the corners of its box. */
+  --radius: var(--radius-sm);
+  /* The large ones are those of the theme too: with straight corners, no box is round. */
+  --radius-xl: var(--radius-lg);
+  --radius-2xl: var(--radius-lg);
+}
+
+html {
+  color-scheme: dark;
+}
+
+/* The same fonts and corners, on paper. */
+html[data-tone="light"] {
+  color-scheme: light;
+  --color-bg: #f6f8fa;
+  --color-surface: #ffffff;
+  --color-elevated: #e4e9ef;
+  --color-inset: #eef1f5;
+  --color-fg: #1f2328;
+  --color-muted: #545d68;
+  --color-faint: #6e7781;
+  --color-line: #cfd6de;
+  --color-accent: #0860ca;
+  --color-accent-fg: #ffffff;
+  --color-danger: #c0222c;
+  --color-mark: #2f81f7;
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+  }
+
+  /* Text and cursors in both layouts: reading text remains selectable; use arrow by default, text caret in inputs and pointer for actions. Buttons, menus and draggable controls do not select text on click. */
+  body {
+    margin: 0;
+    background: var(--color-bg);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    cursor: default;
+    caret-color: transparent;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button,
+  [role="button"],
+  [role="menuitem"],
+  [role="tab"],
+  [role="switch"],
+  [role="checkbox"],
+  [role="radio"],
+  select,
+  [draggable="true"],
+  svg {
+    user-select: none;
+  }
+
+  input,
+  textarea,
+  [contenteditable="true"],
+  [contenteditable=""] {
+    user-select: text;
+    caret-color: auto;
+    cursor: text;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="range"],
+  input[type="color"],
+  input[type="file"],
+  input[type="submit"],
+  input[type="button"],
+  select {
+    caret-color: transparent;
+    cursor: pointer;
+  }
+
+  input:disabled,
+  textarea:disabled,
+  input:read-only:not([type="checkbox"]):not([type="radio"]),
+  textarea:read-only {
+    caret-color: transparent;
+    cursor: default;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="menuitem"],
+  [role="tab"],
+  [role="switch"],
+  [role="checkbox"],
+  [role="radio"],
+  a[href],
+  label[for],
+  summary {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--color-accent) 35%, transparent);
+    color: var(--color-fg);
+  }
+}
+
+/* Text inputs use the caret without focus rings or highlighted borders. Other controls retain keyboard focus rings. */
+input:not(
+    [type="checkbox"],
+    [type="radio"],
+    [type="range"],
+    [type="color"],
+    [type="file"],
+    [type="submit"],
+    [type="button"]
+  ):is(:focus, :focus-visible),
+textarea:is(:focus, :focus-visible),
+[contenteditable]:is(:focus, :focus-visible),
+select:is(:focus, :focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+
+  select {
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Select renders its own arrow. */
+  select::picker-icon {
+    display: none;
+  }
+
+  ::picker(select) {
+    margin-block: 6px;
+    border: 1px solid var(--color-line);
+    border-radius: 14px;
+    background: var(--color-surface);
+    color: var(--color-fg);
+    padding: 4px;
+    box-shadow: 0 18px 40px rgb(0 0 0 / 0.35);
+  }
+
+  select option {
+    border-radius: 10px;
+    padding: 0.55rem 0.75rem;
+    font-size: 0.875rem;
+    cursor: pointer;
+  }
+
+  /* The background of the one pointed at does not touch that of the chosen one. */
+  select option:not(:first-child) {
+    margin-top: 3px;
+  }
+
+  select option:is(:hover, :focus, :focus-visible) {
+    background: var(--color-elevated);
+    outline: none;
+  }
+
+  select option:checked {
+    color: var(--color-accent);
+  }
+
+  select option::checkmark {
+    display: none;
+  }
+
+  select option:disabled {
+    color: var(--color-faint);
+    cursor: default;
+  }
+}
+
+/* What is printed: paper, whatever the theme. */
+.pdf-sheet {
+  width: 720px;
+  background: #ffffff;
+  color: #1c140e;
+  padding: 28px 32px 48px;
+  --color-bg: #ffffff;
+  --color-surface: #ffffff;
+  --color-elevated: #f4efe6;
+  --color-inset: #f7f4ee;
+  --color-fg: #1c140e;
+  --color-muted: #5c5146;
+  --color-faint: #7d7368;
+  --color-line: #e6dccf;
+  --color-accent: #7a2e1f;
+  --color-accent-fg: #fff8ef;
+  --color-danger: #9b2c2c;
+  font-family: Literata, Palatino, Georgia, serif;
+}
+
+/*
+ * A column of a table that stays in sight (TableView.tsx): what scrolls under it must not show
+ * through, so the tint of its row goes over a background of its own.
+ */
+.pinned-cell {
+  z-index: 5;
+  background: linear-gradient(var(--row-tint, transparent) 0 0), var(--color-surface);
+}
+tr:hover > td.pinned-cell {
+  --row-tint: color-mix(in srgb, var(--color-elevated) 60%, transparent);
+}
+tr[aria-selected="true"] > td.pinned-cell {
+  --row-tint: color-mix(in srgb, var(--color-accent) 15%, transparent);
+}
+tr[data-lit] > td.pinned-cell {
+  --row-tint: color-mix(in srgb, var(--color-accent) 30%, transparent);
+}
+.pinned-cell[data-pinned="last"] {
+  box-shadow: 1px 0 0 var(--color-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

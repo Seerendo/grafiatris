@@ -1,0 +1,403 @@
+import { randomInt, randomUUID } from "node:crypto";
+import { hashPassword } from "better-auth/crypto";
+import { LOGIN, mailOf, type Me } from "@/domain/accounts";
+import { ROLES, type RoleId } from "@/domain/permissions";
+import type { Sql } from "@/lib/db";
+import { logActivity } from "@/server/audit";
+import { endSessions, requirePerson, type Person } from "@/server/session";
+
+/**
+ * Accounts, centres and who does what in each one (docs/ACCESS.md). Two powers that nobody holds
+ * together: whoever runs the installation makes accounts and centres and names the first director
+ * of each; the direction says who works there and as what. Neither sees a patient, and nobody
+ * gives a role to themselves.
+ */
+export class AccountError extends Error {}
+type In<Input> = (context: { sql: Sql; person: Person }, input: Input) => Promise<object>;
+
+function door<Input>(allowed: (person: Person, input: Input) => boolean, run: In<Input>) {
+  return async ({ context, data }: { context: { userId: string }; data: Input }) => {
+    try {
+      const opened = await requirePerson(context.userId);
+      if (!allowed(opened.person, data)) throw new AccountError("Tu rol no permite hacer esto.");
+      return { ok: true as const, ...(await run(opened, data)) };
+    } catch (error) {
+      if (error instanceof AccountError) return { ok: false as const, error: error.message };
+      if (error instanceof Error && error.name === "UnauthorizedError") throw error;
+      if (/apart:/.test(String((error as Error)?.message)))
+        return {
+          ok: false as const,
+          error: "Quien administra la instalación no puede tener un rol en un centro.",
+        };
+      console.error("[accounts]", error instanceof Error ? error.message : "error");
+      return { ok: false as const, error: "No se pudo completar." };
+    }
+  };
+}
+/** The type of what is answered, kept through the door. */
+type Run<Input, Output extends object> = (
+  context: { sql: Sql; person: Person },
+  input: Input,
+) => Promise<Output>;
+type Said<Output> = ({ ok: true } & Output) | { ok: false; error: string };
+type Door<Input, Output> = (call: {
+  context: { userId: string };
+  data: Input;
+}) => Promise<Said<Output>>;
+
+/** For whoever runs the installation. */
+export const adminDoor = <Input, Output extends object>(run: Run<Input, Output>) =>
+  door<Input>((person) => person.admin, run) as Door<Input, Output>;
+/** For the direction of the centre that is told. */
+export const directorDoor = <Input extends { orgId: string }, Output extends object>(
+  run: Run<Input, Output>,
+) =>
+  door<Input>(
+    (person, { orgId }) => person.roles.get(orgId)?.includes("director") === true,
+    run,
+  ) as Door<Input, Output>;
+
+const by = ({ id, name, login }: Person) => ({ actorId: id, actorName: name || login });
+
+export async function meOf(sql: Sql, person: Person): Promise<Me> {
+  const mine = [...person.roles].filter(([, roles]) => roles.includes("director"));
+  const names = mine.length
+    ? await sql<{ id: string; name: string }>`
+        select id, name from app_org
+        where id = any(string_to_array(${mine.map(([id]) => id).join("\n")}, E'\\n'))
+        order by lower(name)`
+    : [];
+  return {
+    id: person.id,
+    name: person.name,
+    login: person.login,
+    admin: person.admin,
+    mustChange: person.mustChange,
+    works: person.roles.size > 0,
+    directs: names,
+  };
+}
+
+// Without those that are taken for another.
+const LETTERS = "abcdefghjkmnpqrstuvwxyz23456789";
+/** To come in once, and choose another: some 99 bits. */
+export const passwordForOnce = (): string =>
+  Array.from({ length: 4 }, () =>
+    Array.from({ length: 5 }, () => LETTERS[randomInt(LETTERS.length)]).join(""),
+  ).join("-");
+
+export async function makeAccount(
+  sql: Sql,
+  { name, login, password }: { name: string; login: string; password: string },
+): Promise<string> {
+  const id = randomUUID();
+  await sql`insert into "user" (id, name, email, "emailVerified")
+    values (${id}, ${name}, ${mailOf(login)}, true)`;
+  await sql`insert into account (id, "accountId", "providerId", "userId", password, "updatedAt")
+    values (${randomUUID()}, ${id}, 'credential', ${id}, ${await hashPassword(password)}, now())`;
+  await sql`insert into app_person (user_id, login) values (${id}, ${login})`;
+  return id;
+}
+
+export async function createAccount(
+  { sql, person }: { sql: Sql; person: Person },
+  { name, login }: { name: string; login: string },
+) {
+  if (!LOGIN.test(login))
+    throw new AccountError("El usuario lleva entre 3 y 40 letras, números, puntos o guiones.");
+  const password = passwordForOnce();
+  const id = await sql.transaction(async (tx) => {
+    const [had] = await tx`select 1 from app_person where login = ${login}`;
+    if (had) throw new AccountError("Ese usuario ya existe.");
+    const made = await makeAccount(tx, { name, login, password });
+    await logActivity(tx, { ...by(person), area: "Cuentas", message: `Creó la cuenta ${login}` });
+    return made;
+  });
+  return { id, password };
+}
+
+const NOT_YOU = "Eso no se puede hacer con la propia cuenta.";
+async function accountOf(sql: Sql, userId: string) {
+  const [row] = await sql<{ login: string; name: string; active: boolean; admin: boolean }>`
+    select p.login, u.name, p.active,
+      exists (select 1 from app_admin a where a.user_id = p.user_id) as admin
+    from app_person p join "user" u on u.id = p.user_id where p.user_id = ${userId}`;
+  if (!row) throw new AccountError("Esa cuenta no está.");
+  return row;
+}
+
+export async function listAccounts({ sql }: { sql: Sql }) {
+  const accounts = await sql<{
+    id: string;
+    name: string;
+    login: string;
+    active: boolean;
+    admin: boolean;
+    mustChange: boolean;
+  }>`
+    select p.user_id as id, u.name, p.login, p.active, p.must_change as "mustChange",
+      exists (select 1 from app_admin a where a.user_id = p.user_id) as admin
+    from app_person p join "user" u on u.id = p.user_id order by lower(u.name), p.login`;
+  return { accounts };
+}
+
+export async function setActive(
+  { sql, person }: { sql: Sql; person: Person },
+  { userId, active }: { userId: string; active: boolean },
+) {
+  if (userId === person.id) throw new AccountError(NOT_YOU);
+  const { login } = await accountOf(sql, userId);
+  await sql`update app_person set active = ${active} where user_id = ${userId}`;
+  if (!active) await endSessions(sql, userId);
+  await logActivity(sql, {
+    ...by(person),
+    area: "Cuentas",
+    message: `${active ? "Activó" : "Desactivó"} la cuenta ${login}`,
+  });
+  return {};
+}
+
+/**
+ * Whoever sets the password of somebody could come in as them: until a director says that it is
+ * them, the account has none of its roles.
+ */
+export async function resetPassword(
+  { sql, person }: { sql: Sql; person: Person },
+  { userId }: { userId: string },
+) {
+  if (userId === person.id) throw new AccountError(NOT_YOU);
+  const { login } = await accountOf(sql, userId);
+  const password = passwordForOnce();
+  const hash = await hashPassword(password);
+  await sql.transaction(async (tx) => {
+    await tx`update app_org_member set held_at = now()
+      where user_id = ${userId} and held_at is null`;
+    await tx`update account set password = ${hash}, "updatedAt" = now()
+      where "userId" = ${userId} and "providerId" = 'credential'`;
+    await tx`update app_person set must_change = true where user_id = ${userId}`;
+    await endSessions(tx, userId);
+    const centres = await tx<{ org: string }>`
+      select distinct org_id as org from app_org_member where user_id = ${userId}`;
+    const message = `Restableció la contraseña de ${login}`;
+    await logActivity(tx, { ...by(person), area: "Cuentas", message });
+    for (const { org } of centres)
+      await logActivity(tx, {
+        ...by(person),
+        orgId: org,
+        area: "Equipo",
+        message: `${message}: sus roles esperan confirmación`,
+      });
+  });
+  return { password };
+}
+
+export async function setAdmin(
+  { sql, person }: { sql: Sql; person: Person },
+  { userId, admin }: { userId: string; admin: boolean },
+) {
+  if (userId === person.id) throw new AccountError(NOT_YOU);
+  const { login } = await accountOf(sql, userId);
+  if (admin)
+    await sql`insert into app_admin (user_id, granted_by) values (${userId}, ${person.id})
+      on conflict (user_id) do nothing`;
+  else await sql`delete from app_admin where user_id = ${userId}`;
+  await logActivity(sql, {
+    ...by(person),
+    area: "Cuentas",
+    message: admin
+      ? `Dio a ${login} la administración de la instalación`
+      : `Quitó a ${login} la administración de la instalación`,
+  });
+  return {};
+}
+
+/** The centres, and who directs each one: an account that is on, and does not wait for anybody. */
+const DIRECTS = `exists (select 1 from app_org_member m join app_person p on p.user_id = m.user_id
+  where m.org_id = o.id and m.role_id = 'director' and m.held_at is null and p.active)`;
+export async function listCentres({ sql }: { sql: Sql }) {
+  const centres = await sql.query<{
+    id: string;
+    name: string;
+    parent: string | null;
+    directors: string;
+    directed: boolean;
+  }>(`select o.id, o.name, o.parent_id as parent, ${DIRECTS} as directed,
+      coalesce((select string_agg(u.name, ', ' order by lower(u.name)) from app_org_member m
+        join "user" u on u.id = m.user_id
+        where m.org_id = o.id and m.role_id = 'director'), '') as directors
+    from app_org o order by lower(o.name)`);
+  return { centres };
+}
+
+async function insertCentre(sql: Sql, name: string, parentId: string | null): Promise<string> {
+  const id = randomUUID();
+  const [had] = await sql`select 1 from app_org
+    where parent_id is not distinct from ${parentId}::text and lower(name) = lower(${name})`;
+  if (had) throw new AccountError("Ya hay un centro con ese nombre.");
+  await sql`insert into app_org (id, name, parent_id) values (${id}, ${name}, ${parentId})`;
+  return id;
+}
+
+/** An institution. Those under it share its patients, so they are opened by its direction. */
+export async function createInstitution(
+  { sql, person }: { sql: Sql; person: Person },
+  { name }: { name: string },
+) {
+  const id = await insertCentre(sql, name, null);
+  await logActivity(sql, {
+    ...by(person),
+    orgId: id,
+    area: "Centros",
+    message: `Creó el centro ${name}`,
+  });
+  return { id };
+}
+
+export async function openBranch(
+  { sql, person }: { sql: Sql; person: Person },
+  { orgId, name }: { orgId: string; name: string },
+) {
+  const id = await sql.transaction(async (tx) => {
+    const made = await insertCentre(tx, name, orgId);
+    await tx`insert into app_org_member (org_id, user_id, role_id, granted_by)
+      values (${made}, ${person.id}, 'director', ${person.id})`;
+    await logActivity(tx, {
+      ...by(person),
+      orgId: made,
+      area: "Centros",
+      message: `Abrió el centro ${name}`,
+    });
+    return made;
+  });
+  return { id };
+}
+
+/** Only while nobody directs it: from then on, its direction names the others. */
+export async function nameDirector(
+  { sql, person }: { sql: Sql; person: Person },
+  { orgId, userId }: { orgId: string; userId: string },
+) {
+  if (userId === person.id) throw new AccountError(NOT_YOU);
+  const { login, active } = await accountOf(sql, userId);
+  if (!active) throw new AccountError("Esa cuenta está desactivada.");
+  await sql.transaction(async (tx) => {
+    const [org] = await tx`select id from app_org where id = ${orgId} for update`;
+    if (!org) throw new AccountError("Ese centro no está.");
+    const [{ directed }] = (await tx.query(
+      `select ${DIRECTS} as directed from app_org o where o.id = $1`,
+      [orgId],
+    )) as [{ directed: boolean }];
+    if (directed) throw new AccountError("Ese centro ya tiene dirección: ella nombra a las demás.");
+    await tx`insert into app_org_member (org_id, user_id, role_id, granted_by)
+      values (${orgId}, ${userId}, 'director', ${person.id})
+      on conflict (org_id, user_id, role_id)
+        do update set held_at = null, granted_by = excluded.granted_by, at = now()`;
+    await logActivity(tx, {
+      ...by(person),
+      orgId,
+      area: "Equipo",
+      message: `Dio la dirección a ${login}`,
+    });
+  });
+  return {};
+}
+
+export async function listStaff({ sql }: { sql: Sql }, { orgId }: { orgId: string }) {
+  const rows = await sql<{
+    id: string;
+    name: string;
+    login: string;
+    active: boolean;
+    role: RoleId;
+    held: boolean;
+  }>`
+    select m.user_id as id, u.name, p.login, p.active, m.role_id as role,
+      m.held_at is not null as held
+    from app_org_member m join "user" u on u.id = m.user_id
+    join app_person p on p.user_id = m.user_id
+    where m.org_id = ${orgId} order by lower(u.name), p.login, m.role_id`;
+  const staff = new Map<string, Omit<(typeof rows)[number], "role"> & { roles: RoleId[] }>();
+  for (const { role, ...one } of rows) {
+    const had = staff.get(one.id) ?? { ...one, roles: [] };
+    had.roles.push(role);
+    had.held ||= one.held;
+    staff.set(one.id, had);
+  }
+  return { staff: [...staff.values()] };
+}
+
+/** By the whole of their login: there is no list of everybody to look through. */
+export async function findAccount(
+  { sql }: { sql: Sql },
+  { login }: { orgId: string; login: string },
+) {
+  const [account] = await sql<{ id: string; name: string; login: string }>`
+    select p.user_id as id, u.name, p.login from app_person p join "user" u on u.id = p.user_id
+    where p.login = ${login.trim().toLowerCase()} and p.active
+      and not exists (select 1 from app_admin a where a.user_id = p.user_id)`;
+  if (!account) throw new AccountError("No hay ninguna cuenta activa con ese usuario.");
+  return { account };
+}
+
+/** All the roles of somebody in a centre, as they are to be. Confirms the ones that waited. */
+export async function setRoles(
+  { sql, person }: { sql: Sql; person: Person },
+  { orgId, userId, roles }: { orgId: string; userId: string; roles: readonly RoleId[] },
+) {
+  if (userId === person.id) throw new AccountError("Nadie se da ni se quita roles a sí mismo.");
+  const { login } = await accountOf(sql, userId);
+  await sql.transaction(async (tx) => {
+    await tx`delete from app_org_member where org_id = ${orgId} and user_id = ${userId}
+      and role_id <> all (string_to_array(${roles.join()}, ','))`;
+    for (const role of new Set(roles))
+      await tx`insert into app_org_member (org_id, user_id, role_id, granted_by)
+        values (${orgId}, ${userId}, ${role}, ${person.id})
+        on conflict (org_id, user_id, role_id)
+          do update set held_at = null, granted_by = excluded.granted_by, at = now()`;
+    await logActivity(tx, {
+      ...by(person),
+      orgId,
+      area: "Equipo",
+      message: roles.length
+        ? `Dejó a ${login} con: ${roles.map((id) => ROLES[id].name).join(", ")}`
+        : `Quitó a ${login} del centro`,
+    });
+  });
+  return {};
+}
+
+export async function listParts({ sql }: { sql: Sql }) {
+  return { parts: await sql<{ id: string; enabled: boolean }>`select id, enabled from app_part` };
+}
+export async function setPart(
+  { sql, person }: { sql: Sql; person: Person },
+  { id, enabled }: { id: string; enabled: boolean },
+) {
+  await sql`update app_part set enabled = ${enabled} where id = ${id}`;
+  await logActivity(sql, {
+    ...by(person),
+    area: "Partes",
+    message: `${enabled ? "Activó" : "Desactivó"} ${id}`,
+  });
+  return {};
+}
+
+export type Event = {
+  seq: number;
+  actor: string;
+  area: string;
+  outcome: "ok" | "denied";
+  message: string;
+  at: string;
+};
+/** What was done: in a centre for its direction, everywhere for whoever runs the installation. */
+export async function readActivity(sql: Sql, orgId: string | null, before?: number) {
+  const rows = await sql<Omit<Event, "at" | "seq"> & { at: unknown; seq: unknown }>`
+    select seq, actor_name as actor, area, outcome, message, at from audit_event
+    where (${orgId}::text is null or org_id = ${orgId}) and seq < ${before ?? 9e15}::bigint
+    order by seq desc limit 101`;
+  const events: Event[] = rows
+    .slice(0, 100)
+    .map((one) => ({ ...one, seq: Number(one.seq), at: new Date(one.at as string).toISOString() }));
+  return { events, more: rows.length > 100 };
+}

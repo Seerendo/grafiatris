@@ -1,0 +1,56 @@
+/**
+ * What may be done, and the roles that hold it. A role is of a person in one centre: there is none
+ * for all of them, and whoever runs the installation has no key of this list (docs/ACCESS.md).
+ */
+export const PERMISSION = {
+  /** To be of a centre: its name, its catalogues. Nothing of a patient. */
+  clinicUse: "clinic.use",
+  /** Who the patients are: their identification, and not what they have. */
+  clinicPatients: "clinic.patients",
+  clinicRegister: "clinic.register",
+  clinicAppoint: "clinic.appoint",
+  clinicNurse: "clinic.nurse",
+  clinicPractise: "clinic.practise",
+  clinicManage: "clinic.manage",
+  clinicSupervise: "clinic.supervise",
+  /** Who works in the centre, and as what. */
+  centreStaff: "centre.staff",
+} as const;
+export type PermissionKey = (typeof PERMISSION)[keyof typeof PERMISSION];
+
+export const ROLES = {
+  director: {
+    name: "Dirección",
+    keys: [PERMISSION.clinicUse, PERMISSION.clinicManage, PERMISSION.centreStaff],
+  },
+  registration: {
+    name: "Admisión",
+    keys: [
+      PERMISSION.clinicUse,
+      PERMISSION.clinicPatients,
+      PERMISSION.clinicRegister,
+      PERMISSION.clinicAppoint,
+    ],
+  },
+  nursing: {
+    name: "Enfermería",
+    keys: [PERMISSION.clinicUse, PERMISSION.clinicPatients, PERMISSION.clinicNurse],
+  },
+  medicine: {
+    name: "Medicina",
+    keys: [PERMISSION.clinicUse, PERMISSION.clinicPatients, PERMISSION.clinicPractise],
+  },
+  privacy: {
+    name: "Protección de datos",
+    keys: [PERMISSION.clinicUse, PERMISSION.clinicPatients, PERMISSION.clinicSupervise],
+  },
+} as const satisfies Record<string, { name: string; keys: readonly PermissionKey[] }>;
+
+export type RoleId = keyof typeof ROLES;
+export const ROLE_IDS = Object.keys(ROLES) as [RoleId, ...RoleId[]];
+export const isRole = (id: string): id is RoleId => Object.hasOwn(ROLES, id);
+
+/** What those roles hold together, in one centre. */
+export const keysOf = (roles: readonly string[]): PermissionKey[] => [
+  ...new Set(roles.filter(isRole).flatMap((id): readonly PermissionKey[] => ROLES[id].keys)),
+];

@@ -1,0 +1,45 @@
+# The browser tests, on their own data and ports: nothing here is a secret or a real person.
+#   docker compose -f docker-compose.test.yml up -d --build
+name: grafiatris-e2e
+
+services:
+  app:
+    build: .
+    image: grafiatris-app:e2e
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports: ["127.0.0.1:18090:8080"]
+    environment:
+      DATABASE_URL: postgres://grafiatris:grafiatris@postgres:5432/grafiatris
+      GRAFIATRIS_ADMIN_PASSWORD: Prueba-Local-2026
+      GRAFENO_URL: http://grafeno:7810
+      GRAFENO_TOKEN: only-for-the-browser-tests
+    volumes:
+      - secrets:/app/.data/secrets
+
+  postgres:
+    image: docker.io/library/postgres:16-alpine
+    environment:
+      POSTGRES_USER: grafiatris
+      POSTGRES_PASSWORD: grafiatris
+    ports: ["127.0.0.1:15433:5432"]
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U grafiatris"]
+      interval: 5s
+      retries: 20
+
+  grafeno:
+    build: ./docker/grafeno
+    image: grafiatris-grafeno
+    environment:
+      GRAFENO_TOKEN: only-for-the-browser-tests
+    volumes:
+      - grafeno:/data
+
+volumes:
+  postgres:
+  secrets:
+  grafeno:

@@ -1,0 +1,66 @@
+# Grafiatris: the application, its database, and Grafeno for who is whose.
+name: grafiatris
+
+services:
+  app:
+    build: .
+    image: grafiatris-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      # Only this machine: on a server, put a proxy with HTTPS in front.
+      - "${GRAFIATRIS_BIND:-127.0.0.1}:${GRAFIATRIS_PORT:-8090}:8080"
+    environment:
+      DATABASE_URL: postgres://grafiatris:${POSTGRES_PASSWORD:?set it in .env}@postgres:5432/grafiatris
+      GRAFIATRIS_URL: ${GRAFIATRIS_URL:-}
+      GRAFIATRIS_ADMIN_PASSWORD: ${GRAFIATRIS_ADMIN_PASSWORD:-}
+      GRAFIATRIS_AUTH_SECRET: ${GRAFIATRIS_AUTH_SECRET:-}
+      GRAFIATRIS_ENCRYPTION_KEY: ${GRAFIATRIS_ENCRYPTION_KEY:-}
+      GRAFIATRIS_ENCRYPTION_KEY_PREVIOUS: ${GRAFIATRIS_ENCRYPTION_KEY_PREVIOUS:-}
+      GRAFENO_URL: ${GRAFENO_URL-http://grafeno:7810}
+      GRAFENO_TOKEN: ${GRAFENO_TOKEN:?set it in .env}
+    volumes:
+      - secrets:/app/.data/secrets
+    networks: [front, data]
+    security_opt: ["no-new-privileges:true"]
+
+  postgres:
+    image: docker.io/library/postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: grafiatris
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    networks: [data]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U grafiatris"]
+      interval: 5s
+      retries: 20
+
+  # Only ids go there, and it is copied again if it is lost.
+  grafeno:
+    build: ./docker/grafeno
+    image: grafiatris-grafeno
+    restart: unless-stopped
+    environment:
+      GRAFENO_TOKEN: ${GRAFENO_TOKEN:?set it in .env}
+    volumes:
+      - grafeno:/data
+    networks: [data]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+networks:
+  front:
+  # No way out to the internet.
+  data:
+    internal: true
+
+volumes:
+  postgres:
+  secrets:
+  grafeno:

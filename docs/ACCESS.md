@@ -1,0 +1,45 @@
+# Who may see what
+
+There is no role for everything, and it is the database that refuses it, not only the screens.
+
+## Who there is
+
+| Who                       | Does                                                                 | Sees of a patient                                        |
+| ------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------- |
+| Runs the installation     | Accounts, centres, which parts are on, and the first direction       | **Nothing**, and cannot have a role in a centre          |
+| **Dirección** of a centre | Its team, its catalogues, its other centres, the log of what they do | Nothing, unless somebody else gives them another role    |
+| **Admisión**              | Persons, patients and appointments                                   | Who they are, and their appointments with the reason     |
+| **Enfermería**            | What is measured and handed out                                      | Who they are, the background and nursing                 |
+| **Medicina**              | Attentions, prescriptions, orders                                    | All of the clinical record                               |
+| **Protección de datos**   | Looks at who opened a patient                                        | Who they are, and who looked at them; not what they have |
+
+A role is **of a person in one centre**. Two roles in the same centre add up; one in a centre says nothing in another. The centres of
+one institution share the patients, since the patient is one.
+
+The keys of each role are in [`src/domain/permissions.ts`](../src/domain/permissions.ts). Everything of a patient goes through one
+door, [`src/server/clinic/door.ts`](../src/server/clinic/door.ts): is the part on, does this person have the key **in that centre**.
+
+## What keeps them apart
+
+- Whoever runs the installation has no role in any centre, and whoever has one does not run it: two triggers of
+  [`0001_core.sql`](../migrations/0001_core.sql) refuse it, even written by hand.
+- **Nobody gives a role to themselves**: neither by the screen, nor in the table.
+- From outside, a direction is given only to a centre that nobody directs. From then on it names the others.
+- **Whoever sets a password for somebody does not inherit what they see**: their roles wait until the direction of each centre
+  confirms them. Otherwise it would be the way for whoever runs the installation to come in as a physician.
+- Everything of it is in the log, which is only added to. Each direction sees that of its centre.
+- Who looked at a patient is written before they are shown.
+
+## What it does not stop
+
+- **Whoever has the server.** With the database and the file of the key, a record opens. Keep the key where whoever keeps the
+  copies does not reach, and few people with access to that machine.
+- **Two people who agree, or one with two accounts.** Making a centre's direction out of a second account of one's own is possible
+  only while the centre has none, and it stays in the log.
+- **Curiosity.** Whoever has Medicina in a centre may open any patient of the institution. It is written down, and nothing asks why
+  yet ([what is missing](DESIGN.md#before-the-first-real-patient)).
+
+## Sessions
+
+Twelve hours, and no longer by being used. Ten tries a minute on an account, sixty from an address. Turning an account off, or
+setting its password, ends its sessions at once.

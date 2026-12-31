@@ -1,0 +1,20 @@
+import assert from "node:assert/strict";
+import { globSync, readFileSync } from "node:fs";
+import { test } from "node:test";
+import { translate } from "../../src/domain/i18n.ts";
+
+/** What is the same in both languages, or is a name. */
+const SAME = new Set(["Total", "Color", "No", "Hospital", "Rectal", "General", "{0} min"]);
+
+test("everything the interface says is there in English", () => {
+  const missing = new Set<string>();
+  for (const file of globSync("src/**/*.{ts,tsx}")) {
+    if (/i18n/.test(file)) continue;
+    const text = readFileSync(file, "utf8");
+    for (const [, said] of text.matchAll(
+      /(?:\bt|AccountError|ClinicError)\(\s*"((?:[^"\\]|\\.)*)"/g,
+    ))
+      if (!SAME.has(said!) && translate("en", said!) === said) missing.add(said!);
+  }
+  assert.deepEqual([...missing], []);
+});

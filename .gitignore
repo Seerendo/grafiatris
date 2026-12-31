@@ -1,0 +1,12 @@
+node_modules/
+.data/
+.output/
+.nitro/
+.tanstack/
+.env
+.env.local
+*.log
+.claude/
+.codex/
+coverage/
+backups/
