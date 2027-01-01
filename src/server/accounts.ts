@@ -1,10 +1,12 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
+import { centreDetails, type CentreDetails } from "@/domain/centres";
 import { validTaxId } from "@/domain/clinic-papers";
 import { LOGIN, mailOf, type Me } from "@/domain/accounts";
 import { ROLES, type RoleId } from "@/domain/permissions";
 import type { Sql } from "@/lib/db";
 import { logActivity } from "@/server/audit";
+import { placeName, placesIn } from "@/server/clinic/ecuador-places";
 import { endSessions, requirePerson, type Person } from "@/server/session";
 
 /**
@@ -55,6 +57,13 @@ export const directorDoor = <Input extends { orgId: string }, Output extends obj
 ) =>
   door<Input>(
     (person, { orgId }) => person.roles.get(orgId)?.includes("director") === true,
+    run,
+  ) as Door<Input, Output>;
+
+/** For whoever gives a centre its data: the installation, or a direction. */
+export const centreDoor = <Input, Output extends object>(run: Run<Input, Output>) =>
+  door<Input>(
+    (person) => person.admin || [...person.roles.values()].some((all) => all.includes("director")),
     run,
   ) as Door<Input, Output>;
 
@@ -216,17 +225,24 @@ export async function listCentres({ sql }: { sql: Sql }) {
     directed: boolean;
     healthCode: string;
     taxId: string;
+    details: string;
   }>(`select o.id, o.name, o.parent_id as parent, coalesce(o.health_code, '') as "healthCode",
-      coalesce(o.tax_id, '') as "taxId", ${DIRECTS} as directed,
+      coalesce(o.tax_id, '') as "taxId", o.details, ${DIRECTS} as directed,
       coalesce((select string_agg(u.name, ', ' order by lower(u.name)) from app_org_member m
         join "user" u on u.id = m.user_id
         where m.org_id = o.id and m.role_id = 'director'), '') as directors
     from app_org o order by lower(o.name)`);
-  return { centres };
+  return {
+    centres: centres.map(({ details, ...one }) => ({ ...one, ...centreDetails(details) })),
+  };
 }
+/** The provinces of the country, or what is in one or in a canton. */
+export const listPlaces = async (_: unknown, { within }: { within: string }) => ({
+  places: placesIn(within),
+});
 
 /** What other systems know a centre by. Both may be said later. */
-export type CentreCodes = { healthCode: string; taxId: string };
+export type CentreCodes = { healthCode: string; taxId: string } & CentreDetails;
 async function codesOf(sql: Sql, given: CentreCodes, id?: string) {
   const healthCode = given.healthCode.replace(/\s/g, "").toUpperCase() || null;
   const taxId = given.taxId.replace(/[\s-]/g, "") || null;
@@ -237,22 +253,29 @@ async function codesOf(sql: Sql, given: CentreCodes, id?: string) {
   const [had] = await sql`select 1 from app_org
     where health_code = ${healthCode}::text and id is distinct from ${id ?? null}::text`;
   if (had) throw new AccountError("Ese Unicódigo ya es de otro centro.");
-  return { healthCode, taxId };
+  const { entity, type, phone, street, place } = given;
+  if (place && !placeName(place)) throw new AccountError("Ese lugar no está en la lista.");
+  return {
+    healthCode,
+    taxId,
+    details: JSON.stringify({ entity, type, phone, street, place }),
+  };
 }
 
 export async function setCentreCodes(
   { sql, person }: { sql: Sql; person: Person },
   { orgId, ...given }: CentreCodes & { orgId: string },
 ) {
-  const { healthCode, taxId } = await codesOf(sql, given, orgId);
+  const { healthCode, taxId, details } = await codesOf(sql, given, orgId);
   const [org] = await sql<{ name: string }>`update app_org
-    set health_code = ${healthCode}, tax_id = ${taxId} where id = ${orgId} returning name`;
+    set health_code = ${healthCode}, tax_id = ${taxId}, details = ${details}
+    where id = ${orgId} returning name`;
   if (!org) throw new AccountError("Ese centro no está.");
   await logActivity(sql, {
     ...by(person),
     orgId,
     area: "Centros",
-    message: `Cambió los identificadores de ${org.name}: Unicódigo ${healthCode ?? "ninguno"}, RUC ${taxId ?? "ninguno"}`,
+    message: `Cambió los datos de ${org.name}: Unicódigo ${healthCode ?? "ninguno"}, RUC ${taxId ?? "ninguno"}`,
   });
   return {};
 }
@@ -263,13 +286,13 @@ async function insertCentre(
   parentId: string | null,
   given: CentreCodes,
 ): Promise<string> {
-  const { healthCode, taxId } = await codesOf(sql, given);
+  const { healthCode, taxId, details } = await codesOf(sql, given);
   const id = randomUUID();
   const [had] = await sql`select 1 from app_org
     where parent_id is not distinct from ${parentId}::text and lower(name) = lower(${name})`;
   if (had) throw new AccountError("Ya hay un centro con ese nombre.");
-  await sql`insert into app_org (id, name, parent_id, health_code, tax_id)
-    values (${id}, ${name}, ${parentId}, ${healthCode}, ${taxId})`;
+  await sql`insert into app_org (id, name, parent_id, health_code, tax_id, details)
+    values (${id}, ${name}, ${parentId}, ${healthCode}, ${taxId}, ${details})`;
   return id;
 }
 

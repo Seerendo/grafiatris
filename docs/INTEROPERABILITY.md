@@ -51,8 +51,8 @@ of `gender-identity`, which R4 keeps apart from `gender`.
 - **A passport** says the country that issued it: two countries may give the same number.
 - **Whoever shows nothing** has a provisional code made here, or the one of 17 characters they bring. Somebody unidentified is given one when they are saved, and keeps it when they are named.
 - **What was kept before** any of this was asked is left as it is, until somebody changes it.
-- **A professional** has their card, their licence and the account they come in with, all optional. Only who keeps the catalogue sees them.
-- **A centre** has the code of the health authority and its tax number, optional too. Whoever runs the installation writes them.
+- **A professional** has their card, their licence, their names apart, their sex, their degree with its number of SENESCYT and the account they come in with, all optional. Only who keeps the catalogue sees them.
+- **A centre** has the code of the health authority and its tax number, its network, its type, its telephone and its address, optional too. The list of types is a working one of the guide, and not official. Whoever runs the installation writes them.
 - **Urban parishes** are those of INEC. The list of limits of CONALI only has the seat of each canton: `parishOfLimits` gives it, and what was chosen stays.
 
 ## The record as a file
@@ -60,30 +60,34 @@ of `gender-identity`, which R4 keeps apart from `gender`.
 **Historia clínica → Exportar → Descargar archivo** gives one `Bundle` of type `collection`, with all the attentions that ended and not only
 the hundred that the screen shows. A draft is not in it.
 
-| Here                                    | In FHIR                                                                                                     |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Patient                                 | `Patient`: documents, number of the record, address by INEC, ethnicity, disability, contacts                |
-| Insurance                               | `Coverage`                                                                                                  |
-| Centre, professional                    | `Organization`, `Practitioner`                                                                              |
-| Attention, medical or of nursing        | `Encounter`, and a `Composition` with the note as it is read                                                |
-| Diagnosis                               | `Condition`, with its code of ICD-10                                                                        |
-| What was measured                       | `Observation`, with LOINC and UCUM                                                                          |
-| Prescription; orders and referrals      | `MedicationRequest`; `ServiceRequest`                                                                       |
-| Procedure of nursing; what it hands out | `Procedure`; `SupplyDelivery`                                                                               |
-| Background                              | `AllergyIntolerance`, `Condition`, `Procedure`, `MedicationStatement`, `FamilyMemberHistory`, `Observation` |
+| Here                                    | In FHIR                                                                                                                                                                                                |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Patient                                 | `Patient`: documents, number of the record, both surnames, social name, sex of the document and gender identity, address by INEC and its zone, ethnicity, disability, priority groups, death, contacts |
+| Insurance                               | `Coverage`, with the membership number                                                                                                                                                                 |
+| Centre, professional                    | `Organization` (network, type, telephone, address); `Practitioner` (surnames, sex, degree), and `PractitionerRole` with the specialty                                                                  |
+| Room of the appointment                 | `Location`                                                                                                                                                                                             |
+| Attention, medical or of nursing        | `Encounter`, and a `Composition` with the note as it is read                                                                                                                                           |
+| Diagnosis                               | `Condition`, with its code of ICD-10, how bad it is and since when                                                                                                                                     |
+| What was measured                       | `Observation`, with LOINC and UCUM                                                                                                                                                                     |
+| Prescription; orders and referrals      | `MedicationRequest`, with its code of ATC when it is written; `ServiceRequest`                                                                                                                         |
+| Procedure of nursing; what it hands out | `Procedure`; `SupplyDelivery`                                                                                                                                                                          |
+| Background                              | `AllergyIntolerance`, `Condition`, `Procedure`, `MedicationStatement`, `FamilyMemberHistory`, `Observation`                                                                                            |
 
 How it decides:
 
 - **Nothing is made up.** What has no code goes with its words; what is not known is said not to be (`data-absent-reason`). A date of birth worked out from an age goes as its year.
-- **A profile is only claimed by what fulfils it.** A diagnosis without a code, and a health problem written by hand, go as plain FHIR: the guide asks both for ICD-10. So does an allergy: the guide asks
-  whether it is of food, of a medicine, of the surroundings or biological, which is not asked here.
+- **What the guide asks for is asked here.** What an allergy is to, and the code of ICD-10 of a health problem or a past illness, have to be said to add one. The rest is optional: risk and reaction of an
+  allergy, since when (a year, a month or a day), how bad, ATC.
+- **A profile is only claimed by what fulfils it.** What was written before those were asked, and what is written without a list of ICD-10 loaded, goes as plain FHIR, and the screen says how many there are.
+- **The priority groups** are of three kinds: those that follow from the age and the disability, those the desk writes (deprived of liberty, migrant, disaster), and those of health that only who
+  cares for them writes, in the background (pregnancy, catastrophic illness, violence).
 - **Who has no identifier is only named.** A centre without its code or tax number, or a professional without a licence or a valid card linked to their account, goes as a name.
   The screen says which ones after the download, for them to be completed.
 - **A card that the guide refuses** (wrong, or with a third digit over 5) goes as a document without authority.
 - **The same thing has the same identifier each time**, so whoever receives a record twice can tell.
 - **Whether a prescription is still taken is not known here**, so its status is `unknown`.
-- **Both surnames go together**: they are written in one field, and splitting them would be guessing.
-- **One code of SNOMED CT**, that of no known allergies, because the guide asks for it. Nothing else depends on SNOMED.
+- **Which surname is the first** is said when they were written apart. Of whoever was registered before, both go together: splitting them would be guessing.
+- **Four codes of SNOMED CT**: that of no known allergies, because the guide asks for it, and the three that FHIR takes for mild, moderate and severe. Nothing else depends on SNOMED.
 
 What does not go out: the persons of the family (father, mother, spouse), who are other people with a record of their own; occupation, education and religion; the appointments;
 what each thing said before it was corrected; and who looked at the patient.
@@ -117,4 +121,8 @@ of what this note says: no text for people in each resource, and what goes with 
 2. **A door for other systems**, with its own keys and log: to send an attention, and to ask for one.
 3. **Duplicates** between systems. Joining two records is always approved by a person.
 4. **Reading** a file of another system.
-5. **Asking what an allergy is of**, so it follows the guide.
+5. **The parts of the guide whose module does not exist here**: laboratory (`LaboratoryResult`, `LaboratoryReport`, `Specimen`), `Immunization`, `HealthcareService` and `Provenance`. What a physician
+   copies of a result goes as an `Observation` with its words.
+
+One thing is a question for the guide and not for here: it refuses an identity card whose third digit is over 5. Such a card is still taken, so that nobody is left without being registered, and goes
+out as a document without authority.

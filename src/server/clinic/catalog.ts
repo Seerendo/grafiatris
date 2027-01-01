@@ -136,12 +136,26 @@ export async function readCatalog(
     items: keeps
       ? items
       : items.map((one) => {
-          const { card: _card, licence: _licence, accountId: _account, ...details } = one.details;
+          const details = { ...one.details };
+          for (const key of OUTSIDE) delete details[key];
           return { ...one, details };
         }),
     required: await requiredOf(context.sql, centre.institution),
   };
 }
+
+/** Who a professional is for other systems. */
+const OUTSIDE = [
+  "card",
+  "licence",
+  "accountId",
+  "given",
+  "family",
+  "family2",
+  "sex",
+  "degree",
+  "degreeNumber",
+] as const satisfies readonly (keyof CatalogDetails)[];
 
 /** What an institution asks of every patient, besides their identification. */
 export async function requiredOf(sql: Sql, institution: string): Promise<string[]> {
@@ -318,6 +332,12 @@ async function cleaned(
     if (card && !validCard(card)) throw new ClinicError("La cédula no es válida.");
     if (card) details.card = card;
     if (given.licence) details.licence = given.licence;
+    if (Boolean(given.given) !== Boolean(given.family))
+      throw new ClinicError("Escribe los nombres y el primer apellido, o ninguno de los dos.");
+    for (const key of ["given", "family", "degree", "degreeNumber"] as const)
+      if (given[key]) details[key] = given[key];
+    if (given.family && given.family2) details.family2 = given.family2;
+    if (given.sex) details.sex = given.sex;
     if (given.accountId) {
       const [member] = await sql`select 1 from app_org_member
         where org_id = ${org} and user_id = ${given.accountId}`;

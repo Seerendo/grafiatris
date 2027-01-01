@@ -367,6 +367,20 @@ test("they come and are seen, do not come, or it is cancelled", async () => {
     booking({ patientId: person }),
     /todavía no es paciente/,
   );
+  // Nor is there one for who has died.
+  const gone = randomUUID();
+  await good("ada", "saveClinicPatient", {
+    id: gone,
+    orgId: "norte",
+    given: "Nemo",
+    family: "Ausente",
+    sex: "unknown",
+    born: null,
+    documents: [{ type: "national", number: card("gone") }],
+    more: { dead: "yes" },
+    sure: true,
+  });
+  await bad("ada", "saveClinicAppointment", booking({ patientId: gone }), /fallecido/);
 });
 
 test("whoever gives appointments in another institution does not see those of this one", async () => {

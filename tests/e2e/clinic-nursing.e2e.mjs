@@ -82,7 +82,7 @@ describe("clinic nursing", { timeout: 300_000 }, () => {
     await button("Nuevo paciente").first().click();
     const patient = page.locator('[data-ui="clinic-patient-form"]:visible');
     await patient.getByLabel("Nombres").fill("Elsa");
-    await patient.getByLabel("Apellidos").fill("Ficticia");
+    await patient.getByLabel("Primer apellido").fill("Ficticia");
     await patient.getByLabel("Número").fill(card("EN1"));
     await pane("Datos de nacimiento", patient);
     await patient.getByLabel("Fecha de nacimiento").fill("05/03/1990");
@@ -299,7 +299,7 @@ describe("clinic nursing", { timeout: 300_000 }, () => {
     await seen.getByRole("button", { name: "Nuevo paciente" }).click();
     const box = seen.locator('[data-ui="clinic-patient-form"]');
     await box.getByLabel("Nombres").fill("Nadie");
-    await box.getByLabel("Apellidos").fill("Todavía");
+    await box.getByLabel("Primer apellido").fill("Todavía");
     await box.getByLabel("Número").fill(card("EN2"));
     await box.getByRole("button", { name: "Guardar", exact: true }).click();
     const nursing = only.locator('[data-ui="clinic-nursing"]:visible');

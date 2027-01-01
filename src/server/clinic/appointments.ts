@@ -16,6 +16,7 @@ import {
   type Slot,
 } from "@/domain/clinic-agenda";
 import type { ClinicCentre } from "@/domain/clinic";
+import { isDead } from "@/domain/clinic-fields";
 import { PERMISSION } from "@/domain/permissions";
 import type { Sql } from "@/lib/db";
 import { catalogOf } from "./catalog";
@@ -302,6 +303,7 @@ export async function saveAppointment(context: ClinicContext, input: Appointment
     throw new ClinicError("Ese paciente es de otra institución.");
   if (patient.number === null)
     throw new ClinicError("Esa persona todavía no es paciente: regístrala primero.");
+  if (isDead(patientOf(patient))) throw new ClinicError("Ese paciente consta como fallecido.");
   const { id, version, orgId, serviceId, professionalId, roomId, visitId, minutes, start } = input;
   const items = await catalogOf(sql, centre);
   const chosen = (kind: CatalogItem["kind"], wanted: string | undefined) =>

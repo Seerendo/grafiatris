@@ -46,6 +46,12 @@ const itemShape = z.object({
       zone: z.string().max(80).optional(),
       card: text(20).optional(),
       licence: text(40).optional(),
+      given: text(120).optional(),
+      family: text(120).optional(),
+      family2: text(60).optional(),
+      sex: z.enum(["female", "male", "other"]).optional(),
+      degree: text(120).optional(),
+      degreeNumber: text(40).optional(),
       accountId: id.optional(),
       minutes: z.number().int().min(5).max(720).optional(),
     })

@@ -12,8 +12,8 @@ What is in place, what it protects from, and what it does not. Who may see what 
 - **They are found without their name being written**: by a keyed digest (HMAC-SHA-256) of each word and document, different in each institution.
 
 **What is not sealed**, and whoever has the database can read: that a patient exists and the number of their record; with which centre, service and professional they had an appointment or an
-attention, when, and how it ended; what nursing attended them for; who is family of whom, by their ids; the log of accesses; the accounts; and the catalogues, with the card and the licence
-of the professionals.
+attention, when, and how it ended; what nursing attended them for; who is family of whom, by their ids; the log of accesses; the accounts; and the catalogues, with the card, the licence,
+the sex and the degree of the professionals.
 
 ## Who opens it
 
@@ -32,8 +32,8 @@ of the professionals.
 - **Only who may read a record exports it**: Medicina, with the same reason.
 - **The file is not encrypted**, and the screen says so before. Out of here, whoever has it can read it: it is to be sent by a channel that protects it, and deleted afterwards.
 - Its name has the number of the record, and not the name of the patient.
-- **It is marked as restricted** (`R` of HL7). So are, one by one, the attentions with a diagnosis of mental health, HIV or violence, by their code of ICD-10; contraceptives; sexual and
-  reproductive background; and the gender identity. What a note says in its own words is not recognised: that is why the whole is marked.
+- **It is marked as restricted** (`R` of HL7). So are, one by one, the attentions with a diagnosis of mental health, HIV or violence, by their code of ICD-10, and the same in the background; contraceptives; sexual and
+  reproductive background; and who the patient is, when it says a gender identity or that they are a victim of violence, have a catastrophic illness, are deprived of liberty or are migrants. What a note says in its own words is not recognised: that is why the whole is marked.
 - **A professional goes with their licence**, and with their own card only when they have none.
 - The mark asks whoever receives it to take care. It does not force them.
 

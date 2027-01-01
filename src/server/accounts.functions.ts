@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { LONGEST_PASSWORD, SHORTEST_PASSWORD, type Me } from "@/domain/accounts";
+import { ENTITIES, TYPES } from "@/domain/centres";
 import { ROLE_IDS } from "@/domain/permissions";
 import { storableText } from "@/domain/storable";
 import { authMiddleware } from "@/lib/auth/middleware";
@@ -108,12 +109,31 @@ export const centreList = createServerFn({ method: "GET" })
 const codes = {
   healthCode: z.string().trim().max(40).default(""),
   taxId: z.string().trim().max(40).default(""),
+  entity: z.enum(["", ...ENTITIES.map(([id]) => id)]).default(""),
+  type: z.enum(["", ...TYPES.map(([id]) => id)]).default(""),
+  phone: z.string().trim().max(60).transform(storableText).default(""),
+  street: z.string().trim().max(300).transform(storableText).default(""),
+  place: z
+    .string()
+    .regex(/^(\d\d){0,3}$/)
+    .default(""),
 };
 const centreShape = z.object({ name, ...codes });
 export const centreCreate = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => centreShape.parse(input))
   .handler(accounts.adminDoor(accounts.createInstitution));
+
+const placesShape = z.object({
+  within: z
+    .string()
+    .regex(/^(\d\d){0,2}$/)
+    .default(""),
+});
+export const centrePlaces = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => placesShape.parse(input))
+  .handler(accounts.centreDoor(accounts.listPlaces));
 
 const codesShape = z.object({ orgId: id, ...codes });
 export const centreCodes = createServerFn({ method: "POST" })

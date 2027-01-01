@@ -150,7 +150,8 @@ export function CareForm({
       Object.values(draft.organs).some((note) => !note.trim()) ||
       Object.values(draft.exam).some((one) => one.finding === "abnormal" && !one.note.trim()),
     results: written.results(draft.results).some((one) => !lineRight.results(one)),
-    diagnoses: Boolean(tooMany(draft.diagnoses)),
+    diagnoses:
+      Boolean(tooMany(draft.diagnoses)) || draft.diagnoses.some((one) => !lineRight.diagnosis(one)),
     prescription: written
       .prescription(draft.prescription)
       .some((one) => !lineRight.prescription(one)),

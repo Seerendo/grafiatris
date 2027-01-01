@@ -4,6 +4,8 @@ import {
   changeBackground,
   sameDiagnosis,
   tooMany,
+  validAtc,
+  validSince,
   type Background,
   type BackgroundChange,
   type CareData,
@@ -19,7 +21,7 @@ import { PERMISSION } from "@/domain/permissions";
 import type { Sql } from "@/lib/db";
 import { happened, waitingFor } from "./appointments";
 import { endOf, namer, notLate, patientIn } from "./attention";
-import { keepBackground, readBackground } from "./background";
+import { keepBackground, readBackground, requireBackground } from "./background";
 import { catalogOf } from "./catalog";
 import { ClinicError, ReasonNeeded, requireCentre, requireKey, wasSeen, wereSeen } from "./door";
 import type { ClinicContext } from "./door";
@@ -307,6 +309,11 @@ export async function saveCare(
   const now = Date.now();
   const end = endOf(input, now);
   const months = monthsOn(patientOf(patient).born, input.day);
+  const last = new Date(now + DAY_MS / 2).toISOString().slice(0, 10);
+  if (given.diagnoses.some((one) => one.since && !validSince(one.since, last)))
+    throw new ClinicError("Escribe desde cuándo como año, mes/año o día/mes/año.");
+  if (given.prescription.some((one) => one.atc && !validAtc(one.atc)))
+    throw new ClinicError("El código ATC no es válido.");
   if (given.takes.some((one) => !takeRight(one, months) || one.at > now + 5 * 60_000))
     throw new ClinicError("Revisa los signos vitales.");
   const items = await catalogOf(sql, centre, FROM);
@@ -367,6 +374,7 @@ export async function saveCare(
       },
     };
     const known = await readBackground(tx, key);
+    await requireBackground(tx, input.background, known.background, now);
     const background = changeBackground(
       known.background,
       input.background,

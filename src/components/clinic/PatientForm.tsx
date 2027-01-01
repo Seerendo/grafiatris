@@ -30,6 +30,8 @@ import {
   PATIENT_PANES,
   PERSON_PANES,
   saidOf,
+  SECOND,
+  surnames,
   validSaid,
   type PatientField,
 } from "@/domain/clinic-fields";
@@ -107,7 +109,7 @@ function wrongIn(
   for (const key of cardFaults(data, had)) wrong[key] = t(CARD_FAULT);
   if (data.unidentified) return wrong;
   if (!data.given.trim()) wrong.given = t("Escribe los nombres.");
-  if (!data.family.trim()) wrong.family = t("Escribe los apellidos.");
+  if (!surnames(data)[0].trim()) wrong.family = t("Escribe el primer apellido.");
   if (identified && !data.documents.some(({ number }) => number.trim()))
     wrong["number 0"] = t("Escribe el número, o marca «Paciente sin identificar».");
   return wrong;
@@ -151,7 +153,11 @@ const joined = (known: PatientData, written: PatientData): PatientData => {
     email: known.email || written.email,
     address: known.address || written.address,
     contacts: known.contacts.length ? known.contacts : written.contacts,
-    more: { ...written.more, ...known.more },
+    more: {
+      ...written.more,
+      ...(known.family ? { [SECOND]: "" } : {}),
+      ...known.more,
+    },
   };
 };
 
@@ -535,6 +541,12 @@ function Identity({
       documents: data.documents.map((one, index) => (index === at ? { ...one, ...change } : one)),
     });
   const required = !data.unidentified;
+  const [first, second] = surnames(data);
+  const named = (one: string, other: string) =>
+    set({
+      family: other ? `${one} ${other}` : one,
+      more: { ...data.more, [SECOND]: other },
+    });
   const [lands] = useState(countries);
   return (
     <>
@@ -550,12 +562,18 @@ function Identity({
             error={wrong.given}
           />
           <TextInput
-            label={t("Apellidos")}
+            label={t("Primer apellido")}
             required={required}
             most={120}
-            value={data.family}
-            onChange={(family) => set({ family })}
+            value={first}
+            onChange={(one) => named(one, second)}
             error={wrong.family}
+          />
+          <TextInput
+            label={t("Segundo apellido")}
+            most={60}
+            value={second}
+            onChange={(other) => named(first, other)}
           />
           <Field label={t("Sexo")}>
             <Select value={data.sex} onChange={(sex) => set({ sex: sex as Sex })}>

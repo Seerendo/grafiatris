@@ -10,8 +10,20 @@ export type PatientField = {
   key: string;
   label: string;
   /** `text` if it is not said. */
-  kind?: "text" | "catalog" | "day" | "number" | "tel" | "email" | "yes" | "percent" | "person";
+  kind?:
+    | "text"
+    | "catalog"
+    | "day"
+    | "number"
+    | "tel"
+    | "email"
+    | "yes"
+    | "percent"
+    | "person"
+    | "choice";
   catalog?: CatalogKind;
+  /** Of a `choice`: what may be said, and how it is called. */
+  choices?: readonly (readonly [id: string, name: string])[];
   /** The field its choices are of: the cantons of that province. */
   within?: string;
   most?: number;
@@ -52,6 +64,26 @@ const both =
 const represented = (data: PatientData) => child(data) || data.more.represented === "yes";
 const disabled = (data: PatientData) => data.more.disabled === "yes";
 const covered = (data: PatientData) => Boolean(data.more.insurance);
+const dead = (data: PatientData) => data.more.dead === "yes";
+
+/** As the document says it, which may not be who they are. */
+const RECORDED_SEXES = [
+  ["female", "Mujer"],
+  ["male", "Hombre"],
+] as const;
+export const IDENTITIES = [
+  ["woman", "Mujer"],
+  ["man", "Hombre"],
+  ["transwoman", "Mujer trans"],
+  ["transman", "Hombre trans"],
+  ["nonbinary", "No binario"],
+  ["other", "Otra"],
+  ["unsaid", "Prefiere no decirlo"],
+] as const;
+const ZONES = [
+  ["U", "Urbana"],
+  ["R", "Rural"],
+] as const;
 
 const place = (start: string, when: (data: PatientData) => boolean): readonly PatientField[] => [
   { key: `${start}Province`, label: "Provincia", kind: "catalog", catalog: "province", when },
@@ -93,6 +125,19 @@ export const PATIENT_PANES: readonly PatientPane[] = [
           { key: "suffix", label: "Sufijo", kind: "catalog", catalog: "suffix" },
           { key: "civil", label: "Estado civil", kind: "catalog", catalog: "civil" },
           { key: "paperExpires", label: "Vencimiento del documento", kind: "day" },
+        ],
+      },
+      {
+        name: "Identidad",
+        fields: [
+          { key: "socialName", label: "Nombre social", most: 120 },
+          {
+            key: "recordedSex",
+            label: "Sexo en el documento",
+            kind: "choice",
+            choices: RECORDED_SEXES,
+          },
+          { key: "identity", label: "Identidad de género", kind: "choice", choices: IDENTITIES },
         ],
       },
       {
@@ -142,6 +187,13 @@ export const PATIENT_PANES: readonly PatientPane[] = [
             when: both(foreign("nationality"), local("country")),
           },
           ...place("home", local("country")),
+          {
+            key: "zone",
+            label: "Zona de residencia",
+            kind: "choice",
+            choices: ZONES,
+            when: local("country"),
+          },
           { key: "district", label: "Barrio", most: 120 },
         ],
       },
@@ -248,11 +300,18 @@ export const PATIENT_PANES: readonly PatientPane[] = [
             kind: "catalog",
             catalog: "insurance",
           },
+          { key: "insuranceNumber", label: "Número de afiliación", most: 40, when: covered },
           {
             key: "insurance2",
             label: "Seguro de salud secundario",
             kind: "catalog",
             catalog: "insurance",
+          },
+          {
+            key: "insurance2Number",
+            label: "Número de afiliación del seguro secundario",
+            most: 40,
+            when: ({ more }) => Boolean(more.insurance2),
           },
           {
             key: "coverageSeen",
@@ -266,6 +325,21 @@ export const PATIENT_PANES: readonly PatientPane[] = [
             ["Tipo de identificación del titular", "Número de identificación del titular"],
             covered,
           ),
+        ],
+      },
+      {
+        name: "Atención prioritaria",
+        fields: [
+          { key: "deprived", label: "Privada de la libertad", kind: "yes" },
+          { key: "moving", label: "En movilidad humana", kind: "yes" },
+          { key: "disaster", label: "Víctima de un desastre", kind: "yes" },
+        ],
+      },
+      {
+        name: "Fallecimiento",
+        fields: [
+          { key: "dead", label: "Falleció", kind: "yes" },
+          { key: "died", label: "Fecha de fallecimiento", kind: "day", when: dead },
         ],
       },
       {
@@ -405,6 +479,17 @@ const OF_PERSON = new Set(
 /** Of what is required, what the form of a person can say. */
 export const ofPerson = (required: readonly string[]): string[] =>
   required.filter((key) => OF_PERSON.has(key));
+/** The second of their surnames: `family` is both, and this is where it ends. */
+export const SECOND = "family2";
+/** One and the other. Of whoever was written before they were told apart, all is in the first. */
+export function surnames({ family, more }: Pick<PatientData, "family" | "more">): [string, string] {
+  const second = more[SECOND] ?? "";
+  return second && family.endsWith(` ${second}`)
+    ? [family.slice(0, -second.length - 1), second]
+    : [family, ""];
+}
+export const isDead = dead;
+
 /** They were asked once. Whoever has them keeps them. */
 export const RETIRED: readonly string[] = [
   "ascription",
@@ -445,8 +530,12 @@ export function missingIn(data: PatientData, required: readonly string[]): strin
 }
 
 /** Whether what is written in a field is one of its kind. */
-export function validSaid({ kind }: PatientField, said: string): boolean {
+export function validSaid({ key, kind, choices }: PatientField, said: string): boolean {
   if (!said) return true;
+  if (kind === "choice") return Boolean(choices?.some(([id]) => id === said));
+  // Where they are it may be tomorrow already.
+  if (key === "died" && said > new Date(Date.now() + 43_200_000).toISOString().slice(0, 10))
+    return false;
   if (kind === "number") return /^\d{1,4}$/.test(said);
   if (kind === "percent") return /^\d{1,3}$/.test(said) && Number(said) <= 100;
   if (kind === "yes") return said === "yes";

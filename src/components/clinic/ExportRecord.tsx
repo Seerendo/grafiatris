@@ -8,7 +8,7 @@ import { exportClinicalRecord } from "@/server/clinic-care.functions";
 import type { FhirGaps } from "@/server/clinic/fhir";
 
 /** What whoever exports can have put right, in the words of where it is written. */
-const lacksOf = ({ paper, centres, professionals, diagnoses }: FhirGaps): string[] => [
+const lacksOf = ({ paper, centres, professionals, diagnoses, allergies }: FhirGaps): string[] => [
   ...(paper ? [t("El paciente no tiene un documento que otros sistemas reconozcan.")] : []),
   ...(centres.length ? [t("Centros sin Unicódigo ni RUC: {0}.", { 0: centres.join(", ") })] : []),
   ...(professionals.length
@@ -18,6 +18,7 @@ const lacksOf = ({ paper, centres, professionals, diagnoses }: FhirGaps): string
         }),
       ]
     : []),
+  ...(allergies ? [t("Alergias que no dicen a qué son: {0}.", { 0: allergies })] : []),
   ...(diagnoses ? [t("Diagnósticos sin código CIE-10: {0}.", { 0: diagnoses })] : []),
 ];
 

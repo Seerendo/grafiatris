@@ -17,10 +17,92 @@ export const { ids: BACKGROUNDS, names: BACKGROUND_NAMES } = pairs([
   ["habit", "Hábito"],
   ["family", "Antecedente familiar"],
   ["reproductive", "Salud sexual y reproductiva"],
+  ["priority", "Grupo de atención prioritaria"],
   ["other", "Otro"],
 ]);
 export type BackgroundKind = (typeof BACKGROUNDS)[number];
-export type BackgroundItem = {
+
+/** What an allergy is to, which is the first thing another system asks of it. */
+export const { ids: ALLERGENS, names: ALLERGEN_NAMES } = pairs([
+  ["medication", "Medicamento"],
+  ["food", "Alimento"],
+  ["environment", "Ambiente"],
+  ["biologic", "Producto biológico"],
+]);
+export type Allergen = (typeof ALLERGENS)[number];
+/** How much harm another contact may do. */
+export const { ids: RISKS, names: RISK_NAMES } = pairs([
+  ["low", "Bajo"],
+  ["high", "Alto"],
+  ["unable-to-assess", "No se puede valorar"],
+]);
+export type Risk = (typeof RISKS)[number];
+export const { ids: SEVERITIES, names: SEVERITY_NAMES } = pairs([
+  ["mild", "Leve"],
+  ["moderate", "Moderada"],
+  ["severe", "Grave"],
+]);
+export type Severity = (typeof SEVERITIES)[number];
+/** Those of article 35 of the Constitution of Ecuador that are of their health. */
+export const { ids: PRIORITY_GROUPS, names: PRIORITY_GROUP_NAMES } = pairs([
+  ["embarazada", "Mujer embarazada"],
+  ["enfermedad-catastrofica", "Enfermedad catastrófica o de alta complejidad"],
+  ["victima-violencia", "Víctima de violencia doméstica, sexual o maltrato infantil"],
+]);
+export type PriorityGroup = (typeof PRIORITY_GROUPS)[number];
+
+/** What each kind says besides its words. What was written before any of it has none. */
+export type BackgroundDetails = {
+  allergen?: Allergen;
+  risk?: Risk;
+  reaction?: string;
+  severity?: Severity;
+  /** Of ICD-10. */
+  code?: string;
+  /** Since when, as much as is known: a year, a month or a day. */
+  since?: string;
+  /** Of ATC: what the medicine is made of. */
+  atc?: string;
+  group?: PriorityGroup;
+};
+export type BackgroundDetail = keyof BackgroundDetails;
+export const DETAILS_OF: Record<BackgroundKind, readonly BackgroundDetail[]> = {
+  allergy: ["allergen", "risk", "reaction", "severity", "since"],
+  problem: ["code", "severity", "since"],
+  illness: ["code", "since"],
+  surgery: ["since"],
+  medicine: ["atc", "since"],
+  habit: [],
+  family: ["code"],
+  reproductive: [],
+  priority: ["group", "since"],
+  other: [],
+};
+/** Only what is of its kind, and is said. */
+export const detailsOf = (one: BackgroundDetails & { kind: BackgroundKind }): BackgroundDetails =>
+  Object.fromEntries(DETAILS_OF[one.kind].flatMap((key) => (one[key] ? [[key, one[key]]] : [])));
+
+/** A year, a month or a day, and none that is to come. */
+export const validSince = (said: string, today: string): boolean =>
+  /^(19|20)\d{2}(-(0[1-9]|1[0-2])(-\d{2})?)?$/.test(said) &&
+  (said.length < 10 || new Date(`${said}T00:00:00Z`).toJSON()?.startsWith(said) === true) &&
+  said <= today.slice(0, said.length);
+/** The one of a substance, or of its group where that is all there is. */
+export const validAtc = (code: string): boolean => /^[A-Z]\d{2}[A-Z]{2}(\d{2})?$/.test(code);
+/** What is wrong with what is added, if anything. */
+export function detailsFault(
+  one: BackgroundDetails & { kind: BackgroundKind },
+  today: string,
+): string | undefined {
+  if (one.kind === "allergy" && !one.allergen) return "Elige a qué es la alergia.";
+  if (one.kind === "priority" && !one.group) return "Elige el grupo de atención prioritaria.";
+  if (one.since && !validSince(one.since, today))
+    return "Escribe desde cuándo como año, mes/año o día/mes/año.";
+  if (one.atc && !validAtc(one.atc)) return "El código ATC no es válido.";
+  return undefined;
+}
+
+export type BackgroundItem = BackgroundDetails & {
   id: string;
   kind: BackgroundKind;
   text: string;
@@ -51,7 +133,13 @@ export const NO_BACKGROUND: Background = { allergies: null, blood: null, items: 
 export type BackgroundChange = {
   allergies?: AllergyAnswer;
   blood?: Blood;
-  add: { id: string; kind: BackgroundKind; text: string; note: string; relativeId?: string }[];
+  add: (BackgroundDetails & {
+    id: string;
+    kind: BackgroundKind;
+    text: string;
+    note: string;
+    relativeId?: string;
+  })[];
   end: { id: string; why: string }[];
 };
 export const allergiesOf = ({ items }: Background): BackgroundItem[] =>
@@ -77,11 +165,12 @@ export function changeBackground(
     // The same one sent twice is one.
     ...change.add
       .filter(({ id }) => !known.has(id))
-      .map(({ id, kind, text, note, relativeId }) => ({
+      .map(({ id, kind, text, note, relativeId, ...details }) => ({
         id,
         kind,
         text,
         note,
+        ...detailsOf({ kind, ...details }),
         relative: kind === "family" && relativeId ? relative(relativeId) : null,
         ...by,
       })),
@@ -220,6 +309,9 @@ export type Diagnosis = {
   turn: Turn;
   aim: Aim;
   course: Course;
+  severity?: Severity;
+  /** When it began, as much as is known. */
+  since?: string;
   note: string;
 };
 /** Medicine, dose, unit, route, how often and how long, each on its own. */
@@ -227,6 +319,8 @@ export type Prescribed = {
   id: string;
   /** What it is, with its strength and its form. */
   medicine: string;
+  /** What it is made of, by its code of ATC. */
+  atc?: string;
   dose: number;
   unit: string;
   route: Route;

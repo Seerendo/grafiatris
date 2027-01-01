@@ -336,7 +336,13 @@ test("without an appointment: a procedure or what is handed out, and nothing els
 test("somebody comes only to be measured, and what is always asked of them is kept", async () => {
   await bad("nora", "saveNursingRecord", attention({ reason: "vitals" }), /Faltan/);
   const background = (more: object) => ({ add: [], end: [], ...more });
-  const allergy = { id: randomUUID(), kind: "allergy", text: "Polen inventado", note: "" };
+  const allergy = {
+    id: randomUUID(),
+    kind: "allergy",
+    allergen: "environment",
+    text: "Polen inventado",
+    note: "",
+  };
   const measured = take({ pain: 4, oxygen: 95 }, { awareness: "alert", air: "room" });
   await good(
     "nora",

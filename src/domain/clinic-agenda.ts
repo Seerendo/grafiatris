@@ -73,6 +73,13 @@ export type CatalogDetails = {
   /** Of a professional, and only for who keeps the catalogue: who they are for other systems. */
   card?: string;
   licence?: string;
+  given?: string;
+  family?: string;
+  family2?: string;
+  sex?: "female" | "male" | "other";
+  /** What they studied, and the number SENESCYT gave it. */
+  degree?: string;
+  degreeNumber?: string;
   /** The account they come in with. */
   accountId?: string;
   hours?: Hours[];

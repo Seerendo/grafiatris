@@ -100,13 +100,23 @@ describe("accounts", { timeout: 300_000 }, () => {
     assert.equal(await tab(boss).getByRole("button", { name: "Dar la dirección" }).count(), 0);
     await shot(boss, "admin");
     // What other systems know it by, and what is wrong with it.
-    await tab(boss).getByRole("button", { name: "Identificadores" }).click();
-    await box.getByRole("heading", { name: "Identificadores del centro" }).waitFor();
+    await tab(boss).getByRole("button", { name: "Datos del centro" }).click();
+    await box.getByRole("heading", { name: "Datos del centro" }).waitFor();
     await box.getByLabel("Unicódigo").fill(`E2E-${mark}`.slice(0, 20));
     await box.getByLabel("RUC").fill("123");
     await box.getByRole("button", { name: "Guardar" }).click();
     await box.getByText("El RUC no es válido: revisa los 13 dígitos.").waitFor();
     await box.getByLabel("RUC").fill(`${card(mark)}001`);
+    for (const [label, name] of [
+      ["Red de salud", "Red Pública Integral de Salud"],
+      ["Tipología", "Centro de salud tipo C"],
+      ["Provincia", "Pichincha"],
+      ["Cantón", "Rumiñahui"],
+      ["Parroquia", "Sangolquí"],
+    ]) {
+      await box.getByLabel(label).click();
+      await boss.getByRole("option", { name }).first().click();
+    }
     await shot(boss, "codes");
     await box.getByRole("button", { name: "Guardar" }).click();
     await row(boss, centre)

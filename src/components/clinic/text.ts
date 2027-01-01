@@ -26,9 +26,9 @@ export const dayOf = (born: string): string =>
     year: "numeric",
   });
 
-export function ageText({ born, bornAbout }: PatientData): string {
+export function ageText({ born, bornAbout, more }: PatientData): string {
   if (!born) return t("Edad desconocida");
-  const { count, unit } = ageOn(born, today());
+  const { count, unit } = ageOn(born, (more.dead && more.died) || today());
   const age =
     unit === "y"
       ? count === 1
@@ -59,6 +59,10 @@ export const numberText = ({ number }: Pick<Patient, "number">): string =>
 /** What tells one patient from another in a list. */
 export const aboutOf = (patient: Patient): string =>
   [
+    ...(patient.more.socialName ? [t("Nombre social: {0}", { 0: patient.more.socialName })] : []),
+    ...(patient.more.dead
+      ? [patient.more.died ? t("Falleció el {0}", { 0: dayOf(patient.more.died) }) : t("Falleció")]
+      : []),
     ageText(patient),
     t(SEX_NAMES[patient.sex]),
     ...patient.documents.slice(0, 1).map(shortPaper),

@@ -369,10 +369,38 @@ test("a prescription says how much, of what and how often; what a patient had en
     }),
   );
   const add = [
-    { id: randomUUID(), kind: "allergy", text: "Alergia inventada", note: "Ronchas" },
-    { id: randomUUID(), kind: "problem", text: "Problema inventado", note: "" },
+    {
+      id: randomUUID(),
+      kind: "allergy",
+      allergen: "food",
+      text: "Alergia inventada",
+      note: "Ronchas",
+    },
+    { id: randomUUID(), kind: "problem", code: "B001", text: "Problema inventado", note: "" },
   ];
   const diagnoses = [diagnosis({ code: "A00" })];
+  // What the national guide asks of each of them (docs/INTEROPERABILITY.md).
+  for (const [said, wrong] of [
+    [{ kind: "allergy" }, /a qué es/],
+    [{ kind: "priority" }, /grupo/],
+    [{ kind: "problem" }, /CIE-10/],
+    [{ kind: "family", code: "Z999" }, /lista/],
+    [{ kind: "surgery", since: "2999" }, /desde cuándo/],
+    [{ kind: "surgery", since: "2020-02-31" }, /desde cuándo/],
+    [{ kind: "medicine", atc: "XX" }, /ATC/],
+  ] as const)
+    await bad(
+      "dora",
+      "saveCareRecord",
+      care({
+        background: {
+          allergies: "none",
+          add: [{ id: randomUUID(), text: "Algo", note: "", ...said }],
+          end: [],
+        },
+      }),
+      wrong,
+    );
   await good(
     "dora",
     "saveCareRecord",

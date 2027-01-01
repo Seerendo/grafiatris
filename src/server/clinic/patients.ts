@@ -17,6 +17,8 @@ import {
   missingIn,
   ofPerson,
   PATIENT_FIELDS,
+  SECOND,
+  surnames,
   saidOf,
   validSaid,
 } from "@/domain/clinic-fields";
@@ -63,12 +65,15 @@ export const patientOf = (row: Row): Patient => {
     updatedAt: Number(row.updated),
   };
 };
+/** How they want to be called, and that they are no longer alive. */
+const IN_LISTS: readonly string[] = ["socialName", "dead", "died"];
 /** In a list, who it is and how to call them. */
-export const shortPatient = (row: PatientRow): Patient => ({
-  ...patientOf(row),
+export const shortPatient = (row: PatientRow): Patient => shortOf(patientOf(row));
+const shortOf = (patient: Patient): Patient => ({
+  ...patient,
   address: "",
   contacts: [],
-  more: {},
+  more: Object.fromEntries(Object.entries(patient.more).filter(([key]) => IN_LISTS.includes(key))),
 });
 export const lines = (values: readonly string[]) => values.join("\n");
 
@@ -269,6 +274,8 @@ export async function savePatient(
       code: provisional.code,
     });
   const more = Object.fromEntries(Object.entries(given.more).filter(([, said]) => said));
+  // Without the first one, or said of other surnames, the second is none.
+  if (!surnames({ family: given.family, more })[1]) delete more[SECOND];
   const contacts = given.contacts.filter((one) => one.name || one.phone);
   const data: PatientData = { ...given, documents, contacts, more };
   if (PATIENT_FIELDS.some((field) => !validSaid(field, saidOf(data, field))))

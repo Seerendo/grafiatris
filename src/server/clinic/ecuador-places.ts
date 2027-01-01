@@ -3,6 +3,8 @@
  * Estadístico 2026" of INEC (ecuadorencifras.gob.ec). The first digits of a code are those of what
  * it is in. Areas under study are not here.
  */
+export const PROVINCES =
+  "01 Azuay|02 Bolívar|03 Cañar|04 Carchi|05 Cotopaxi|06 Chimborazo|07 El Oro|08 Esmeraldas|09 Guayas|10 Imbabura|11 Loja|12 Los Ríos|13 Manabí|14 Morona Santiago|15 Napo|16 Pastaza|17 Pichincha|18 Tungurahua|19 Zamora Chinchipe|20 Galápagos|21 Sucumbíos|22 Orellana|23 Santo Domingo de los Tsáchilas|24 Santa Elena";
 export const CANTONS = [
   "0101 Cuenca|0102 Girón|0103 Gualaceo|0104 Nabón|0105 Paute|0106 Pucará|0107 San Fernando|0108 Santa Isabel|0109 Sígsig|0110 Oña|0111 Chordeleg|0112 El Pan|0113 Sevilla de Oro|0114 Guachapala|0115 Camilo Ponce Enríquez",
   "0201 Guaranda|0202 Chillanes|0203 Chimbo|0204 Echeandía|0205 San Miguel|0206 Caluma|0207 Las Naves",
@@ -55,6 +57,17 @@ export const PARISHES = [
   "230101 Abraham Calazacón|230102 Bombolí|230103 Chiguilpe|230104 Río Toachi|230105 Río Verde|230107 Zaracay|230150 Santo Domingo de los Colorados|230151 Alluriquín|230152 Puerto Limón|230153 Luz de América|230154 San Jacinto del Búa|230155 Valle Hermoso|230156 El Esfuerzo|230157 Santa María del Toachi|230250 La Concordia|230251 Monterrey|230252 La Villegas|230253 Plan Piloto",
   "240101 Ballenita|240150 Santa Elena|240151 Atahualpa|240152 Colonche|240153 Chanduy|240154 Manglaralto|240155 Simón Bolívar|240156 San José de Ancón|240250 La Libertad|240301 Carlos Espinoza Larrea|240302 General Alberto Enríquez Gallo|240303 Vicente Rocafuerte|240304 Santa Rosa|240350 Salinas|240351 Anconcito|240352 José Luis Tamayo",
 ].join("|");
+
+/** Those of the country, or those that are right inside of one. */
+export const placesIn = (within: string): { code: string; name: string }[] =>
+  (within.length === 2 ? CANTONS : within.length === 4 ? PARISHES : within ? "" : PROVINCES)
+    .split("|")
+    .map((line) => line.trim())
+    .filter((line) => line && line.startsWith(within))
+    .map((line) => ({ code: line.split(" ", 1)[0]!, name: line.slice(line.indexOf(" ") + 1) }));
+/** What a place is called; undefined when there is none with that code. */
+export const placeName = (code: string): string | undefined =>
+  placesIn(code.slice(0, -2)).find((one) => one.code === code)?.name;
 
 /** Urban parishes that are in another one than the seat of their canton. */
 const ELSEWHERE: Record<string, string> = { "071203": "071252", "170203": "170257" };

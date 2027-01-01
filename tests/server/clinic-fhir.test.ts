@@ -155,6 +155,7 @@ before(async () => {
     sur: { eva: "medicine" },
   });
   await person("jefa");
+  await sql`insert into app_admin (user_id) values ('jefa')`;
   await partsOn("admission", "nursing", "care");
   await good("root", "loadClinicCodes", {
     system: "icd10",
@@ -184,6 +185,15 @@ before(async () => {
     address: "Calle Inventada",
     contacts: [{ name: "Otra Nadie", relation: "Madre", phone: "0980000000", address: "Allí" }],
     more: {
+      family2: "Nadie",
+      socialName: "Elsi",
+      recordedSex: "female",
+      identity: "woman",
+      zone: "U",
+      insuranceNumber: "AF-1",
+      moving: "yes",
+      dead: "yes",
+      died: today,
       civil: "civil-02",
       nationality: "nationality-01",
       birthProvince: "province-17",
@@ -220,24 +230,51 @@ before(async () => {
 after(closeDatabase);
 
 test("a record goes out whole, with the codes of the national guide", async () => {
-  await sql`update app_org set health_code = 'INV001', tax_id = ${`${card("ruc")}001`}
-    where id = 'norte'`;
+  await good("jefa", "centreCodes", {
+    orgId: "norte",
+    healthCode: "INV001",
+    taxId: `${card("ruc")}001`,
+    entity: "rpis",
+    type: "1-CSC",
+    phone: "020000000",
+    street: "Calle del centro",
+    place: "170150",
+  });
+  const specialtyId = await put("specialty", "Especialidad inventada");
   await put("professional", "Dora Inventada", {
-    details: { licence: "INV-77", card: card("dora"), accountId: "dora" },
+    details: {
+      licence: "INV-77",
+      card: card("dora"),
+      accountId: "dora",
+      specialtyId,
+      given: "Dora",
+      family: "Inventada",
+      family2: "Nadie",
+      sex: "female",
+      degree: "Título inventado",
+      degreeNumber: "INV-88",
+    },
   });
   const add = (
     [
-      ["allergy", "Alergia inventada"],
-      ["problem", "Problema inventado"],
-      ["illness", "Enfermedad inventada"],
-      ["surgery", "Cirugía inventada"],
-      ["medicine", "Medicación inventada"],
-      ["habit", "Hábito inventado"],
-      ["family", "Antecedente inventado"],
-      ["reproductive", "Algo inventado"],
-      ["other", "Otra cosa"],
+      [
+        "allergy",
+        "Alergia inventada",
+        { allergen: "food", risk: "high", reaction: "Ronchas", severity: "severe", since: "2020" },
+      ],
+      ["problem", "Problema inventado", { code: "B001", severity: "mild", since: "2021-05" }],
+      ["illness", "Enfermedad inventada", { code: "F320" }],
+      ["surgery", "Cirugía inventada", { since: "2019-02-03" }],
+      ["medicine", "Medicación inventada", { atc: "n02be01", since: "2022" }],
+      ["habit", "Hábito inventado", {}],
+      ["family", "Antecedente inventado", { code: "B001" }],
+      ["reproductive", "Algo inventado", {}],
+      ["other", "Otra cosa", {}],
+      ["allergy", "Otra alergia", { allergen: "medication", severity: "mild" }],
+      ["priority", "Mujer embarazada", { group: "embarazada" }],
     ] as const
-  ).map(([kind, text]) => ({
+  ).map(([kind, text, more]) => ({
+    ...more,
     id: randomUUID(),
     kind,
     text,
@@ -256,10 +293,19 @@ test("a record goes out whole, with the codes of the national guide", async () =
           { id: randomUUID(), study: "pathology", name: "Otra", day: "2026-12-01", text: "Nada" },
         ],
         diagnoses: [
-          diagnosis("B001", "x", { rank: "other", certainty: "proven" }),
+          diagnosis("B001", "x", {
+            rank: "other",
+            certainty: "proven",
+            severity: "moderate",
+            since: "2026",
+          }),
           diagnosis("F320", "x"),
         ],
-        prescription: [medicine("8h"), medicine("needed", { days: null }), medicine("once")],
+        prescription: [
+          medicine("8h", { atc: "N02BE01" }),
+          medicine("needed", { days: null }),
+          medicine("once"),
+        ],
         orders: [
           { id: randomUUID(), study: "image", name: "Radiografía", priority: "urgent", note: "" },
         ],
@@ -272,9 +318,8 @@ test("a record goes out whole, with the codes of the national guide", async () =
     "saveCareRecord",
     care({
       background: {
-        allergies: "none",
         add: [],
-        end: add.slice(0, 7).map(({ id }) => ({ id, why: "Error" })),
+        end: add.slice(3, 4).map(({ id }) => ({ id, why: "Error" })),
       },
     }),
   );
@@ -300,7 +345,13 @@ test("a record goes out whole, with the codes of the national guide", async () =
   const { bundle, gaps } = await take();
   leave("whole", bundle);
   whole(bundle);
-  assert.deepEqual(gaps, { paper: false, centres: [], professionals: ["nora"], diagnoses: 0 });
+  assert.deepEqual(gaps, {
+    paper: false,
+    centres: [],
+    professionals: ["nora"],
+    diagnoses: 0,
+    allergies: 0,
+  });
 
   const [patient] = of(bundle, "Patient");
   const systems = patient.identifier.map((one: any) => one.system);
@@ -308,6 +359,33 @@ test("a record goes out whole, with the codes of the national guide", async () =
   assert.ok(systems.some((one: string) => one?.endsWith("/sid/cedula")));
   assert.equal(patient.address[0]._district.extension[0].valueCoding.code, "170150");
   assert.ok(!JSON.stringify(bundle).includes("Lugar que ya no cuenta"));
+  const [official, social] = patient.name;
+  assert.deepEqual(
+    official._family.extension.map((one: any) => one.valueString),
+    ["Inventada", "Nadie"],
+  );
+  assert.deepEqual([social.use, social.given], ["usual", ["Elsi"]]);
+  assert.equal(patient.deceasedDateTime, today);
+  const groups = patient.extension
+    .filter((one: any) => one.url.endsWith("/grupo-prioritario"))
+    .map((one: any) => one.valueCoding.code);
+  assert.deepEqual(groups.sort(), [
+    "adulto-mayor",
+    "discapacidad",
+    "embarazada",
+    "movilidad-humana",
+  ]);
+  const [allergy] = of(bundle, "AllergyIntolerance");
+  assert.deepEqual([allergy.category, allergy.criticality], [["food"], "high"]);
+  assert.equal(allergy.onsetDateTime, "2020");
+  assert.ok(of(bundle, "Condition").every((one) => one.meta.profile));
+  assert.equal(
+    of(bundle, "MedicationStatement")[0].medicationCodeableConcept.coding[0].code,
+    "N02BE01",
+  );
+  const [centre] = of(bundle, "Organization");
+  assert.equal(centre.address[0].state, "Pichincha");
+  assert.equal(of(bundle, "PractitionerRole")[0].specialty[0].text, "Especialidad inventada");
   // Their own card is not for whoever reads the record.
   const [professional] = of(bundle, "Practitioner");
   assert.deepEqual(
@@ -315,6 +393,8 @@ test("a record goes out whole, with the codes of the national guide", async () =
     ["INV-77"],
   );
   assert.ok(!JSON.stringify(bundle).includes(card("dora")));
+  assert.equal(professional.name[0].family, "Inventada Nadie");
+  assert.equal(professional.qualification[0].identifier[0].value, "INV-88");
   // One of mental health marks its attention, and not the other one.
   const visits = of(bundle, "Encounter");
   assert.equal(visits.filter((one) => one.meta.security).length, 1);
@@ -390,7 +470,19 @@ test("of what is not known it says so, and nothing is made up", () => {
       createdAt: NOW,
       updatedAt: NOW,
     },
-    background: { allergies: "none", blood: null, items: [] },
+    // Of before what an allergy is to, and the code of a problem, were asked.
+    background: {
+      allergies: null,
+      blood: null,
+      items: ["allergy", "problem"].map((kind) => ({
+        id: randomUUID(),
+        kind,
+        text: "De antes",
+        note: "",
+        actor: "Eva",
+        at: NOW,
+      })),
+    },
     records: [
       {
         ...care().data,
@@ -436,8 +528,21 @@ test("of what is not known it says so, and nothing is made up", () => {
       },
     ],
     institution: { id: "sur", name: "Sur" },
-    centres: [{ id: "sur", name: "Sur", healthCode: null, taxId: null }],
+    centres: [
+      {
+        id: "sur",
+        name: "Sur",
+        healthCode: null,
+        taxId: null,
+        entity: "",
+        type: "",
+        phone: "",
+        street: "",
+        place: "",
+      },
+    ],
     professionals: new Map(),
+    visits: new Map(),
     catalog: [],
     at: NOW,
   };
@@ -448,7 +553,8 @@ test("of what is not known it says so, and nothing is made up", () => {
     paper: false,
     centres: ["Sur"],
     professionals: ["Eva", "Nora"],
-    diagnoses: 1,
+    diagnoses: 2,
+    allergies: 1,
   });
   const [patient] = of(bundle, "Patient");
   assert.equal(patient.birthDate, undefined);

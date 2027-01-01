@@ -158,6 +158,17 @@ function One({
       </Labeled>
     );
   }
+  if (field.choices)
+    return (
+      <Pick
+        {...common}
+        choices={field.choices.map(([id, name]) => ({ id, name: t(name) }))}
+        value={value}
+        onChange={say}
+        none={t("Sin indicar")}
+        disabled={locked}
+      />
+    );
   if (field.catalog) {
     const parent = field.within ? (data.more[field.within] ?? "") : undefined;
     return (

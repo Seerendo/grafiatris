@@ -1,6 +1,12 @@
 import { createHash } from "node:crypto";
-import { documentCode, documentName, type Patient, type PatientDocument } from "@/domain/clinic";
-import type { CatalogItem, CatalogKind } from "@/domain/clinic-agenda";
+import {
+  ageOn,
+  documentCode,
+  documentName,
+  type Patient,
+  type PatientDocument,
+} from "@/domain/clinic";
+import type { CatalogDetails, CatalogItem, CatalogKind } from "@/domain/clinic-agenda";
 import {
   AIM_NAMES,
   CERTAINTY_NAMES,
@@ -12,6 +18,7 @@ import {
   REFERRAL_NAMES,
   REGION_NAMES,
   ROUTE_NAMES,
+  SEVERITY_NAMES,
   STUDY_NAMES,
   TURN_NAMES,
   type Background,
@@ -19,9 +26,10 @@ import {
   type CareRecord,
   type Every,
   type Prescribed,
+  type Severity,
 } from "@/domain/clinic-care";
 import { shownCode } from "@/domain/clinic-codes";
-import { PATIENT_FIELDS, saidOf } from "@/domain/clinic-fields";
+import { IDENTITIES, PATIENT_FIELDS, saidOf, surnames } from "@/domain/clinic-fields";
 import {
   AIR_NAMES,
   AWARENESS_NAMES,
@@ -36,7 +44,8 @@ import {
 } from "@/domain/clinic-nursing";
 import { isCard, isPassport, PROVISIONAL, validCard } from "@/domain/clinic-papers";
 import { longCountry, standardOf } from "@/domain/clinic-standards";
-import { parishOfLimits } from "./ecuador-places";
+import { TYPES, type CentreDetails } from "@/domain/centres";
+import { parishOfLimits, placeName } from "./ecuador-places";
 
 /**
  * The clinical record of a patient in HL7 FHIR R4, by the draft of the national guide of Ecuador
@@ -56,8 +65,13 @@ export type FhirCentre = {
   name: string;
   healthCode: string | null;
   taxId: string | null;
-};
-export type FhirProfessional = { name: string; card?: string; licence?: string };
+} & CentreDetails;
+export type FhirProfessional = Pick<
+  CatalogDetails,
+  "card" | "licence" | "given" | "family" | "family2" | "sex" | "degree" | "degreeNumber"
+> & { name: string; specialty?: string };
+/** What the appointment of an attention says of where and for what it was. */
+export type FhirVisit = { room?: { id: string; name: string }; service?: string };
 export type FhirSource = {
   patient: Patient;
   background: Background;
@@ -67,6 +81,8 @@ export type FhirSource = {
   centres: readonly FhirCentre[];
   /** Who did each attention, by the id of that. */
   professionals: ReadonlyMap<string, FhirProfessional>;
+  /** Of those that had an appointment, by their id. */
+  visits: ReadonlyMap<string, FhirVisit>;
   /** The lines of the catalogues that the patient was described with. */
   catalog: readonly CatalogItem[];
   at: number;
@@ -79,6 +95,8 @@ export type FhirGaps = {
   professionals: string[];
   /** How many diagnoses have no code. */
   diagnoses: number;
+  /** How many allergies do not say what they are to. */
+  allergies: number;
 };
 
 /** The same for the same thing each time, so whoever receives it twice knows it is one. */
@@ -107,6 +125,18 @@ const coded = (system: string, code: string, text?: string) => ({
   coding: [{ system: system.includes(":") ? system : `${HL7}/${system}`, code }],
   ...(text ? { text } : {}),
 });
+/** In the words of SNOMED CT that FHIR takes for how bad something is. */
+const HOW_BAD: Record<Severity, string> = {
+  mild: "255604002",
+  moderate: "6736007",
+  severe: "24484000",
+};
+const severityOf = (one?: Severity) =>
+  one && { severity: coded("http://snomed.info/sct", HOW_BAD[one], SEVERITY_NAMES[one]) };
+const illness = (code: string, text: string) =>
+  coded("http://hl7.org/fhir/sid/icd-10", shownCode("icd10", code), text);
+const medicine = (text: string, atc?: string) =>
+  atc ? coded("http://www.whocc.no/atc", atc, text) : { text };
 const ABSENT = {
   extension: [{ url: `${CORE}/data-absent-reason`, valueCode: "unknown" }],
 };
@@ -206,9 +236,20 @@ const otherPaper = (one: PatientDocument): Json => {
 
 /** Of a name that is written whole, which part is which is not known. */
 const wholeName = (text: string) => ({ text, _family: ABSENT, _given: [ABSENT] });
-const fullName = (given: string, family: string) => ({
+/** Which surname is the first is only said when they were written apart. */
+const fullName = (given: string, family: string, [first, second]: readonly string[] = []) => ({
   text: `${given} ${family}`.trim(),
   ...(family.trim() ? { family } : { _family: ABSENT }),
+  ...(first && second
+    ? {
+        _family: {
+          extension: [
+            { url: `${CORE}/humanname-fathers-family`, valueString: first },
+            { url: `${CORE}/humanname-mothers-family`, valueString: second },
+          ],
+        },
+      }
+    : {}),
   ...(given.trim() ? { given: [given] } : { _given: [ABSENT] }),
 });
 
@@ -220,7 +261,7 @@ const GENDERS: Record<Patient["sex"], string> = {
   other: "other",
   unknown: "unknown",
 };
-const IDENTITIES: Partial<Record<Patient["sex"], string>> = {
+const SEX_IDENTITIES: Partial<Record<Patient["sex"], string>> = {
   transfemale: "Transfemenino",
   transmale: "Transmasculino",
 };
@@ -252,6 +293,41 @@ const insuranceOf = (id: string): [code: string, payor: string] | undefined => {
   return at === 28 ? ["privado", "Seguro privado"] : undefined;
 };
 const UNINSURED = ["insurance-01", "insurance-30"];
+
+const withCode = (id: string, system: string, code?: string) =>
+  code && { extension: [extension(id, national(system, code))] };
+type Of3 = Partial<Record<"state" | "city" | "district", string>>;
+const addressOf = (names: Of3, codes: Of3) => ({
+  state: names.state,
+  _state: withCode("dpa-provincia", "dpa-provincia-ec", codes.state),
+  city: names.city,
+  _city: withCode("dpa-canton", "dpa-canton-ec", codes.city),
+  district: names.district,
+  _district: withCode(
+    "dpa-parroquia",
+    "dpa-parroquia-ec",
+    codes.district && parishOfLimits(codes.district),
+  ),
+});
+/** Of a code of INEC, all that it is in. */
+function placeOfCode(code: string) {
+  const upTo = (digits: number) => (code.length >= digits ? code.slice(0, digits) : undefined);
+  const codes = { state: upTo(2), city: upTo(4), district: upTo(6) };
+  const name = (one?: string) => one && placeName(one);
+  return addressOf(
+    { state: name(codes.state), city: name(codes.city), district: name(codes.district) },
+    codes,
+  );
+}
+/** They are of one only while they are of that age. */
+const PRIVATE = [
+  "victima-violencia",
+  "enfermedad-catastrofica",
+  "privada-libertad",
+  "movilidad-humana",
+];
+const ELDER = 65;
+const ADULT = 18;
 
 /* ───────── What was measured ───────── */
 
@@ -356,7 +432,13 @@ const measured = (take: Take) =>
 export function recordToFhir(source: FhirSource): { bundle: Json; gaps: FhirGaps } {
   const { patient, background, records, nursing, institution, at } = source;
   const entries: Resource[] = [];
-  const gaps: FhirGaps = { paper: false, centres: [], professionals: [], diagnoses: 0 };
+  const gaps: FhirGaps = {
+    paper: false,
+    centres: [],
+    professionals: [],
+    diagnoses: 0,
+    allergies: 0,
+  };
   const add = (
     resourceType: string,
     id: string,
@@ -403,20 +485,7 @@ export function recordToFhir(source: FhirSource): { bundle: Json; gaps: FhirGaps
       city: within(canton, province),
       district: within(parish, canton),
     };
-    const withCode = (id: string, system: string, code?: string) =>
-      code && { extension: [extension(id, national(system, code))] };
-    return {
-      state: province?.name,
-      _state: withCode("dpa-provincia", "dpa-provincia-ec", codes.state),
-      city: canton?.name,
-      _city: withCode("dpa-canton", "dpa-canton-ec", codes.city),
-      district: parish?.name,
-      _district: withCode(
-        "dpa-parroquia",
-        "dpa-parroquia-ec",
-        codes.district && parishOfLimits(codes.district),
-      ),
-    };
+    return addressOf({ state: province?.name, city: canton?.name, district: parish?.name }, codes);
   };
   const countryOf = (key: string, here: unknown) =>
     standardOf("country", line("country", key)?.code ?? "")?.code ?? (here ? "EC" : undefined);
@@ -428,10 +497,22 @@ export function recordToFhir(source: FhirSource): { bundle: Json; gaps: FhirGaps
         gaps.centres.push(one.name);
         return [one.id, { display: one.name }];
       }
+      const phone = one.phone ? [{ system: "phone", value: one.phone, use: "work" }] : [];
+      const type = TYPES.find(([id]) => id === one.type);
+      const address = { line: [one.street], ...placeOfCode(one.place) };
       const reference = add(
         "Organization",
         uuidOf("centre", one.id),
         {
+          extension: one.entity
+            ? [extension("entidad-sistema-salud", national("entidad-sistema-salud-ec", one.entity))]
+            : [],
+          active: true,
+          type: type
+            ? [coded(`${EC}/CodeSystem/tipologia-establecimiento-ec`, type[0], type[1])]
+            : [],
+          telecom: phone,
+          address: clean(address) ? [{ use: "work", ...address, country: "EC" }] : [],
           identifier: [
             one.healthCode && {
               type: {
@@ -490,7 +571,30 @@ export function recordToFhir(source: FhirSource): { bundle: Json; gaps: FhirGaps
         ...add(
           "Practitioner",
           key,
-          { identifier: [identifier], name: [wholeName(name)] },
+          {
+            active: true,
+            identifier: [identifier],
+            name: [
+              one?.given && one.family
+                ? fullName(one.given, [one.family, one.family2].filter(Boolean).join(" "), [
+                    one.family,
+                    one.family2 ?? "",
+                  ])
+                : wholeName(name),
+            ],
+            gender: one?.sex,
+            qualification:
+              one?.degree || one?.degreeNumber
+                ? [
+                    {
+                      identifier: one.degreeNumber
+                        ? [{ system: `${EC}/sid/titulo-senescyt`, value: one.degreeNumber }]
+                        : [],
+                      code: { text: one.degree || "Título profesional" },
+                    },
+                  ]
+                : [],
+          },
           { as: "practitioner-ec" },
         ),
         display: name,
@@ -511,10 +615,33 @@ export function recordToFhir(source: FhirSource): { bundle: Json; gaps: FhirGaps
   const people1 = listed(PEOPLES, said("people"));
   const kichwa = listed(KICHWAS, said("kichwa"));
   const disability = listed(DISABILITIES, said("disability"));
-  const identity = IDENTITIES[patient.sex];
+  const identity =
+    IDENTITIES.find(([id]) => id === said("identity"))?.[1] ?? SEX_IDENTITIES[patient.sex];
+  const recorded = said("recordedSex");
+  const passed = said("dead") ? said("died") || true : undefined;
+  const age =
+    patient.born &&
+    ageOn(patient.born, typeof passed === "string" ? passed : instant(at).slice(0, 10));
+  const years = !age ? undefined : age.unit === "y" ? age.count : 0;
+  // What was written of their health by whoever cares for them, and what follows from the rest.
+  const clinical = background.items.flatMap((one) => (one.group && !one.ended ? [one.group] : []));
+  const groups = [
+    ...new Set([
+      ...(years !== undefined && years >= ELDER ? ["adulto-mayor"] : []),
+      ...(years !== undefined && years < ADULT ? ["nna"] : []),
+      ...(said("disabled") ? ["discapacidad"] : []),
+      ...(said("deprived") ? ["privada-libertad"] : []),
+      ...(said("moving") ? ["movilidad-humana"] : []),
+      ...(said("disaster") ? ["desastres"] : []),
+      ...clinical,
+    ]),
+  ];
   const home = place("home");
   const lineOf = (key: string, label = "") => (said(key) ? `${label}${said(key)}` : "");
   const address = {
+    extension: said("zone")
+      ? [extension("zona-residencia", national("zona-residencia-ec", said("zone")))]
+      : [],
     line: [
       [said("address"), said("houseNumber")].filter(Boolean).join(" "),
       lineOf("sideStreet", "y "),
@@ -624,6 +751,19 @@ export function recordToFhir(source: FhirSource): { bundle: Json; gaps: FhirGaps
             kichwa && { url: "pueblo", ...national("pueblo-indigena-ec", kichwa) },
           ].filter(Boolean),
         },
+        recorded && {
+          url: `${CORE}/individual-recordedSexOrGender`,
+          extension: [
+            {
+              url: "value",
+              valueCodeableConcept: coded("http://hl7.org/fhir/administrative-gender", recorded),
+            },
+            { url: "sourceField", valueString: "SEXO" },
+          ],
+        },
+        ...groups.map((one) =>
+          extension("grupo-prioritario", national("grupo-prioritario-ec", one)),
+        ),
         identity && {
           url: `${CORE}/individual-genderIdentity`,
           extension: [{ url: "value", valueCodeableConcept: { text: identity } }],
@@ -651,15 +791,25 @@ export function recordToFhir(source: FhirSource): { bundle: Json; gaps: FhirGaps
       ].filter(Boolean),
       name: [
         patient.given.trim() || patient.family.trim()
-          ? { use: "official", ...fullName(patient.given, patient.family) }
+          ? {
+              use: "official",
+              ...fullName(patient.given, patient.family, surnames(patient)),
+            }
           : ABSENT,
-      ],
+        said("socialName") && { use: "usual", given: [said("socialName")] },
+      ].filter(Boolean),
       telecom: [
         ...telecom("phone", "mobile", said("phone")),
         ...telecom("phone", "home", said("phoneHome")),
         ...telecom("phone", "work", said("phoneWork")),
         ...telecom("email", undefined, said("email")),
       ],
+      active: true,
+      ...(typeof passed === "string"
+        ? { deceasedDateTime: passed }
+        : passed
+          ? { deceasedBoolean: true }
+          : {}),
       gender: GENDERS[patient.sex],
       ...(born ? { birthDate: born } : { _birthDate: ABSENT }),
       address: clean(address) ? [{ use: "home", ...address }] : [],
@@ -667,7 +817,7 @@ export function recordToFhir(source: FhirSource): { bundle: Json; gaps: FhirGaps
       contact: contacts,
       communication: languages,
     },
-    { as: "patient-ec", hidden: Boolean(identity) },
+    { as: "patient-ec", hidden: Boolean(identity) || groups.some((one) => PRIVATE.includes(one)) },
   );
 
   for (const { key, one } of insurances) {
@@ -681,6 +831,7 @@ export function recordToFhir(source: FhirSource): { bundle: Json; gaps: FhirGaps
           ? coded(`${EC}/CodeSystem/tipo-seguro-salud-ec`, code, one.name)
           : { text: one.name },
         beneficiary: subject,
+        subscriberId: said(`${key}Number`),
         payor: [{ display: payor ?? one.name }],
         order: key === "insurance" ? 1 : 2,
       },
@@ -715,38 +866,64 @@ export function recordToFhir(source: FhirSource): { bundle: Json; gaps: FhirGaps
     const notes = noted(one.note, labelled("Ya no es así", one.ended?.why) || undefined);
     const recorder = { display: one.actor };
     const recordedDate = instant(one.at);
-    const code = { text: one.text };
+    const code = one.code ? illness(one.code, one.text) : { text: one.text };
+    const onset = one.since ? { onsetDateTime: one.since } : {};
     // What already happened cannot stop being so: it was written by mistake.
     const wrong = Boolean(one.ended);
-    // The guide asks whether it is of food, of a medicine…, which is not asked here.
-    if (one.kind === "allergy")
-      add("AllergyIntolerance", id, {
-        clinicalStatus: coded("allergyintolerance-clinical", one.ended ? "inactive" : "active"),
-        code,
-        patient: subject,
-        recordedDate,
-        recorder,
-        ...notes,
-      });
-    // Written in their own words, and the guide asks for a code in those of its own.
-    else if (one.kind === "problem" || one.kind === "illness")
-      add("Condition", id, {
-        ...(one.kind === "illness" && wrong
-          ? { verificationStatus: coded("condition-ver-status", "entered-in-error") }
-          : {
-              clinicalStatus: coded(
-                "condition-clinical",
-                one.kind === "illness" ? "resolved" : one.ended ? "inactive" : "active",
-              ),
-            }),
-        category: [coded("condition-category", "problem-list-item")],
-        code,
-        subject,
-        recordedDate,
-        recorder,
-        ...notes,
-      });
-    else if (one.kind === "surgery")
+    // Of before it was asked what they are to: the guide does not take them.
+    if (one.kind === "allergy") {
+      if (!one.allergen && !one.ended) gaps.allergies++;
+      add(
+        "AllergyIntolerance",
+        id,
+        {
+          clinicalStatus: coded("allergyintolerance-clinical", one.ended ? "inactive" : "active"),
+          category: one.allergen ? [one.allergen] : [],
+          criticality: one.risk,
+          code,
+          patient: subject,
+          ...onset,
+          recordedDate,
+          recorder,
+          reaction:
+            one.reaction || one.severity
+              ? [
+                  {
+                    manifestation: [one.reaction ? { text: one.reaction } : ABSENT],
+                    severity: one.severity,
+                  },
+                ]
+              : [],
+          ...notes,
+        },
+        one.allergen ? { as: "allergyintolerance-ec" } : {},
+      );
+    } else if (one.kind === "problem" || one.kind === "illness") {
+      if (!one.code && !one.ended) gaps.diagnoses++;
+      add(
+        "Condition",
+        id,
+        {
+          ...(one.kind === "illness" && wrong
+            ? { verificationStatus: coded("condition-ver-status", "entered-in-error") }
+            : {
+                clinicalStatus: coded(
+                  "condition-clinical",
+                  one.kind === "illness" ? "resolved" : one.ended ? "inactive" : "active",
+                ),
+              }),
+          category: [coded("condition-category", "problem-list-item")],
+          ...severityOf(one.severity),
+          code,
+          subject,
+          ...onset,
+          recordedDate,
+          recorder,
+          ...notes,
+        },
+        { ...(one.code ? { as: "condition-ec" } : {}), hidden: SENSITIVE.test(one.code ?? "") },
+      );
+    } else if (one.kind === "surgery")
       add(
         "Procedure",
         id,
@@ -755,7 +932,7 @@ export function recordToFhir(source: FhirSource): { bundle: Json; gaps: FhirGaps
           category: { text: "Cirugía" },
           code,
           subject,
-          _performedDateTime: ABSENT,
+          ...(one.since ? { performedDateTime: one.since } : { _performedDateTime: ABSENT }),
           recorder,
           ...notes,
         },
@@ -767,9 +944,9 @@ export function recordToFhir(source: FhirSource): { bundle: Json; gaps: FhirGaps
         id,
         {
           status: one.ended ? "stopped" : "active",
-          medicationCodeableConcept: code,
+          medicationCodeableConcept: medicine(one.text, one.atc),
           subject,
-          effectivePeriod: ABSENT,
+          effectivePeriod: one.since ? { start: one.since } : ABSENT,
           dateAsserted: recordedDate,
           ...notes,
         },
@@ -791,7 +968,7 @@ export function recordToFhir(source: FhirSource): { bundle: Json; gaps: FhirGaps
           condition: [{ code }],
           ...notes,
         },
-        { as: "familymemberhistory-ec" },
+        { as: "familymemberhistory-ec", hidden: SENSITIVE.test(one.code ?? "") },
       );
     } else
       add(
@@ -806,18 +983,62 @@ export function recordToFhir(source: FhirSource): { bundle: Json; gaps: FhirGaps
             text: {
               habit: "Hábito",
               reproductive: "Salud sexual y reproductiva",
+              // It goes with who they are too, where its note and its date have no place.
+              priority: "Grupo de atención prioritaria",
               other: "Otro antecedente",
             }[one.kind],
           },
           subject,
-          effectiveDateTime: recordedDate,
+          effectiveDateTime: one.since ?? recordedDate,
           performer: [recorder],
           valueString: one.text,
           ...notes,
         },
-        { hidden: one.kind === "reproductive" },
+        { hidden: one.kind === "reproductive" || one.kind === "priority" },
       );
   }
+
+  const once = new Map<string, Json>();
+  /** Whoever is known, in a centre that is known: what they are there. */
+  const roleOf = (record: { id: string }, performer: Json, centre: Json): Json => {
+    if (!("reference" in performer) || !("reference" in centre)) return performer;
+    const specialty = source.professionals.get(record.id)?.specialty;
+    const key = uuidOf(
+      "role",
+      String(performer.reference),
+      String(centre.reference),
+      specialty ?? "",
+    );
+    const known =
+      once.get(key) ??
+      add(
+        "PractitionerRole",
+        key,
+        {
+          active: true,
+          practitioner: performer,
+          organization: centre,
+          specialty: specialty ? [{ text: specialty }] : [],
+        },
+        { as: "practitionerrole-ec" },
+      );
+    once.set(key, known);
+    return { ...known, display: performer.display };
+  };
+  const roomOf = (room: { id: string; name: string }, centre: Json): Json => {
+    if (!("reference" in centre)) return { display: room.name };
+    const key = uuidOf("room", String(centre.reference), room.id);
+    const known =
+      once.get(key) ??
+      add(
+        "Location",
+        key,
+        { status: "active", name: room.name, managingOrganization: centre },
+        { as: "location-ec" },
+      );
+    once.set(key, known);
+    return { ...known, display: room.name };
+  };
 
   /* Each attention, with what was measured, found, decided and done in it. */
   const begin = (
@@ -830,6 +1051,7 @@ export function recordToFhir(source: FhirSource): { bundle: Json; gaps: FhirGaps
     const performer = whoDid(record);
     const centre = centres.get(record.orgId) ?? { display: record.centre };
     const outside = where.outside ? where.place : null;
+    const seen = source.visits.get(record.id);
     const kind = !where.outside
       ? "AMB"
       : outside?.id === "place-01"
@@ -845,10 +1067,15 @@ export function recordToFhir(source: FhirSource): { bundle: Json; gaps: FhirGaps
         status: "finished",
         class: { system: `${HL7}/v3-ActCode`, code: kind },
         subject,
-        participant: [{ individual: performer }],
+        serviceType: seen?.service ? { text: seen.service } : undefined,
+        participant: [{ individual: roleOf(record, performer, centre) }],
         period: { start: instant(record.start), end: instant(record.end) },
         ...body,
-        location: outside ? [{ location: { display: outside.name } }] : [],
+        location: outside
+          ? [{ location: { display: outside.name } }]
+          : seen?.room
+            ? [{ location: roomOf(seen.room, centre) }]
+            : [],
         serviceProvider: centre,
       },
       { as: "encounter-ec", hidden },
@@ -984,10 +1211,10 @@ export function recordToFhir(source: FhirSource): { bundle: Json; gaps: FhirGaps
             one.certainty === "presumptive" ? "provisional" : "confirmed",
           ),
           category: [coded("condition-category", "encounter-diagnosis")],
-          code: one.code
-            ? coded("http://hl7.org/fhir/sid/icd-10", shownCode("icd10", one.code), one.name)
-            : { text: one.name },
+          ...severityOf(one.severity),
+          code: one.code ? illness(one.code, one.name) : { text: one.name },
           ...of,
+          ...(one.since ? { onsetDateTime: one.since } : {}),
           recordedDate: instant(record.end),
           recorder: performer,
           ...noted(one.note),
@@ -1022,7 +1249,7 @@ export function recordToFhir(source: FhirSource): { bundle: Json; gaps: FhirGaps
           // Whether they still take it is not written anywhere.
           status: "unknown",
           intent: "order",
-          medicationCodeableConcept: { text: one.medicine },
+          medicationCodeableConcept: medicine(one.medicine, one.atc),
           ...of,
           authoredOn: instant(record.end),
           requester: performer,

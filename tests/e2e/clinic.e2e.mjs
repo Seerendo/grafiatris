@@ -38,7 +38,7 @@ describe("clinic", { timeout: 300_000 }, () => {
     box.locator('[data-ui="panes"]').getByRole("tab", { name, exact: true }).click();
   const fill = async (box, { given, family, born, document }) => {
     if (given) await box.getByLabel("Nombres").fill(given);
-    if (family) await box.getByLabel("Apellidos").fill(family);
+    if (family) await box.getByLabel("Primer apellido").fill(family);
     if (document) await box.getByLabel("Número").fill(card(document));
     if (born) {
       await pane(box, "Datos de nacimiento");
@@ -123,16 +123,16 @@ describe("clinic", { timeout: 300_000 }, () => {
     await box.getByRole("heading", { name: "Nueva persona" }).waitFor();
     assert.equal(await box.getByLabel("Paciente sin identificar").count(), 0);
     await box.getByLabel("Nombres").fill("Elsa Ficticia");
-    await box.getByLabel("Apellidos").fill("Inventada");
+    await box.getByLabel("Primer apellido").fill("Inventada");
     await pane(box, "Familia");
     await box.getByRole("button", { name: "Madre", exact: true }).click();
     const choose = tab(page).locator('[data-ui="clinic-choose-person"]:visible');
     await choose.getByRole("button", { name: "Nueva persona" }).first().click();
     // It takes the place of the form, with what is known of her.
     assert.equal(await box.getByLabel("Nombres").inputValue(), "");
-    assert.equal(await box.getByLabel("Sexo").inputValue(), "female");
+    assert.equal(await box.getByLabel("Sexo").first().inputValue(), "female");
     await box.getByLabel("Nombres").fill("Marta Ficticia");
-    await box.getByLabel("Apellidos").fill("Inventada");
+    await box.getByLabel("Primer apellido").fill("Inventada");
     await box.getByRole("button", { name: "Guardar" }).click();
     await box.getByRole("button", { name: "Madre: Marta Ficticia Inventada" }).waitFor();
     await shot(page, "family");

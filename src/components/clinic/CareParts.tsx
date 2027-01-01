@@ -8,6 +8,8 @@ import { PLAIN } from "@/components/modules/text";
 import {
   AIM_NAMES,
   AIMS,
+  ALLERGEN_NAMES,
+  ALLERGENS,
   ALLERGY_ANSWERS,
   ALLERGY_NAMES,
   allergiesOf,
@@ -18,6 +20,7 @@ import {
   CERTAINTY_NAMES,
   COURSE_NAMES,
   COURSES,
+  DETAILS_OF,
   EVERY,
   EVERY_NAMES,
   FINDING_NAMES,
@@ -25,6 +28,8 @@ import {
   ORGAN_NAMES,
   ORGANS,
   PRIORITIES,
+  PRIORITY_GROUP_NAMES,
+  PRIORITY_GROUPS,
   PRIORITY_NAMES,
   RANK_NAMES,
   RANKS,
@@ -32,9 +37,13 @@ import {
   REFERRALS,
   REGION_NAMES,
   REGIONS,
+  RISK_NAMES,
+  RISKS,
   ROUTE_NAMES,
   ROUTES,
   sameDiagnosis,
+  SEVERITIES,
+  SEVERITY_NAMES,
   STUDIES,
   STUDY_NAMES,
   tooMany,
@@ -43,7 +52,6 @@ import {
   type Background,
   type BackgroundItem,
   type Blood,
-  type Diagnosis,
 } from "@/domain/clinic-care";
 import { shownCode } from "@/domain/clinic-codes";
 import { clinicCodes } from "@/server/clinic-catalog.functions";
@@ -58,8 +66,12 @@ import {
   newPrescribed,
   newReferred,
   newResult,
+  readSince,
+  writeSince,
   written,
+  type BackgroundDraft,
   type CareDraft,
+  type DiagnosisDraft,
   type KnownDraft,
 } from "./care-draft";
 import { today } from "./text";
@@ -112,6 +124,42 @@ function OneOf<Id extends string>({
 }
 
 const NEEDED = "Este dato es obligatorio.";
+const WRONG_SINCE = "Escribe desde cuándo como año, mes/año o día/mes/año.";
+
+/** Since when, as much as is known of it. */
+function Since({
+  label,
+  value,
+  onChange,
+}: {
+  label?: string;
+  value: string;
+  onChange: (since: string) => void;
+}) {
+  return (
+    <TextInput
+      label={label ?? t("Desde cuándo")}
+      most={10}
+      value={value}
+      onChange={onChange}
+      hint={t("Año, mes/año o día/mes/año.")}
+      error={readSince(value) === null && value.length > 3 ? t(WRONG_SINCE) : ""}
+    />
+  );
+}
+/** What a medicine is made of, as the whole world writes it. */
+function Atc({ value, onChange }: { value: string; onChange: (atc: string) => void }) {
+  return (
+    <TextInput
+      label={t("Código ATC")}
+      most={7}
+      value={value}
+      onChange={onChange}
+      hint={t("Del principio activo, si se conoce. Por ejemplo: N02BE01.")}
+      error={lineRight.atc(value) ? "" : t("El código ATC no es válido.")}
+    />
+  );
+}
 
 /** Several of the same, each with its fields, and one more of them. */
 function Lines<Line extends { id: string }>({
@@ -228,6 +276,20 @@ export function ReasonPart({
 }
 
 /** What is known of a patient, each with its kind; what is no longer so, with its why. */
+/** What is said of one besides its words. */
+const aboutOf = (one: BackgroundItem): string =>
+  [
+    one.allergen && t(ALLERGEN_NAMES[one.allergen]),
+    one.risk && t("Riesgo: {0}", { 0: t(RISK_NAMES[one.risk]).toLowerCase() }),
+    one.reaction && t("Reacción: {0}", { 0: one.reaction }),
+    one.severity && t(SEVERITY_NAMES[one.severity]),
+    one.code && shownCode("icd10", one.code),
+    one.atc && `ATC ${one.atc}`,
+    one.since && t("Desde {0}", { 0: writeSince(one.since) }),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
 export function BackgroundList({
   items,
   children,
@@ -247,8 +309,11 @@ export function BackgroundList({
           </span>
           <span className="min-w-52 flex-1 [overflow-wrap:anywhere]">
             <span className={one.ended ? "text-muted line-through" : ""}>
-              {[one.relative && t(one.relative.name), one.text].filter(Boolean).join(": ")}
+              {[one.relative && t(one.relative.name), one.group ? t(one.text) : one.text]
+                .filter(Boolean)
+                .join(": ")}
             </span>
+            {aboutOf(one) ? <span className="block text-xs">{aboutOf(one)}</span> : null}
             {one.note ? <span className="block text-xs text-muted">{one.note}</span> : null}
             {one.ended ? (
               <span className="block text-xs text-muted">
@@ -437,13 +502,10 @@ export function BackgroundPart({
                   onMake={catalog.make("relation")}
                 />
               ) : null}
-              <TextInput
-                label={t("Antecedente")}
-                required
-                most={300}
-                value={one.text}
-                onChange={(text) => change({ text })}
-                error={marks(tried, written.add(add), one) && !lineRight.add(one) ? t(NEEDED) : ""}
+              <BackgroundFields
+                one={one}
+                change={change}
+                tried={marks(tried, written.add(add), one)}
               />
               <TextInput
                 label={t("Descripción")}
@@ -455,6 +517,103 @@ export function BackgroundPart({
           )}
         </Lines>
       )}
+    </>
+  );
+}
+
+/** What is asked of each kind (domain/clinic-care.ts, DETAILS_OF). */
+function BackgroundFields({
+  one,
+  change,
+  tried,
+}: {
+  one: BackgroundDraft;
+  change: (change: Partial<BackgroundDraft>) => void;
+  tried: boolean;
+}) {
+  const asks = DETAILS_OF[one.kind];
+  return (
+    <>
+      {asks.includes("group") ? (
+        <OneOf
+          label={t("Grupo")}
+          required
+          ids={PRIORITY_GROUPS}
+          names={PRIORITY_GROUP_NAMES}
+          value={one.group}
+          onChange={(group) => change({ group })}
+          error={tried && !one.group ? t(NEEDED) : ""}
+        />
+      ) : (
+        <TextInput
+          label={t("Antecedente")}
+          required
+          most={300}
+          value={one.text}
+          onChange={(text) => change({ text })}
+          error={tried && !one.text.trim() ? t(NEEDED) : ""}
+        />
+      )}
+      {asks.includes("code") ? (
+        <FindDiagnosis
+          label={t("Código CIE-10")}
+          optional={one.kind === "family"}
+          chosen={{ code: one.code, name: one.codeName }}
+          onChoose={(code, codeName) =>
+            change({
+              code,
+              codeName,
+              // What the list calls it, until it is said in other words.
+              ...(!one.text.trim() || one.text === one.codeName ? { text: codeName } : {}),
+            })
+          }
+        />
+      ) : null}
+      {asks.includes("allergen") ? (
+        <OneOf
+          label={t("A qué es")}
+          required
+          ids={ALLERGENS}
+          names={ALLERGEN_NAMES}
+          value={one.allergen}
+          onChange={(allergen) => change({ allergen })}
+          error={tried && !one.allergen ? t(NEEDED) : ""}
+        />
+      ) : null}
+      {asks.includes("reaction") ? (
+        <TextInput
+          label={t("Qué le produce")}
+          most={300}
+          value={one.reaction}
+          onChange={(reaction) => change({ reaction })}
+        />
+      ) : null}
+      {asks.includes("severity") ? (
+        <Pick
+          label={one.kind === "allergy" ? t("Gravedad de la reacción") : t("Gravedad")}
+          choices={choicesOf(SEVERITIES, SEVERITY_NAMES)}
+          value={one.severity}
+          onChange={(id) => change({ severity: id as BackgroundDraft["severity"] })}
+          none={t("Sin indicar")}
+        />
+      ) : null}
+      {asks.includes("risk") ? (
+        <Pick
+          label={t("Riesgo de otro contacto")}
+          choices={choicesOf(RISKS, RISK_NAMES)}
+          value={one.risk}
+          onChange={(id) => change({ risk: id as BackgroundDraft["risk"] })}
+          none={t("Sin indicar")}
+        />
+      ) : null}
+      {asks.includes("atc") ? <Atc value={one.atc} onChange={(atc) => change({ atc })} /> : null}
+      {asks.includes("since") ? (
+        <Since
+          label={one.kind === "surgery" ? t("Cuándo fue") : undefined}
+          value={one.since}
+          onChange={(since) => change({ since })}
+        />
+      ) : null}
     </>
   );
 }
@@ -617,14 +776,26 @@ export function ResultsPart({ draft: { results }, set, tried }: Writing) {
 
 const FEWEST = 2;
 /** Finds a diagnosis in the list that is loaded; without one, it is written by hand. */
-function FindDiagnosis({ onChoose }: { onChoose: (code: string, name: string) => void }) {
+function FindDiagnosis({
+  label = t("Añadir un diagnóstico"),
+  optional = false,
+  chosen,
+  onChoose,
+}: {
+  label?: string;
+  optional?: boolean;
+  /** The one that was, where it is one field and not a way to add more. */
+  chosen?: { code: string; name: string };
+  onChoose: (code: string, name: string) => void;
+}) {
   const [text, setText] = useState("");
   const [found, setFound] = useState<Choice[] | null>([]);
   const [free, setFree] = useState(false);
   const names = useRef(new Map<string, string>());
   const wanted = text.trim();
+  const one = Boolean(chosen);
   useEffect(() => {
-    if (wanted.length < FEWEST) return;
+    if (wanted.length < FEWEST && !one) return;
     let on = true;
     const wait = setTimeout(async () => {
       const answer = await clinicCodes({
@@ -640,23 +811,35 @@ function FindDiagnosis({ onChoose }: { onChoose: (code: string, name: string) =>
       on = false;
       clearTimeout(wait);
     };
-  }, [wanted]);
+  }, [wanted, one]);
+  const kept = chosen?.code && !found?.some(({ id }) => id === chosen.code) ? chosen : null;
   return (
     <Pick
-      label={t("Añadir un diagnóstico")}
-      required
-      choices={found}
-      value=""
+      label={label}
+      required={!optional && !(one && free)}
+      choices={
+        kept && !wanted
+          ? [
+              { id: kept.code, name: kept.name, hint: shownCode("icd10", kept.code) },
+              ...(found ?? []),
+            ]
+          : found
+      }
+      value={chosen?.code ?? ""}
+      none={one ? t("Sin indicar") : undefined}
       onSearch={(next) => {
         setText(next);
         // Of what was written before, until those of now come.
-        if (next.trim() !== wanted) setFound(next.trim().length < FEWEST ? [] : null);
+        if (next.trim() !== wanted) setFound(next.trim().length < FEWEST && !one ? [] : null);
       }}
-      empty={wanted.length < FEWEST ? t("Escribe un código o parte del nombre.") : undefined}
+      empty={
+        wanted.length < FEWEST && !one ? t("Escribe un código o parte del nombre.") : undefined
+      }
       onChange={(code) => {
         if (names.current.has(code)) onChoose(code, names.current.get(code)!);
+        else if (one && !code) onChoose("", "");
       }}
-      {...(free
+      {...(free && !one
         ? {
             onMake: async (name: string) => {
               onChoose("", name);
@@ -670,7 +853,7 @@ function FindDiagnosis({ onChoose }: { onChoose: (code: string, name: string) =>
 
 export function DiagnosesPart({ draft: { diagnoses }, set, error }: Writing & { error: string }) {
   const [refused, setRefused] = useState("");
-  const change = (which: Diagnosis, more: Partial<Diagnosis>) =>
+  const change = (which: DiagnosisDraft, more: Partial<DiagnosisDraft>) =>
     set({ diagnoses: diagnoses.map((one) => (one === which ? { ...one, ...more } : one)) });
   const over = tooMany(diagnoses);
   return (
@@ -735,6 +918,16 @@ export function DiagnosesPart({ draft: { diagnoses }, set, error }: Writing & { 
               value={one.course}
               onChange={(course) => change(one, { course })}
             />
+            <Pick
+              label={t("Gravedad")}
+              choices={choicesOf(SEVERITIES, SEVERITY_NAMES)}
+              value={one.severity ?? ""}
+              onChange={(id) =>
+                change(one, { severity: (id || undefined) as DiagnosisDraft["severity"] })
+              }
+              none={t("Sin indicar")}
+            />
+            <Since value={one.since} onChange={(since) => change(one, { since })} />
             <TextInput
               label={t("Observación")}
               most={500}
@@ -781,6 +974,7 @@ export function PrescriptionPart({ draft: { prescription }, set, tried }: Writin
               onChange={(medicine) => change({ medicine })}
               error={need(Boolean(one.medicine.trim()))}
             />
+            <Atc value={one.atc} onChange={(atc) => change({ atc })} />
             <TextInput
               label={t("Dosis")}
               required

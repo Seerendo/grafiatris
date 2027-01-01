@@ -108,7 +108,7 @@ describe("clinic appointments", { timeout: 400_000 }, () => {
     );
     await form.getByText("Escribe el número, o marca «Paciente sin identificar».").waitFor();
     await form.getByLabel("Nombres").fill("Elsa");
-    await form.getByLabel("Apellidos").fill("Inventada");
+    await form.getByLabel("Primer apellido").fill("Inventada");
     await form.getByLabel("Número").fill(card("1"));
     await pane("Datos de nacimiento", form);
     await form.getByLabel("Fecha de nacimiento").fill("31/02/1990");
@@ -246,7 +246,7 @@ describe("clinic appointments", { timeout: 400_000 }, () => {
     await button("Nuevo paciente").first().click();
     const patient = page.locator('[data-ui="clinic-patient-form"]:visible');
     await patient.getByLabel("Nombres").fill("Obdulia");
-    await patient.getByLabel("Apellidos").fill("Obligada");
+    await patient.getByLabel("Primer apellido").fill("Obligada");
     await patient.getByLabel("Número").fill(card("OB1"));
     await patient.getByRole("combobox", { name: "Estado civil" }).waitFor();
     await button("Guardar", patient).click();
@@ -293,7 +293,7 @@ describe("clinic appointments", { timeout: 400_000 }, () => {
     const form = page.locator('[data-ui="clinic-patient-form"]:visible');
     assert.equal(await form.getByLabel("Nombres").inputValue(), "");
     await form.getByLabel("Nombres").fill("Elsa");
-    await form.getByLabel("Apellidos").fill("Ficticia");
+    await form.getByLabel("Primer apellido").fill("Ficticia");
     await form.getByLabel("Número").fill(card("EF1"));
     await button("Guardar", form).click();
     await make(booking(), "Servicio", "Medicina");

@@ -12,6 +12,7 @@ import {
   REFERRALS,
   REGIONS,
   ROUTES,
+  SEVERITIES,
   STUDIES,
   TURNS,
 } from "@/domain/clinic-care";
@@ -20,11 +21,13 @@ import { findCare, readCare, readCareWaiting, readRecord, saveCare } from "@/ser
 import { clinicDoor } from "@/server/clinic/door";
 import { exportRecord } from "@/server/clinic/export";
 import {
+  atc,
   backgroundShape,
   id,
   moment,
   needed,
   once,
+  since,
   takeShape,
   text,
   whereShape,
@@ -113,6 +116,8 @@ const saveShape = z.object({
           turn: z.enum(TURNS),
           aim: z.enum(AIMS),
           course: z.enum(COURSES),
+          severity: z.enum(SEVERITIES).optional(),
+          since: since.optional(),
           note: text(500),
         }),
       )
@@ -121,6 +126,7 @@ const saveShape = z.object({
       {
         id: z.uuid(),
         medicine: needed(300),
+        atc: atc.optional(),
         dose: z.number().positive().max(100_000),
         unit: needed(40),
         route: z.enum(ROUTES),

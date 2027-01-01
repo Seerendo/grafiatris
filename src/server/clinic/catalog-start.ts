@@ -1,6 +1,6 @@
 import type { CatalogKind } from "@/domain/clinic-agenda";
 import { COUNTRIES } from "@/domain/clinic-standards";
-import { CANTONS, PARISHES } from "./ecuador-places";
+import { CANTONS, PARISHES, PROVINCES } from "./ecuador-places";
 
 /**
  * What the catalogues begin with, those of Ecuador. Each one is written in the database the first
@@ -118,11 +118,7 @@ export const CATALOG_START: Partial<Record<CatalogKind, () => Start[]>> = {
       name: names.of(code) ?? code,
     }));
   },
-  province: () =>
-    coded(
-      "province",
-      "01 Azuay|02 Bolívar|03 Cañar|04 Carchi|05 Cotopaxi|06 Chimborazo|07 El Oro|08 Esmeraldas|09 Guayas|10 Imbabura|11 Loja|12 Los Ríos|13 Manabí|14 Morona Santiago|15 Napo|16 Pastaza|17 Pichincha|18 Tungurahua|19 Zamora Chinchipe|20 Galápagos|21 Sucumbíos|22 Orellana|23 Santo Domingo de los Tsáchilas|24 Santa Elena",
-    ),
+  province: () => coded("province", PROVINCES),
   canton: () => placed("canton", "province", 2, CANTONS),
   parish: () => placed("parish", "canton", 4, PARISHES),
   stay: () => lines("stay", "Trabajo|Salud|Turismo|Estudios|Refugiado"),

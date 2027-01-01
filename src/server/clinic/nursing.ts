@@ -16,7 +16,7 @@ import { changeBackground, type BackgroundChange } from "@/domain/clinic-care";
 import type { Sql } from "@/lib/db";
 import { endOf, namer, notLate, patientIn } from "./attention";
 import { waitingFor, happened } from "./appointments";
-import { keepBackground, readBackground } from "./background";
+import { keepBackground, readBackground, requireBackground } from "./background";
 import { catalogOf } from "./catalog";
 import { centresOf, ClinicError, requireCentre, requireKey, wasSeen, wereSeen } from "./door";
 import type { ClinicContext } from "./door";
@@ -256,6 +256,7 @@ export async function saveNursing(context: ClinicContext, input: NursingInput) {
     }
     if (input.background) {
       const known = await readBackground(tx, key);
+      await requireBackground(tx, input.background, known.background, now);
       const by = { actor: actor.name, at: now };
       const next = changeBackground(known.background, input.background, by, (one) =>
         namer(items, {})("relation", one),

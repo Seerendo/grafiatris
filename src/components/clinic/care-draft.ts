@@ -1,6 +1,12 @@
 import {
+  DETAILS_OF,
+  detailsOf,
   ORGANS,
+  PRIORITY_GROUP_NAMES,
   REGIONS,
+  validAtc,
+  validSince,
+  type Allergen,
   type AllergyAnswer,
   type BackgroundKind,
   type Blood,
@@ -10,9 +16,12 @@ import {
   type Finding,
   type Organ,
   type Priority,
+  type PriorityGroup,
   type Referral,
   type Region,
+  type Risk,
   type Route,
+  type Severity,
   type Study,
   type Turn,
 } from "@/domain/clinic-care";
@@ -34,9 +43,12 @@ export type ResultDraft = {
   day: string | null;
   text: string;
 };
+/** When it began, as it is written. */
+export type DiagnosisDraft = Omit<Diagnosis, "since"> & { since: string };
 export type PrescribedDraft = {
   id: string;
   medicine: string;
+  atc: string;
   dose: string;
   unit: string;
   route: Route | "";
@@ -59,6 +71,17 @@ export type BackgroundDraft = {
   text: string;
   note: string;
   relativeId: string;
+  allergen: Allergen | "";
+  risk: Risk | "";
+  reaction: string;
+  severity: Severity | "";
+  code: string;
+  /** What that code is called. */
+  codeName: string;
+  /** As it is written: 2020, 5/2020 or 3/5/2020. */
+  since: string;
+  atc: string;
+  group: PriorityGroup | "";
 };
 /** What is said of the patient, over what was known of them: nursing and physicians write it. */
 export type KnownDraft = {
@@ -83,7 +106,7 @@ export type CareDraft = WhereDraft &
     organs: Partial<Record<Organ, string>>;
     exam: Partial<Record<Region, { finding: Finding; note: string }>>;
     results: ResultDraft[];
-    diagnoses: Diagnosis[];
+    diagnoses: DiagnosisDraft[];
     prescription: PrescribedDraft[];
     orders: OrderDraft[];
     referrals: ReferredDraft[];
@@ -104,6 +127,7 @@ export const newResult = (): ResultDraft => ({
 export const newPrescribed = (): PrescribedDraft => ({
   id: uuid(),
   medicine: "",
+  atc: "",
   dose: "",
   unit: "",
   route: "mouth",
@@ -131,8 +155,17 @@ export const newBackground = (kind: BackgroundKind): BackgroundDraft => ({
   text: "",
   note: "",
   relativeId: "",
+  allergen: "",
+  risk: "",
+  reaction: "",
+  severity: "",
+  code: "",
+  codeName: "",
+  since: "",
+  atc: "",
+  group: "",
 });
-export const newDiagnosis = (code: string, name: string, main: boolean): Diagnosis => ({
+export const newDiagnosis = (code: string, name: string, main: boolean): DiagnosisDraft => ({
   code,
   name,
   rank: main ? "main" : "other",
@@ -140,6 +173,7 @@ export const newDiagnosis = (code: string, name: string, main: boolean): Diagnos
   turn: "first",
   aim: "illness",
   course: "acute",
+  since: "",
   note: "",
 });
 
@@ -172,10 +206,11 @@ export function careDraftOf(
       data?.exam.map(({ region, finding, note }) => [region, { finding, note }]) ?? [],
     ),
     results: data?.results ?? [],
-    diagnoses: data?.diagnoses ?? [],
+    diagnoses: data?.diagnoses.map((one) => ({ ...one, since: writeSince(one.since ?? "") })) ?? [],
     prescription:
       data?.prescription.map((one) => ({
         ...one,
+        atc: one.atc ?? "",
         dose: String(one.dose),
         days: one.days === null ? "" : String(one.days),
         quantity: String(one.quantity),
@@ -191,9 +226,23 @@ export function careDraftOf(
 }
 
 const said = (text: string) => text.trim() !== "";
+/** «3/5/2020», «5/2020» or «2020» as they are kept; null when it is none of them. */
+export function readSince(text: string): string | null {
+  const parts = text.trim().split(/[/.-]/);
+  if (!said(text)) return "";
+  if (parts.length > 3 || parts.some((one) => !/^\d+$/.test(one))) return null;
+  const since = parts
+    .reverse()
+    .map((one) => one.padStart(2, "0"))
+    .join("-");
+  return validSince(since, today()) ? since : null;
+}
+export const writeSince = (since: string): string => since.split("-").reverse().join("/");
+const atcRight = (text: string) => !said(text) || validAtc(text.trim().toUpperCase());
 /** Those that were added and never written are not there. */
 export const written = {
-  add: (list: readonly BackgroundDraft[]) => list.filter((one) => said(one.text) || said(one.note)),
+  add: (list: readonly BackgroundDraft[]) =>
+    list.filter((one) => said(one.text) || said(one.note) || Boolean(one.group)),
   results: (list: readonly ResultDraft[]) => list.filter((one) => said(one.name) || said(one.text)),
   prescription: (list: readonly PrescribedDraft[]) =>
     list.filter(
@@ -218,11 +267,19 @@ export const daysOf = (text: string): number | null | undefined => {
       : null;
 };
 export const lineRight = {
-  add: (one: BackgroundDraft) => said(one.text),
+  add: (one: BackgroundDraft) =>
+    (said(one.text) || one.kind === "priority") &&
+    (one.kind !== "allergy" || one.allergen !== "") &&
+    (one.kind !== "priority" || one.group !== "") &&
+    (!DETAILS_OF[one.kind].includes("since") || readSince(one.since) !== null) &&
+    (one.kind !== "medicine" || atcRight(one.atc)),
+  atc: atcRight,
+  diagnosis: (one: DiagnosisDraft) => readSince(one.since) !== null,
   results: (one: ResultDraft) =>
     said(one.name) && said(one.text) && Boolean(one.day) && one.day! <= today(),
   prescription: (one: PrescribedDraft) =>
     said(one.medicine) &&
+    atcRight(one.atc) &&
     said(one.unit) &&
     amountOf(one.dose) !== null &&
     amountOf(one.quantity) !== null &&
@@ -244,8 +301,22 @@ export const knownInput = ({
 }: KnownDraft): CareInput["background"] => ({
   ...(allergies ? { allergies } : {}),
   ...(blood ? { blood } : {}),
-  add: written.add(add).map(({ relativeId, ...one }) => ({
-    ...one,
+  add: written.add(add).map(({ relativeId, codeName: _, ...one }) => ({
+    id: one.id,
+    kind: one.kind,
+    text: one.kind === "priority" && one.group ? PRIORITY_GROUP_NAMES[one.group] : one.text,
+    note: one.note,
+    ...detailsOf({
+      kind: one.kind,
+      allergen: one.allergen || undefined,
+      risk: one.risk || undefined,
+      reaction: one.reaction.trim(),
+      severity: one.severity || undefined,
+      code: one.code,
+      since: readSince(one.since) ?? "",
+      atc: one.atc.trim().toUpperCase(),
+      group: one.group || undefined,
+    }),
     ...(one.kind === "family" && relativeId ? { relativeId } : {}),
   })),
   end: Object.entries(end).map(([id, why]) => ({ id, why })),
@@ -273,9 +344,13 @@ export function careInput(
         draft.exam[region] ? [{ region, ...draft.exam[region] }] : [],
       ),
       results: written.results(draft.results).map((one) => ({ ...one, day: one.day! })),
-      diagnoses: draft.diagnoses,
+      diagnoses: draft.diagnoses.map((one) => ({
+        ...one,
+        since: readSince(one.since) || undefined,
+      })),
       prescription: written.prescription(draft.prescription).map((one) => ({
         ...one,
+        atc: one.atc.trim().toUpperCase() || undefined,
         dose: amountOf(one.dose)!,
         quantity: amountOf(one.quantity)!,
         days: daysOf(one.days) ?? null,

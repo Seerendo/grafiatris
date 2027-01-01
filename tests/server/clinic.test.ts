@@ -8,6 +8,7 @@ import {
   searchTerms,
   validBirth,
 } from "../../src/domain/clinic.ts";
+import { surnames } from "../../src/domain/clinic-fields.ts";
 import {
   card,
   centres,
@@ -105,6 +106,16 @@ test("each one is in their centres, and whoever runs the installation in none", 
   for (const who of ["nil", "boss"]) await bad(who, "clinicReach", {}, /ningún centro/);
 });
 
+test("two surnames are told apart, and who was written before is not split", () => {
+  const of = (family: string, family2?: string) =>
+    surnames({ family, more: family2 === undefined ? {} : { family2 } });
+  assert.deepEqual(of("De la Nada Inventada", "Inventada"), ["De la Nada", "Inventada"]);
+  assert.deepEqual(of("Nada Inventada"), ["Nada Inventada", ""]);
+  // Of other surnames, or the only one.
+  assert.deepEqual(of("Nada Inventada", "Otra"), ["Nada Inventada", ""]);
+  assert.deepEqual(of("Inventada", "Inventada"), ["Inventada", ""]);
+});
+
 test("ages, dates of birth, and what is searched", () => {
   assert.deepEqual(ageOn("2026-12-01", "2026-12-30"), { count: 29, unit: "d" });
   assert.deepEqual(ageOn("2025-03-31", "2026-12-30"), { count: 20, unit: "m" });
@@ -113,7 +124,7 @@ test("ages, dates of birth, and what is searched", () => {
     assert.equal(validBirth(born, "2026-12-30"), false, born);
   assert.deepEqual(searchTerms("Peñá 010-2 05/03/1984"), ["b:1984-03-05", "n:pena", "n:0102"]);
   assert.equal(searchTerms(" a "), null);
-  const terms = patientTerms(patient() as never);
+  const terms = patientTerms({ more: {}, ...patient() } as never);
   for (const term of searchTerms(`elsa inven ${dashed} 1984-03-05`)!)
     assert.ok(terms.includes(term), term);
 });

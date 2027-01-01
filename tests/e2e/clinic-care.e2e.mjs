@@ -66,7 +66,7 @@ describe("clinic care", { timeout: 300_000 }, () => {
     await button("Nuevo paciente").first().click();
     const patient = page.locator('[data-ui="clinic-patient-form"]:visible');
     await patient.getByLabel("Nombres").fill("Elsa");
-    await patient.getByLabel("Apellidos").fill("Ficticia");
+    await patient.getByLabel("Primer apellido").fill("Ficticia");
     await patient.getByLabel("Número").fill(card("AM1"));
     await pane("Datos de nacimiento", patient);
     await patient.getByLabel("Fecha de nacimiento").fill("05/03/1990");
@@ -86,6 +86,14 @@ describe("clinic care", { timeout: 300_000 }, () => {
       await tab().locator(`[data-row="${kind}"]`).dblclick();
       await button("Nuevo").first().click();
       await tab().getByLabel("Nombre").fill(name);
+      if (kind === "professional") {
+        await pane("Datos personales", tab());
+        await tab().getByLabel("Nombres").fill("Nadie");
+        await button("Guardar").click();
+        await tab().getByText("Escribe el primer apellido.").waitFor();
+        await tab().getByLabel("Primer apellido").fill("Inventado");
+        await shot("professional");
+      }
       await button("Guardar").click();
       await tab().locator('[data-ui="clinic-catalog"] tbody tr').getByText(name).waitFor();
       await button("Volver").click();
@@ -126,9 +134,34 @@ describe("clinic care", { timeout: 300_000 }, () => {
     await form()
       .getByRole("textbox", { name: /^Antecedente/ })
       .fill("Polen inventado");
+    await pick(form(), "A qué es", "Ambiente");
+    await form().getByLabel("Qué le produce").fill("Estornudos inventados");
+    await form().getByLabel("Desde cuándo").fill("2020");
     await button("Guardar borrador", form()).click();
     await form().locator('[data-ui="clinic-allergies"]').getByText("Polen inventado").waitFor();
     await shot("background");
+    // With a list, a health problem says its code, and is called as it says.
+    if (listed) {
+      const [one] = await query(
+        "select code, name from clinic_code where system = 'icd10' and length(name) > 8 order by code limit 1",
+      );
+      await button("Añadir antecedente", form()).click();
+      const added = form().getByRole("textbox", { name: /^Antecedente/ });
+      await added.fill("Sin código");
+      await button("Guardar borrador", form()).click();
+      await form().getByText("Elige el código CIE-10 del problema de salud.").waitFor();
+      await added.fill("");
+      await pick(form(), /^Código CIE-10/, one.name);
+      assert.equal(await added.inputValue(), one.name);
+      await pick(form(), "Gravedad", "Leve");
+      await shot("problem");
+      await page.setViewportSize({ width: 382, height: 850 });
+      await form().getByRole("combobox", { name: "Gravedad" }).scrollIntoViewIfNeeded();
+      await shot("problem-382");
+      await page.setViewportSize({ width: 1536, height: 816 });
+      await button("Guardar borrador", form()).click();
+      await form().getByText("Borrador guardado.").waitFor();
+    }
     await button("Volver", form()).click();
     await until(
       async () => (await waiting().first().innerText()).includes("dora-"),
@@ -311,7 +344,7 @@ describe("clinic care", { timeout: 300_000 }, () => {
     assert.equal(await at("Nuevo paciente").count(), 0);
     await seen.getByRole("button", { name: "Nuevo paciente" }).click();
     await box.getByLabel("Nombres").fill("Nadie");
-    await box.getByLabel("Apellidos").fill("Todavía");
+    await box.getByLabel("Primer apellido").fill("Todavía");
     await box.getByLabel("Número").fill(card("AM2"));
     if (process.env.E2E_SHOTS)
       await only.screenshot({ path: `${process.env.E2E_SHOTS}/medica-new-patient.png` });
@@ -328,7 +361,7 @@ describe("clinic care", { timeout: 300_000 }, () => {
     await seen.getByRole("button", { name: "Volver" }).click();
     await at("Nuevo paciente").click();
     await box.getByLabel("Nombres").fill("Alguien");
-    await box.getByLabel("Apellidos").fill("Distinto");
+    await box.getByLabel("Primer apellido").fill("Distinto");
     await box.getByLabel("Número").fill(card("AM3"));
     await box.getByRole("button", { name: "Guardar", exact: true }).click();
     await only.locator('[data-ui="clinic-patient"]:visible').waitFor();

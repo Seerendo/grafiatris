@@ -56,6 +56,12 @@ export function CatalogForm({
     minutes: String(item?.details.minutes ?? 30),
     card: item?.details.card ?? "",
     licence: item?.details.licence ?? "",
+    given: item?.details.given ?? "",
+    family: item?.details.family ?? "",
+    family2: item?.details.family2 ?? "",
+    sex: item?.details.sex ?? ("" as const),
+    degree: item?.details.degree ?? "",
+    degreeNumber: item?.details.degreeNumber ?? "",
     accountId: item?.details.accountId ?? "",
   }));
   const [data, setData] = useState(had);
@@ -76,10 +82,12 @@ export function CatalogForm({
         : t("Entre 5 y 720 minutos."),
     card:
       data.card.trim() && !validCard(documentKey(data.card)) ? t("La cédula no es válida.") : "",
+    given: data.family.trim() && !data.given.trim() ? t("Escribe los nombres.") : "",
+    family: data.given.trim() && !data.family.trim() ? t("Escribe el primer apellido.") : "",
     parentId: within && !data.parentId ? t("Elige de cuál es.") : "",
     hours: validHours(data.hours) ? "" : t("Revisa el horario: se pisa o no acaba."),
   };
-  const wrong = tried ? found : { name: "", minutes: "", hours: "", parentId: "", card: "" };
+  const wrong: Partial<typeof found> = tried ? found : {};
   const services = catalog.items?.filter(
     (one) => one.kind === "service" && (one.active || had.serviceIds.includes(one.id)),
   );
@@ -189,6 +197,70 @@ export function CatalogForm({
         </Part>
       ),
     },
+    ...(kind === "professional"
+      ? [
+          {
+            id: "person",
+            name: t("Datos personales"),
+            wrong: Boolean(wrong.given || wrong.family),
+            show: () => (
+              <>
+                <Part title={t("Datos personales")}>
+                  <div className={ROW}>
+                    <TextInput
+                      label={t("Nombres")}
+                      most={120}
+                      value={data.given}
+                      onChange={(given) => set({ given })}
+                      error={wrong.given}
+                    />
+                    <TextInput
+                      label={t("Primer apellido")}
+                      most={120}
+                      value={data.family}
+                      onChange={(family) => set({ family })}
+                      error={wrong.family}
+                    />
+                    <TextInput
+                      label={t("Segundo apellido")}
+                      most={60}
+                      value={data.family2}
+                      onChange={(family2) => set({ family2 })}
+                    />
+                    <Pick
+                      label={t("Sexo")}
+                      choices={[
+                        { id: "female", name: t("Mujer") },
+                        { id: "male", name: t("Hombre") },
+                        { id: "other", name: t("Otro") },
+                      ]}
+                      value={data.sex}
+                      onChange={(id) => set({ sex: id as typeof data.sex })}
+                      none={t("Sin indicar")}
+                    />
+                  </div>
+                </Part>
+                <Part title={t("Título profesional")}>
+                  <div className={ROW}>
+                    <TextInput
+                      label={t("Título")}
+                      most={120}
+                      value={data.degree}
+                      onChange={(degree) => set({ degree })}
+                    />
+                    <TextInput
+                      label={t("Número de registro en la SENESCYT")}
+                      most={40}
+                      value={data.degreeNumber}
+                      onChange={(degreeNumber) => set({ degreeNumber })}
+                    />
+                  </div>
+                </Part>
+              </>
+            ),
+          },
+        ]
+      : []),
     ...(kind === "professional" && services?.length
       ? [
           {
@@ -276,7 +348,15 @@ export function CatalogForm({
         if (!dirty) return;
         if (Object.values(found).some(Boolean)) {
           setTried(true);
-          setPane(found.hours && !found.name && !found.card ? "hours" : "data");
+          setPane(
+            found.name || found.card
+              ? "data"
+              : found.given || found.family
+                ? "person"
+                : found.hours
+                  ? "hours"
+                  : "data",
+          );
           return toFirstWrong(box.current);
         }
         void send(event, async () => {
@@ -300,6 +380,12 @@ export function CatalogForm({
                       zone,
                       card: data.card,
                       licence: data.licence,
+                      given: data.given,
+                      family: data.family,
+                      family2: data.family2,
+                      ...(data.sex ? { sex: data.sex } : {}),
+                      degree: data.degree,
+                      degreeNumber: data.degreeNumber,
                       ...(data.accountId ? { accountId: data.accountId } : {}),
                     }
                   : {}),

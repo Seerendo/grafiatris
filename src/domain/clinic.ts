@@ -221,7 +221,7 @@ const starts = (word: string): string[] => {
 
 /** What a patient is found by, before the digest: how each word and document starts, and the date. */
 export function patientTerms(data: PatientData): string[] {
-  const names = words(fullName(data));
+  const names = words(`${fullName(data)} ${data.more.socialName ?? ""}`);
   const terms = [
     ...names.flatMap((word) => starts(word).map((start) => `n:${start}`)),
     ...names.map((word) => `w:${word.slice(0, LONGEST)}`),

@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { SEXES, validBirth } from "@/domain/clinic";
-import { MOST_CONTACTS, PATIENT_FIELDS, RETIRED } from "@/domain/clinic-fields";
+import { MOST_CONTACTS, PATIENT_FIELDS, RETIRED, SECOND } from "@/domain/clinic-fields";
 import { COUNTRIES } from "@/domain/clinic-standards";
 import { storableText } from "@/domain/storable";
 import { authMiddleware } from "@/lib/auth/middleware";
@@ -17,6 +17,7 @@ const line = (most: number) => text(most).default("");
 const MORE = new Set([
   ...PATIENT_FIELDS.filter((one) => !one.core).map(({ key }) => key),
   ...RETIRED,
+  SECOND,
 ]);
 const patientShape = z
   .object({
@@ -27,7 +28,7 @@ const patientShape = z
     person: z.boolean().default(false),
     unidentified: z.boolean().default(false),
     given: line(120),
-    family: line(120),
+    family: line(200),
     sex: z.enum(SEXES),
     born: z
       .string()

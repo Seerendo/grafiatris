@@ -62,7 +62,7 @@ In the program:
 - A **second factor**, and a lock when nobody is at the screen.
 - **Copies on another machine**, by themselves. There is one a day, and a way to check that it restores, but on the same disk.
 - The log chained row by row, so taking one out by hand is seen.
-- Joining two records of one person, and somebody who has died.
+- Joining two records of one person. Of somebody who has died it is only written, and no appointment is given to them: those they had are cancelled by hand.
 
 Outside of it, and none of it is code:
 

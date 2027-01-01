@@ -1,5 +1,13 @@
 import { z } from "zod";
-import { ALLERGY_ANSWERS, BACKGROUNDS, BLOODS } from "@/domain/clinic-care";
+import {
+  ALLERGENS,
+  ALLERGY_ANSWERS,
+  BACKGROUNDS,
+  BLOODS,
+  PRIORITY_GROUPS,
+  RISKS,
+  SEVERITIES,
+} from "@/domain/clinic-care";
 import { AIRS, AWARENESS, POSITIONS, TEMPERATURE_WAYS, VITAL_IDS } from "@/domain/clinic-nursing";
 import { storableText } from "@/domain/storable";
 
@@ -32,6 +40,9 @@ export const once = <T extends z.ZodRawShape>(
       (list) =>
         new Set(list.map((one) => (one as Record<string, unknown>)[key])).size === list.length,
     );
+/** Whether it is one is said in words to who writes it. */
+export const since = z.string().trim().max(10);
+export const atc = z.string().trim().toUpperCase().max(7);
 export const backgroundShape = z.object({
   allergies: z.enum(ALLERGY_ANSWERS).optional(),
   blood: z.enum(BLOODS).optional(),
@@ -42,6 +53,14 @@ export const backgroundShape = z.object({
       text: needed(300),
       note: text(1_000),
       relativeId: id.optional(),
+      allergen: z.enum(ALLERGENS).optional(),
+      risk: z.enum(RISKS).optional(),
+      reaction: text(300).optional(),
+      severity: z.enum(SEVERITIES).optional(),
+      code: z.string().max(12).optional(),
+      since: since.optional(),
+      atc: atc.optional(),
+      group: z.enum(PRIORITY_GROUPS).optional(),
     },
     "id",
   ),
