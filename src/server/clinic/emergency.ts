@@ -53,6 +53,8 @@ type Row = Omit<PatientRow, "id" | "key" | "data" | "version"> & {
   careAt: unknown;
   careBy: string | null;
   careName: string | null;
+  observedAt: unknown;
+  admittedBy: string;
   leftAt: unknown;
   leaving: string | null;
   mistaken: boolean;
@@ -65,7 +67,8 @@ type Row = Omit<PatientRow, "id" | "key" | "data" | "version"> & {
 const LISTED = `select e.id, e.org_id as "orgId", o.name as centre, e.number as ticket,
     e.key as "sealKey", e.data as arrival, e.status, e.arrived_at as "arrivedAt", e.level,
     e.triages, e.triaged_at as "triagedAt", e.care_at as "careAt", e.care_by as "careBy",
-    e.care_name as "careName", e.left_at as "leftAt", e.leaving, e.mistaken,
+    e.care_name as "careName", e.observed_at as "observedAt", e.actor_name as "admittedBy",
+    e.left_at as "leftAt", e.leaving, e.mistaken,
     e.version as written, p.id as "patientId", p.org_id as org, p.key, p.data, p.number,
     p.version, p.created_at as created, p.updated_at as updated
   from clinic_emergency e join app_org o on o.id = e.org_id
@@ -86,6 +89,10 @@ export type Emergency = {
   triagedAt: number | null;
   careAt: number | null;
   careName: string;
+  /** Since when they are under observation, or were until they left. */
+  observedAt: number | null;
+  /** Who wrote that they came. */
+  admittedBy: string;
   leftAt: number | null;
   version: number;
   patient: Patient | null;
@@ -111,6 +118,8 @@ const emergencyOf = (row: Row, clinical: boolean): Emergency => {
     triagedAt: at(row.triagedAt),
     careAt: at(row.careAt),
     careName: row.careName ?? "",
+    observedAt: at(row.observedAt),
+    admittedBy: row.admittedBy,
     leftAt: at(row.leftAt),
     version: Number(row.written),
     patient: row.patientId
@@ -234,6 +243,12 @@ export async function emergenciesOf(
   for (const row of rows)
     found.push({ ...emergencyOf(row, true), triageList: await triagesOf(sql, keyOf(row)) });
   return found;
+}
+
+/** One of them, for whoever may already read the attention it has. */
+export async function oneEmergencyOf(sql: Sql, id: string): Promise<EmergencyRecord | undefined> {
+  const [row] = await sql.query<Row>(`${LISTED} where e.id = $1`, [id]);
+  return row && { ...emergencyOf(row, true), triageList: await triagesOf(sql, keyOf(row)) };
 }
 
 export type EmergencyCare = {
@@ -381,6 +396,7 @@ type Held = {
   patientId: string | null;
   status: EmergencyStatus;
   careAt: unknown;
+  observedAt: unknown;
   leftAt: unknown;
   triages: unknown;
   data: string;
@@ -396,7 +412,7 @@ async function onOne<T>(
   return context.sql.transaction(async (tx) => {
     const [row] = await tx<Held>`
       select org_id as "orgId", key as "sealKey", patient_id as "patientId", status,
-        care_at as "careAt", left_at as "leftAt", triages, data, leaving, version
+        care_at as "careAt", observed_at as "observedAt", left_at as "leftAt", triages, data, leaving, version
       from clinic_emergency where id = ${id} for update`;
     const centres = row ? await centresOf({ ...context, sql: tx }, PART) : [];
     if (!row || !centres.some((one) => one.id === row.orgId)) throw new ClinicError(GONE);
@@ -484,16 +500,26 @@ export async function saveTriage(context: ClinicContext, input: TriageInput) {
   });
 }
 
-/** Somebody begins with them, or they go back to wait. */
+/** Somebody begins with them, they go back to wait, or stay under observation or no longer. */
 export async function moveEmergency(
   context: ClinicContext,
-  input: { id: string; version: number; to: "care" | "waiting" },
+  input: { id: string; version: number; to: "care" | "waiting" | "observed" | "unobserved" },
 ) {
   return onOne(context, input, async ({ tx, row, key, may }) => {
     const { id, to } = input;
     const { actor } = context;
     if (!may.care) throw new ClinicError(DENIED);
     if (row.status === "left" || row.status === to) throw new ClinicError(NOT_NOW);
+    if (to === "observed" || to === "unobserved") {
+      const begins = to === "observed";
+      if (row.status !== "care" || (row.observedAt === null) !== begins)
+        throw new ClinicError(NOT_NOW);
+      await tx`update clinic_emergency set observed_at = ${begins ? Date.now() : null}::bigint,
+        version = version + 1 where id = ${id}`;
+      await happened(tx, actor, key, to);
+      await noted(tx, actor, row, "move");
+      return { id };
+    }
     if (to === "care")
       await tx`update clinic_emergency set status = 'care', care_at = ${Date.now()}::bigint,
         care_by = ${actor.id}, care_name = ${actor.name}, version = version + 1 where id = ${id}`;
@@ -502,7 +528,7 @@ export async function moveEmergency(
       if (care)
         throw new ClinicError("Ya tiene una atención médica escrita: no vuelve a la espera.");
       await tx`update clinic_emergency set status = 'waiting', care_at = null, care_by = null,
-        care_name = null, version = version + 1 where id = ${id}`;
+        care_name = null, observed_at = null, version = version + 1 where id = ${id}`;
     }
     await happened(tx, actor, key, to === "care" ? "attended" : "released");
     await noted(tx, actor, row, "move");

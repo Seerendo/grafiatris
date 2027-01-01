@@ -14,6 +14,8 @@ import {
   type Level,
   type Waits,
 } from "../../src/domain/clinic-emergency.ts";
+import { form008 } from "../../src/domain/clinic-form-008.ts";
+import { spotOf, urgentRight, type Urgent } from "../../src/domain/clinic-urgent.ts";
 import type { Take } from "../../src/domain/clinic-nursing.ts";
 import {
   card,
@@ -488,4 +490,261 @@ test("the key of the installation changes, and what was written still opens", as
   assert.equal(await checkKey(sql), "rotated");
   delete process.env.GRAFIATRIS_ENCRYPTION_KEY_PREVIOUS;
   assert.equal((await read(id)).emergency.arrival.reason, "Motivo inventado");
+});
+
+const urgent = (more: Partial<Urgent> = {}): Urgent => ({
+  noSigns: false,
+  noHistory: false,
+  trauma: "",
+  injuries: [],
+  ...more,
+});
+const happened = (more: object = {}) => ({
+  place: "",
+  address: "",
+  kinds: [],
+  breath: false,
+  alcohol: "",
+  note: "",
+  ...more,
+});
+const clock = { day: (at: number) => partsIn(at, "America/Guayaquil").day, time: () => "10:00" };
+
+test("what is said of an emergency has its limits", () => {
+  const right = (one: Partial<Urgent>) => urgentRight(urgent(one), "2026-05-04");
+  assert.ok(right({}));
+  assert.ok(right({ event: happened({ day: "2026-05-04", time: "23:59" }) }));
+  for (const wrong of [{ day: "2026-05-05" }, { day: "2026-02-30" }, { time: "24:00" }])
+    assert.ok(!right({ event: happened(wrong) }), JSON.stringify(wrong));
+  const pregnant = (numbers: object) =>
+    right({ pregnancy: { numbers, answers: {}, texts: {}, note: "" } });
+  assert.ok(pregnant({ weeks: 38.5, dilation: 0 }));
+  assert.ok(!pregnant({ dilation: 11 }));
+  assert.ok(!pregnant({ births: 1.5 }));
+  // Their right is on the left of who looks at them, and on the right from behind.
+  assert.ok(spotOf("hand-right", "front").x < 50 && spotOf("hand-right", "back").x > 50);
+});
+
+test("form 008 has each thing in its block", async () => {
+  const patientId = randomUUID();
+  await good("ada", "saveClinicPatient", {
+    id: patientId,
+    orgId: "norte",
+    given: "Rosa Inés",
+    family: "Ficticia Inventada",
+    sex: "female",
+    born: "1990-03-05",
+    documents: [{ type: "national", number: card("rosa") }],
+    contacts: [{ name: "Ana Nadie", relation: "Hermana", phone: "099", address: "Aquí" }],
+    more: {
+      family2: "Inventada",
+      civil: "civil-02",
+      insurance: "insurance-05",
+      zone: "R",
+      workplace: "Empresa inventada",
+    },
+    sure: true,
+  });
+  const id = await come({
+    patientId,
+    arrival: { way: "custody", broughtBy: "Un agente", source: "Su hermana", sentBy: "Otro sitio" },
+  });
+  await sort(id, 2, {
+    take: take({ systolic: 90, diastolic: 60, pulse: 120, temperature: 36.5 }, { way: "armpit" }),
+    glasgow: { eyes: 3, verbal: 4, motor: 6 },
+    pupils: { right: "reactive", left: "slow" },
+    refill: 2.5,
+  });
+  await bad("dora", "moveClinicEmergency", { ...(await now(id)), to: "observed" }, /ahora/);
+  await good("dora", "moveClinicEmergency", { ...(await now(id)), to: "care" });
+  await good("dora", "moveClinicEmergency", { ...(await now(id)), to: "observed" });
+  await bad("dora", "moveClinicEmergency", { ...(await now(id)), to: "observed" }, /ahora/);
+  const seen = await read(id, "dora");
+  assert.ok(seen.emergency.observedAt);
+  assert.equal(seen.emergency.status, "care");
+
+  const input = care(patientId, { emergencyId: id });
+  const diagnosis = input.data.diagnoses[0]!;
+  const item = (kind: string, text: string) => ({ id: randomUUID(), kind, text, note: "" });
+  const said = {
+    ...input,
+    background: {
+      allergies: "none",
+      add: [
+        item("injury", "Fractura antigua"),
+        item("childhood", "Nació antes de tiempo"),
+        item("habit", "Ninguno raro"),
+      ],
+      end: [],
+    },
+    data: {
+      ...input.data,
+      takes: [
+        take({ systolic: 110, diastolic: 70, pulse: 100, weight: 60, height: 160, waist: 80 }),
+      ],
+      exam: [
+        { region: "chest", finding: "abnormal", note: "Dolor" },
+        { region: "heart", finding: "normal", note: "" },
+      ],
+      diagnoses: [diagnosis, { ...diagnosis, name: "Otro", rank: "other", certainty: "proven" }],
+      prescription: [
+        {
+          id: randomUUID(),
+          medicine: "Jarabe inventado",
+          dose: 5,
+          unit: "ml",
+          route: "mouth",
+          every: "8h",
+          days: 3,
+          quantity: 1,
+          note: "",
+        },
+      ],
+      orders: [
+        {
+          id: randomUUID(),
+          study: "image",
+          test: "echo-abdomen",
+          name: "Ecografía de abdomen",
+          priority: "urgent",
+          note: "",
+        },
+        { id: randomUUID(), study: "lab", name: "Algo raro", priority: "routine", note: "" },
+      ],
+      referrals: [
+        { id: randomUUID(), kind: "inside", to: "Cirugía", reason: "Valorar" },
+        { id: randomUUID(), kind: "out", to: "Otro centro", reason: "No hay cama" },
+      ],
+      urgent: urgent({
+        coming: "unstable",
+        cause: "trauma",
+        trauma: "Examen inventado",
+        event: happened({
+          kinds: ["sting", "traffic"],
+          day: "2026-01-02",
+          breath: true,
+          alcohol: "0,3",
+        }),
+        injuries: [
+          { id: randomUUID(), kind: "closed", area: "forearm-left", side: "back", note: "Dolor" },
+        ],
+        pregnancy: {
+          numbers: { weeks: 20, pregnancies: 2 },
+          answers: { movement: true, bleeding: false },
+          texts: { presentation: "Cefálica" },
+          note: "",
+        },
+      }),
+    },
+  };
+  // None of it is of another attention, nor may be of a day to come.
+  await bad("dora", "saveCareRecord", { ...said, emergencyId: undefined }, /./);
+  const late = structuredClone(said);
+  late.data.urgent.event!.day = "2999-01-01";
+  await bad("dora", "saveCareRecord", late, /fechas/);
+  await good("dora", "saveCareRecord", said);
+
+  const ask = async () => {
+    const { source } = await good("dora", "careForm008", { id: said.id });
+    return form008(source, clock);
+  };
+  const before = await ask();
+  // Still there: what is not known yet is said to be missing.
+  assert.deepEqual(before.leaving.marked, ["observation"]);
+  assert.deepEqual(before.missing, ["leaving"]);
+  await good("dora", "leaveClinicEmergency", {
+    ...(await now(id)),
+    ...leaving("back", {
+      state: "stable",
+      place: "Centro inventado",
+      service: "Medicina",
+      days: 2,
+    }),
+  });
+  const form = await ask();
+  assert.deepEqual(form.missing, []);
+  assert.deepEqual(form.names, ["Ficticia", "Inventada", "Rosa", "Inés"]);
+  const { admission } = form;
+  assert.equal(admission.by, "ada");
+  assert.equal(admission.had, true);
+  assert.equal(admission.paper, "CC/CI");
+  assert.equal(admission.civil, "CAS");
+  assert.equal(admission.insurance, "IESS-C");
+  assert.equal(admission.way, "other");
+  assert.equal(admission.source, "Su hermana");
+  assert.equal(admission.contact.name, "Ana Nadie");
+  assert.equal(admission.ageUnit, "A");
+  assert.equal(admission.priority, true);
+  assert.equal(admission.groups, "Mujer embarazada");
+  assert.equal(form.start.coming, "unstable");
+  assert.deepEqual(form.event.kinds, ["traffic", "sting"]);
+  // The way they came says it, when nobody said otherwise.
+  assert.equal(form.event.custody, true);
+  assert.equal(form.event.breath, true);
+  assert.deepEqual(form.background.marked, [4, 5, 8]);
+  assert.equal(form.background.lines[0], "1. No tiene alergias conocidas");
+  // As it was first measured, whoever did it.
+  assert.equal(form.signs.pressure, "90/60");
+  assert.equal(form.signs.pulse, "120");
+  assert.equal(form.signs.weight, "60");
+  assert.deepEqual(
+    [form.signs.eyes, form.signs.verbal, form.signs.motor, form.signs.right, form.signs.left],
+    ["3", "4", "6", "Reactiva", "Lenta"],
+  );
+  assert.equal(form.signs.refill, "2.5");
+  assert.deepEqual(form.exam.marked, ["10"]);
+  assert.equal(form.trauma, "Examen inventado");
+  assert.equal(form.pregnancy!.numbers.weeks, 20);
+  assert.deepEqual(form.tests.marked, [11, 15, 16]);
+  assert.deepEqual(
+    [form.presumptive, form.definitive].map((list) => list.map(({ name }) => name)),
+    [["Algo inventado"], ["Otro"]],
+  );
+  assert.equal(form.medicines[0]!.dose, "5 ml");
+  assert.deepEqual(form.plan, ["Referencia a otro centro: Otro centro. No hay cama"]);
+  assert.deepEqual(form.leaving.marked, ["observation", "alive", "stable", "back"]);
+  assert.equal(form.leaving.place, "Centro inventado");
+  assert.equal(form.leaving.days, "2");
+  const { extra } = form;
+  assert.equal(extra.zone, "Rural");
+  assert.equal(extra.workplace, "Empresa inventada");
+  assert.equal(extra.sentBy, "Otro sitio");
+  assert.equal(extra.cause, "Trauma");
+  assert.equal(extra.service, "Medicina");
+  assert.equal(extra.takes[0]![1], "36.5 · Axilar");
+  assert.match(extra.injuryLines[0]!, /^4\. Fractura cerrada: antebrazo izquierdo, por detrás/);
+
+  await bad("dora", "careForm002", { id: said.id }, /emergencia/);
+  await bad("nora", "careForm008", { id: said.id }, /rol|acceso|no está/);
+  const other = care(patientId);
+  await good("dora", "saveCareRecord", other);
+  await bad("dora", "careForm008", { id: other.id }, /emergencia/);
+
+  // To take away: in words, and told apart.
+  const { file } = await good("dora", "exportClinicalRecord", { id: patientId });
+  assert.match(file, /Accidente de tránsito; Picadura/);
+  const visits = JSON.parse(file).entry.filter(
+    ({ resource }: any) => resource.resourceType === "Encounter",
+  );
+  assert.deepEqual(visits.map(({ resource }: any) => Boolean(resource.meta.security)).sort(), [
+    false,
+    true,
+  ]);
+});
+
+test("an attention written before any of it is still printed", async () => {
+  const patientId = await patient("Antigua");
+  const id = await come({ patientId });
+  await good("dora", "moveClinicEmergency", { ...(await now(id)), to: "care" });
+  const old = care(patientId, { emergencyId: id });
+  await good("dora", "saveCareRecord", old);
+  const { source } = await good("dora", "careForm008", { id: old.id });
+  const form = form008(source, clock);
+  assert.equal(form.pregnancy, undefined);
+  assert.equal(form.start.coming, undefined);
+  assert.equal(form.background.none, false);
+  assert.deepEqual(form.extra.injuries, []);
+  assert.ok(form.missing.includes("coming"));
+  // Nothing says that they have one, so none is marked.
+  assert.equal(form.admission.insurance, "");
 });

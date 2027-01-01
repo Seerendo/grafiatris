@@ -21,7 +21,7 @@ import type { Appointment, CatalogKind } from "@/domain/clinic-agenda";
 import { monthsOn } from "@/domain/clinic-nursing";
 import { PERMISSION } from "@/domain/permissions";
 import { uuid } from "@/lib/uuid";
-import { careForm002, saveCareRecord } from "@/server/clinic-care.functions";
+import { careForm002, careForm008, saveCareRecord } from "@/server/clinic-care.functions";
 import type { ClinicalRecord } from "@/server/clinic/care";
 import { AdvicePart, useTimes, WherePart } from "./attention-parts";
 import {
@@ -52,23 +52,39 @@ import { blankTake, takeOf } from "./nursing-draft";
 import { Facts } from "./parts";
 import { aboutOf, nameOf, numberText } from "./text";
 import { printForm002 } from "./print-form-002";
+import { printForm008 } from "./print-form-008";
+import { urgentWrong, type UrgentDraft } from "./urgent-draft";
+import {
+  Check,
+  ComingPart,
+  EventPart,
+  InjuriesPart,
+  PregnancyPart,
+  type UrgentWriting,
+} from "./UrgentParts";
 import { useCatalog } from "./use-catalog";
 import { Takes, VitalsTable } from "./Vitals";
 
 const KINDS: readonly CatalogKind[] = ["care", "relation", "advice", "place"];
 const CHECK_IT = "Revisa lo que está marcado.";
 const MOST_ADVICE = 20;
-/** What form 002 may go without, in the words of where it is written. */
+/** What an official form may go without, in the words of where it is written. */
 const WITHOUT = {
   centre: "el Unicódigo del centro",
   patient: "la cédula del paciente",
   professional: "los nombres y la cédula del profesional",
+  coming: "la condición de llegada",
+  leaving: "el egreso",
+  insurance: "el seguro principal",
 } as const;
 const PANES = [
   ["reason", "Motivo de consulta"],
+  ["event", "Accidente o violencia"],
   ["background", "Antecedentes"],
   ["takes", "Signos vitales"],
   ["exam", "Examen físico"],
+  ["injuries", "Trauma y lesiones"],
+  ["pregnancy", "Embarazo y parto"],
   ["results", "Resultados"],
   ["diagnoses", "Diagnóstico"],
   ["prescription", "Receta"],
@@ -78,6 +94,8 @@ const PANES = [
   ["where", "Lugar de atención"],
 ] as const;
 type PaneId = (typeof PANES)[number][0];
+/** Only of who came to emergency. */
+const URGENT: readonly PaneId[] = ["event", "injuries", "pregnancy"];
 const PANE_OF: Record<CareNeed, PaneId> = {
   reason: "reason",
   allergies: "background",
@@ -132,6 +150,8 @@ export function CareForm({
   const [without, setWithout] = useState("");
   const [printing, setPrinting] = useState(false);
   const catalog = useCatalog(orgId, seen, KINDS);
+  const urgent = Boolean(first?.emergencyId ?? emergency?.id);
+  const shown = PANES.filter(([one]) => urgent || !URGENT.includes(one));
   const ended = first?.status === "done";
   const locked = ended && !first.mine;
   const dirty = JSON.stringify(draft) !== JSON.stringify(had);
@@ -158,6 +178,7 @@ export function CareForm({
   /** What was written and is not right, which cannot be kept even in a draft. */
   const broken: Record<PaneId, boolean> = {
     reason: false,
+    ...urgentWrong(draft.urgent),
     background: knownWrong(draft),
     takes: takes.some((one) => !one.right),
     exam:
@@ -178,7 +199,7 @@ export function CareForm({
   };
   const wrongIn = (pane: PaneId, done: boolean) =>
     broken[pane] || (done && lacks.some((need) => PANE_OF[need] === pane));
-  const marked = tried !== "" && PANES.some(([pane]) => wrongIn(pane, tried === "done"));
+  const marked = tried !== "" && shown.some(([pane]) => wrongIn(pane, tried === "done"));
   const [pane, setPane] = useState<string>("reason");
   const missing = (need: CareNeed) =>
     tried === "done" && lacks.includes(need) ? t(CARE_MISSING[need]) : "";
@@ -203,6 +224,7 @@ export function CareForm({
         ...careInput(
           sent,
           takes.map((one) => one.take),
+          urgent,
         ),
       },
     });
@@ -230,7 +252,7 @@ export function CareForm({
     return answer;
   };
   const submit = (event: FormEvent, done: boolean) => {
-    const wrong = PANES.find(([one]) => wrongIn(one, done))?.[0];
+    const wrong = shown.find(([one]) => wrongIn(one, done))?.[0];
     if (wrong) {
       event.preventDefault();
       setTried(done ? "done" : "draft");
@@ -246,28 +268,66 @@ export function CareForm({
     setPrinting(true);
     setError("");
     setWithout("");
-    const answer = await careForm002({ data: { id } }).catch(() => null);
+    const failed = (error?: string) => setError(error ?? "No se pudo completar.");
+    const told = (gaps: readonly (keyof typeof WITHOUT)[]) =>
+      setWithout(gaps.map((one) => t(WITHOUT[one])).join(", "));
+    const ask = { data: { id } };
+    if (urgent) {
+      const answer = await careForm008(ask).catch(() => null);
+      if (answer?.ok) told(printForm008(answer.source));
+      else failed(answer?.error);
+    } else {
+      const answer = await careForm002(ask).catch(() => null);
+      if (answer?.ok) told(printForm002(answer.source));
+      else failed(answer?.error);
+    }
     setPrinting(false);
-    if (!answer?.ok) return setError(answer?.error ?? "No se pudo completar.");
-    setWithout(
-      printForm002(answer.source)
-        .map((one) => t(WITHOUT[one]))
-        .join(", "),
-    );
   };
   const writing: Writing = { draft, set, tried: tried !== "", catalog };
+  const ofUrgent: UrgentWriting = {
+    draft: draft.urgent,
+    set: (change: Partial<UrgentDraft>) => {
+      setKept(false);
+      setDraft((now) => ({ ...now, urgent: { ...now.urgent, ...change } }));
+    },
+    tried: tried !== "",
+  };
   const shows: Record<PaneId, () => ReactNode> = {
-    reason: () => <ReasonPart {...writing} had={had} error={missing("reason")} />,
+    reason: () => (
+      <>
+        {urgent ? <ComingPart {...ofUrgent} /> : null}
+        <ReasonPart {...writing} had={had} error={missing("reason")} />
+      </>
+    ),
+    event: () => <EventPart {...ofUrgent} />,
+    injuries: () => <InjuriesPart {...ofUrgent} />,
+    pregnancy: () => <PregnancyPart {...ofUrgent} />,
     background: () => (
-      <BackgroundPart
-        {...writing}
-        known={background}
-        locked={locked}
-        error={missing("allergies")}
-      />
+      <>
+        <BackgroundPart
+          {...writing}
+          known={background}
+          locked={locked}
+          error={missing("allergies")}
+        />
+        {urgent && !background.items.some((one) => !one.ended) ? (
+          <Check
+            label={t("No tiene antecedentes que anotar")}
+            value={draft.urgent.noHistory}
+            onChange={(noHistory) => ofUrgent.set({ noHistory })}
+          />
+        ) : null}
+      </>
     ),
     takes: () => (
       <>
+        {urgent ? (
+          <Check
+            label={t("Sin constantes vitales")}
+            value={draft.urgent.noSigns}
+            onChange={(noSigns) => ofUrgent.set({ noSigns })}
+          />
+        ) : null}
         <Part title={t("Tomas anteriores")}>
           <VitalsTable
             records={measuredIn({
@@ -294,7 +354,7 @@ export function CareForm({
     results: () => <ResultsPart {...writing} />,
     diagnoses: () => <DiagnosesPart {...writing} error={missing("diagnoses")} />,
     prescription: () => <PrescriptionPart {...writing} />,
-    orders: () => <OrdersPart {...writing} />,
+    orders: () => <OrdersPart {...writing} urgent={urgent} />,
     plan: () => (
       <>
         <Part title={t("Indicaciones")}>
@@ -372,7 +432,7 @@ export function CareForm({
       : []),
   ];
   const panes: Pane[] = [
-    ...PANES.map(([one, name]) => ({
+    ...shown.map(([one, name]) => ({
       id: one as string,
       name: t(name),
       wrong: tried !== "" && wrongIn(one, tried === "done"),
@@ -417,7 +477,7 @@ export function CareForm({
       error={(error === CHECK_IT && !marked ? "" : t(error)) || catalog.error}
       aside={
         <>
-          {ended && !dirty && !first.emergencyId ? (
+          {ended && !dirty ? (
             <button
               type="button"
               disabled={printing}
@@ -425,7 +485,7 @@ export function CareForm({
               className={PLAIN}
             >
               <Printer className="size-4" aria-hidden="true" />
-              {t("Imprimir formulario 002")}
+              {urgent ? t("Imprimir formulario 008") : t("Imprimir formulario 002")}
             </button>
           ) : null}
           {papers.map(([kind, name]) => (

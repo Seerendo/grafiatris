@@ -24,6 +24,7 @@ import {
   type Route,
   type Severity,
   type Study,
+  type Test,
   type Turn,
 } from "@/domain/clinic-care";
 import type { Appointment } from "@/domain/clinic-agenda";
@@ -33,6 +34,7 @@ import type { CareInput } from "@/server/clinic/care";
 import type { WhereDraft } from "./attention-parts";
 import { takeDraft, timeOf, type TakeDraft } from "./nursing-draft";
 import { today } from "./text";
+import { urgentDraftOf, urgentOf, type UrgentDraft } from "./urgent-draft";
 import { dayAt } from "./when";
 
 /** An attention of a physician as it is being written: what a field says, and not yet what it means. */
@@ -61,6 +63,7 @@ export type PrescribedDraft = {
 export type OrderDraft = {
   id: string;
   study: Study;
+  test?: Test;
   name: string;
   priority: Priority;
   note: string;
@@ -117,6 +120,7 @@ export type CareDraft = WhereDraft &
     alarm: string;
     back: string;
     evolution: string;
+    urgent: UrgentDraft;
   };
 
 export const newResult = (): ResultDraft => ({
@@ -225,6 +229,7 @@ export function careDraftOf(
     alarm: data?.alarm ?? "",
     back: data?.back ? String(data.back) : "",
     evolution: data?.evolution ?? "",
+    urgent: urgentDraftOf(data?.urgent),
   };
 }
 
@@ -330,6 +335,8 @@ export const knownInput = ({
 export function careInput(
   draft: CareDraft,
   takes: CareInput["data"]["takes"],
+  /** Whether it is of an emergency. */
+  urgent: boolean,
 ): Pick<CareInput, "background" | "data" | "day"> {
   return {
     day: draft.day,
@@ -372,6 +379,7 @@ export function careInput(
         outside: draft.outside,
         ...(draft.outside && draft.placeId ? { placeId: draft.placeId } : {}),
       },
+      ...(urgent ? { urgent: urgentOf(draft.urgent) } : {}),
     },
   };
 }

@@ -25,6 +25,7 @@ import { keepBackground, readBackground, requireBackground } from "./background"
 import { catalogOf } from "./catalog";
 import { ClinicError, ReasonNeeded, requireCentre, requireKey, wasSeen, wereSeen } from "./door";
 import type { ClinicContext } from "./door";
+import { urgentRight } from "@/domain/clinic-urgent";
 import { emergenciesOf, requireEmergency, type EmergencyRecord } from "./emergency";
 import { nursingOf } from "./nursing";
 import {
@@ -347,6 +348,9 @@ export async function saveCare(
     throw new ClinicError("El código ATC no es válido.");
   if (given.takes.some((one) => !takeRight(one, months) || one.at > now + 5 * 60_000))
     throw new ClinicError("Revisa los signos vitales.");
+  if (given.urgent && !emergencyId) throw new ClinicError("No se pudo completar.");
+  if (given.urgent && !urgentRight(given.urgent, last))
+    throw new ClinicError("Revisa las fechas y los números de la emergencia.");
   const items = await catalogOf(sql, centre, FROM);
 
   return sql.transaction(async (tx) => {

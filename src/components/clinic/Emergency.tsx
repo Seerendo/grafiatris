@@ -45,14 +45,16 @@ const FAILED = "No se pudo completar.";
 type Row = One & { now: number; late: boolean; again: boolean };
 
 /** Where they are in all of it. */
-const stageOf = ({ status, level, careName }: One): string =>
+const stageOf = ({ status, level, careName, observedAt }: One): string =>
   status === "left"
     ? t("Egresó")
-    : status === "care"
-      ? t("Lo atiende {0}", { 0: careName })
-      : level
-        ? t("Espera atención")
-        : t("Espera triaje");
+    : status === "care" && observedAt !== null
+      ? t("En observación desde las {0}", { 0: hourOf(observedAt) })
+      : status === "care"
+        ? t("Lo atiende {0}", { 0: careName })
+        : level
+          ? t("Espera atención")
+          : t("Espera triaje");
 
 const PATIENT: Column<Row> = { id: "patient", name: "Paciente", cell: calledOf, long: true };
 const REASON: Column<Row> = {
@@ -361,7 +363,7 @@ export function EmergencyPage({ id, ...tab }: InTab & { id: string }) {
     onChanged();
     await load();
   };
-  const move = (to: "care" | "waiting") =>
+  const move = (to: "care" | "waiting" | "observed" | "unobserved") =>
     void change(() => moveClinicEmergency({ data: { id, version, to } }));
   const there = status !== "left";
   const { late, again } = clockOf(emergency, scale, now);
@@ -399,6 +401,11 @@ export function EmergencyPage({ id, ...tab }: InTab & { id: string }) {
           {may.care && status === "waiting" ? action(t("Atender"), () => move("care"), main) : null}
           {may.care && status === "care" && !cares.length
             ? action(t("Volver a la espera"), () => move("waiting"))
+            : null}
+          {may.care && status === "care"
+            ? emergency.observedAt === null
+              ? action(t("Pasar a observación"), () => move("observed"))
+              : action(t("Quitar de observación"), () => move("unobserved"))
             : null}
           {there ? action(t("Egreso"), () => setDoing("leave")) : null}
           {returns
@@ -444,6 +451,8 @@ export function EmergencyPage({ id, ...tab }: InTab & { id: string }) {
             [t("Cómo reconocerle"), arrival.label],
             [t("Quién le trae"), arrival.broughtBy],
             [t("Teléfono de quien le trae"), arrival.phone],
+            [t("Fuente de información"), arrival.source ?? ""],
+            [t("Referido de"), arrival.sentBy ?? ""],
             ...(arrival.reason === null ? [] : ([[t("Motivo"), arrival.reason]] as const)),
           ]}
         />
@@ -533,6 +542,9 @@ export function EmergencyPage({ id, ...tab }: InTab & { id: string }) {
                 : []),
               ...(leaving.place
                 ? ([[t("Establecimiento al que va"), leaving.place]] as const)
+                : []),
+              ...(leaving.service
+                ? ([[t("Servicio que lo recibe"), leaving.service]] as const)
                 : []),
               ...(leaving.days ? ([[t("Días de reposo"), String(leaving.days)]] as const) : []),
               ...(leaving.note

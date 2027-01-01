@@ -1,11 +1,5 @@
 import { createHash } from "node:crypto";
-import {
-  ageOn,
-  documentCode,
-  documentName,
-  type Patient,
-  type PatientDocument,
-} from "@/domain/clinic";
+import { documentCode, documentName, type Patient, type PatientDocument } from "@/domain/clinic";
 import type { CatalogDetails, CatalogItem, CatalogKind } from "@/domain/clinic-agenda";
 import {
   AIM_NAMES,
@@ -43,7 +37,9 @@ import {
   type VitalId,
 } from "@/domain/clinic-nursing";
 import { isCard, isPassport, PROVISIONAL, validCard } from "@/domain/clinic-papers";
+import { priorityGroups } from "@/domain/clinic-priority";
 import { longCountry, standardOf } from "@/domain/clinic-standards";
+import { CAUSE_NAMES, COMING_NAMES, isDelicate, urgentText } from "@/domain/clinic-urgent";
 import { TYPES, type CentreDetails } from "@/domain/centres";
 import { parishOfLimits, placeName } from "./ecuador-places";
 
@@ -319,6 +315,7 @@ function placeOfCode(code: string) {
     codes,
   );
 }
+const RESULTS = { lab: "laboratory", image: "imaging", procedure: "procedure" } as const;
 /** They are of one only while they are of that age. */
 const PRIVATE = [
   "victima-violencia",
@@ -326,8 +323,6 @@ const PRIVATE = [
   "privada-libertad",
   "movilidad-humana",
 ];
-const ELDER = 65;
-const ADULT = 18;
 
 /* ───────── What was measured ───────── */
 
@@ -619,23 +614,11 @@ export function recordToFhir(source: FhirSource): { bundle: Json; gaps: FhirGaps
     IDENTITIES.find(([id]) => id === said("identity"))?.[1] ?? SEX_IDENTITIES[patient.sex];
   const recorded = said("recordedSex");
   const passed = said("dead") ? said("died") || true : undefined;
-  const age =
-    patient.born &&
-    ageOn(patient.born, typeof passed === "string" ? passed : instant(at).slice(0, 10));
-  const years = !age ? undefined : age.unit === "y" ? age.count : 0;
-  // What was written of their health by whoever cares for them, and what follows from the rest.
-  const clinical = background.items.flatMap((one) => (one.group && !one.ended ? [one.group] : []));
-  const groups = [
-    ...new Set([
-      ...(years !== undefined && years >= ELDER ? ["adulto-mayor"] : []),
-      ...(years !== undefined && years < ADULT ? ["nna"] : []),
-      ...(said("disabled") ? ["discapacidad"] : []),
-      ...(said("deprived") ? ["privada-libertad"] : []),
-      ...(said("moving") ? ["movilidad-humana"] : []),
-      ...(said("disaster") ? ["desastres"] : []),
-      ...clinical,
-    ]),
-  ];
+  const groups = priorityGroups(
+    patient,
+    background.items,
+    typeof passed === "string" ? passed : instant(at).slice(0, 10),
+  );
   const home = place("home");
   const lineOf = (key: string, label = "") => (said(key) ? `${label}${said(key)}` : "");
   const address = {
@@ -982,6 +965,8 @@ export function recordToFhir(source: FhirSource): { bundle: Json; gaps: FhirGaps
           code: {
             text: {
               habit: "Hábito",
+              injury: "Traumatismo",
+              childhood: "Antecedente pediátrico",
               reproductive: "Salud sexual y reproductiva",
               // It goes with who they are too, where its note and its date have no place.
               priority: "Grupo de atención prioritaria",
@@ -1179,7 +1164,10 @@ export function recordToFhir(source: FhirSource): { bundle: Json; gaps: FhirGaps
 
   for (const record of records) {
     const { data } = record;
-    const hidden = data.diagnoses.some(({ code }) => SENSITIVE.test(code));
+    const { urgent } = data;
+    const hidden =
+      data.diagnoses.some(({ code }) => SENSITIVE.test(code)) ||
+      Boolean(urgent && isDelicate(urgent));
     const diagnoses = [...data.diagnoses].sort(
       (one, other) => Number(other.rank === "main") - Number(one.rank === "main"),
     );
@@ -1236,7 +1224,7 @@ export function recordToFhir(source: FhirSource): { bundle: Json; gaps: FhirGaps
           category: [
             one.study === "pathology"
               ? { text: STUDY_NAMES.pathology }
-              : coded("observation-category", one.study === "lab" ? "laboratory" : "imaging"),
+              : coded("observation-category", RESULTS[one.study]),
           ],
           code: { text: one.name },
           ...of,
@@ -1296,6 +1284,19 @@ export function recordToFhir(source: FhirSource): { bundle: Json; gaps: FhirGaps
         reason.companion && `Acompañante: ${reason.companion}, ${reason.relation?.name ?? ""}`,
       ]),
       ...section("Enfermedad actual", [reason.illness]),
+      ...(urgent
+        ? [
+            ...section("Emergencia", [
+              urgent.coming && `Condición de llegada: ${COMING_NAMES[urgent.coming].toLowerCase()}`,
+              urgent.cause && `Causa: ${CAUSE_NAMES[urgent.cause].toLowerCase()}`,
+              urgent.noSigns && "Sin constantes vitales",
+              urgent.trauma && `Examen de trauma o crítico: ${urgent.trauma}`,
+            ]),
+            ...section("Accidente, violencia o intoxicación", urgentText.event(urgent)),
+            ...section("Lesiones", urgentText.injuries(urgent)),
+            ...section("Embarazo y parto", urgentText.pregnancy(urgent)),
+          ]
+        : []),
       ...section("Signos vitales", data.takes.map(measured)),
       ...section(
         "Revisión de órganos y sistemas",

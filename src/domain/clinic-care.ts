@@ -1,3 +1,4 @@
+import type { Urgent } from "./clinic-urgent.ts";
 import type { Named, NursingPlace, Take } from "./clinic-nursing.ts";
 
 /** Atención médica: the clinical record of a patient (docs/DESIGN.md). */
@@ -13,6 +14,8 @@ export const { ids: BACKGROUNDS, names: BACKGROUND_NAMES } = pairs([
   ["problem", "Problema de salud"],
   ["illness", "Enfermedad pasada"],
   ["surgery", "Cirugía"],
+  ["injury", "Traumatismo"],
+  ["childhood", "Antecedente pediátrico"],
   ["medicine", "Medicación habitual"],
   ["habit", "Hábito"],
   ["family", "Antecedente familiar"],
@@ -102,6 +105,8 @@ export const DETAILS_OF: Record<BackgroundKind, readonly BackgroundDetail[]> = {
   problem: ["code", "box", "severity", "since"],
   illness: ["code", "box", "since"],
   surgery: ["since"],
+  injury: ["since"],
+  childhood: ["since"],
   medicine: ["atc", "since"],
   habit: [],
   family: ["code", "box"],
@@ -276,8 +281,31 @@ export const { ids: STUDIES, names: STUDY_NAMES } = pairs([
   ["lab", "Laboratorio"],
   ["image", "Imagen"],
   ["pathology", "Anatomía patológica"],
+  ["procedure", "Procedimiento diagnóstico"],
 ]);
 export type Study = (typeof STUDIES)[number];
+/** Those that form 008 has a box for, in its order; the next ones are interconsultation and others. */
+const TEST_LIST = [
+  ["blood", "Biometría", "lab"],
+  ["urine", "Uroanálisis", "lab"],
+  ["chemistry", "Química sanguínea", "lab"],
+  ["electrolytes", "Electrolitos", "lab"],
+  ["gases", "Gasometría", "lab"],
+  ["ecg", "Electrocardiograma", "procedure"],
+  ["endoscopy", "Endoscopia", "procedure"],
+  ["xray-chest", "Radiografía de tórax", "image"],
+  ["xray-abdomen", "Radiografía de abdomen", "image"],
+  ["xray-bone", "Radiografía ósea", "image"],
+  ["echo-abdomen", "Ecografía de abdomen", "image"],
+  ["echo-pelvis", "Ecografía pélvica", "image"],
+  ["ct", "Tomografía", "image"],
+  ["mri", "Resonancia", "image"],
+] as const satisfies readonly (readonly [string, string, Study])[];
+export const { ids: TESTS, names: TEST_NAMES } = pairs(
+  TEST_LIST.map(([id, name]) => [id, name] as const),
+);
+export type Test = (typeof TEST_LIST)[number][0];
+export const studyOf = (test: Test): Study => TEST_LIST.find(([id]) => id === test)![2];
 export const { ids: PRIORITIES, names: PRIORITY_NAMES } = pairs([
   ["routine", "Rutina"],
   ["control", "Control"],
@@ -376,7 +404,15 @@ export type Prescribed = {
   note: string;
 };
 export type Result = { id: string; study: Study; name: string; day: string; text: string };
-export type Order = { id: string; study: Study; name: string; priority: Priority; note: string };
+export type Order = {
+  id: string;
+  study: Study;
+  /** One of the common ones. */
+  test?: Test;
+  name: string;
+  priority: Priority;
+  note: string;
+};
 export type Referred = { id: string; kind: Referral; to: string; reason: string };
 
 export type CareData = {
@@ -405,6 +441,8 @@ export type CareData = {
   back: number | null;
   evolution: string;
   where: NursingPlace;
+  /** Of who came to emergency. */
+  urgent?: Urgent;
 };
 export type CareStatus = "draft" | "done";
 export type CareRecord = {

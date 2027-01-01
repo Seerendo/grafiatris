@@ -5,6 +5,7 @@
  * Against the test stack: node --test tests/e2e/clinic-emergency.e2e.mjs
  */
 import assert from "node:assert/strict";
+import { writeFile } from "node:fs/promises";
 import { after, before, describe, test } from "node:test";
 import { card, launch, member, partsOn, query, signIn, until } from "./harness.mjs";
 
@@ -157,6 +158,129 @@ describe("clinic emergency", { timeout: 300_000 }, () => {
       .locator('[data-ui="clinic-emergency-left"] tbody tr')
       .getByText("Domicilio")
       .waitFor();
+  });
+
+  test("form 008 is written in the attention, and printed", async () => {
+    const pane = (name) => tab(dora).getByRole("tab", { name }).click();
+    await rows(dora).count();
+    await tab(dora).locator('[data-ui="clinic-emergency-left"] tbody tr').first().dblclick();
+    await tab(dora).getByText("Sin terminar").click();
+    const care = tab(dora).locator('[data-ui="clinic-care"]');
+    await care.waitFor();
+    await pick(dora, "Condición de llegada", "Inestable");
+    await pick(dora, "Causa", "Trauma");
+    await pane("Accidente o violencia");
+    await care.getByLabel("Accidente de tránsito").check();
+    await care.getByLabel("Picadura").check();
+    await care.getByLabel("Lugar del evento").fill("Una vía inventada");
+    await care.getByLabel("Fecha del evento").fill("31/02/2026");
+    await care.getByLabel("Aliento sugestivo de alcohol").check();
+    await shot(dora, "event");
+    // A day that is not one stops it, and takes to where it is.
+    await pane("Evolución");
+    await button(dora, "Finalizar atención").click();
+    await care.getByText("Escribe la fecha como día/mes/año.").waitFor();
+    await care.getByLabel("Fecha del evento").fill("02/01/2026");
+    await pane("Antecedentes");
+    await pick(dora, "¿Tiene alergias?", "No tiene alergias conocidas");
+    await pane("Trauma y lesiones");
+    await care.getByLabel("Descripción").fill("Examen inventado");
+    for (const [kind, area] of [
+      ["Fractura cerrada", "Antebrazo izquierdo"],
+      ["Hematoma", "Antebrazo izquierdo"],
+      ["Herida cortante", "Cabeza"],
+    ]) {
+      await button(dora, "Añadir lesión").click();
+      const line = care.locator("section", { has: dora.getByLabel("Tipo de lesión") }).last();
+      for (const [label, name] of [
+        ["Tipo de lesión", kind],
+        ["Parte del cuerpo", area],
+      ]) {
+        const field = line.getByRole("combobox", { name: label });
+        await field.click();
+        await field.fill(name);
+        await dora.locator('[data-ui="pick"]').getByRole("option", { name }).first().waitFor();
+        await dora.keyboard.press("Enter");
+      }
+    }
+    await care.locator('[data-ui="clinic-body"]').getByText("4,11").waitFor();
+    await care.locator('[data-ui="clinic-body"]').scrollIntoViewIfNeeded();
+    await shot(dora, "injuries");
+    await pane("Embarazo y parto");
+    await pick(dora, "Embarazo o parto", "Sí");
+    await care.getByLabel("Semanas de gestación").fill("20");
+    await care.getByLabel("Dilatación (cm)").fill("12");
+    await care.getByText("Entre 0 y 10.").waitFor();
+    await care.getByLabel("Dilatación (cm)").fill("2");
+    await pick(dora, "Movimiento fetal", "Sí");
+    await shot(dora, "pregnancy");
+    await pane("Pedidos");
+    await button(dora, "Pedir un examen").click();
+    await pick(dora, "Examen común", "Tomografía");
+    assert.equal(
+      await care.getByRole("textbox", { name: "Examen", exact: false }).first().inputValue(),
+      "Tomografía",
+    );
+    await pane("Diagnóstico");
+    const code = care.getByRole("combobox").first();
+    await code.fill("A00");
+    await shot(dora, "diagnosis");
+    await dora.locator('[data-ui="pick"]').getByRole("option").first().click();
+    await button(dora, "Finalizar atención").click();
+    await until(
+      async () =>
+        (
+          await query(
+            "select 1 from clinic_care where org_id = $1 and emergency_id is not null and status = 'done'",
+            [org],
+          )
+        ).length === 1,
+      "the attention",
+    );
+    // From the page of the emergency, as it was left.
+    await dora.evaluate(() => {
+      window.printed = [];
+      new MutationObserver((changes) => {
+        for (const { addedNodes } of changes)
+          for (const one of addedNodes)
+            if (one instanceof HTMLIFrameElement)
+              one.addEventListener("load", () => {
+                window.printed.push(one.contentDocument?.body.innerText ?? "");
+                one.contentWindow.print = () => {};
+              });
+      }).observe(document.body, { childList: true });
+    });
+    await tab(dora)
+      .locator("section", { hasText: "Atención médica" })
+      .getByRole("listitem")
+      .first()
+      .getByRole("button")
+      .click();
+    await button(dora, "Imprimir formulario 008").click();
+    await until(
+      async () =>
+        ((await dora.evaluate(() => window.printed.at(-1))) ?? "").includes("EMERGENCIA (2)"),
+      "form",
+    );
+    await tab(dora)
+      .getByText(/El formulario salió sin: .*el Unicódigo del centro.*el seguro principal/)
+      .waitFor();
+    const paper = await dora.evaluate(() => window.printed.at(-1));
+    for (const text of ["Una vía inventada", "Examen inventado", "No es parte del formulario"])
+      assert.ok(paper.includes(text), text);
+    if (process.env.E2E_SHOTS)
+      await writeFile(
+        `${process.env.E2E_SHOTS}/form-008.html`,
+        await dora.evaluate(() => document.querySelector('[data-ui="print-frame"]').srcdoc),
+      );
+    await dora.setViewportSize({ width: 375, height: 812 });
+    for (const name of ["Accidente o violencia", "Trauma y lesiones", "Embarazo y parto"]) {
+      await pane(name);
+      await shot(dora, `phone-${name.slice(0, 6)}`);
+      const body = tab(dora).locator("[data-form-body]:visible").first();
+      assert.ok(await body.evaluate((box) => box.scrollWidth <= box.clientWidth), name);
+    }
+    await dora.setViewportSize({ width: 1536, height: 816 });
   });
 
   test("whoever directs the centre sets the times", async () => {

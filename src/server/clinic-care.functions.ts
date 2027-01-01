@@ -14,13 +14,29 @@ import {
   ROUTES,
   SEVERITIES,
   STUDIES,
+  TESTS,
   TURNS,
 } from "@/domain/clinic-care";
+import {
+  AREAS,
+  CAUSES,
+  COMINGS,
+  EVENT_KINDS,
+  INJURIES,
+  PREGNANCY_ANSWERS,
+  PREGNANCY_NUMBERS,
+  PREGNANCY_TEXTS,
+  SIDES,
+  type PregnancyAnswer,
+  type PregnancyNumber,
+  type PregnancyText,
+} from "@/domain/clinic-urgent";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { findCare, readCare, readCareWaiting, readRecord, saveCare } from "@/server/clinic/care";
 import { clinicDoor } from "@/server/clinic/door";
 import { exportRecord } from "@/server/clinic/export";
 import { readForm002 } from "@/server/clinic/form-002";
+import { readForm008 } from "@/server/clinic/form-008";
 import {
   atc,
   backgroundShape,
@@ -79,7 +95,59 @@ export const careForm002 = createServerFn({ method: "POST" })
   .validator((input: unknown) => oneShape.parse(input))
   .handler(clinicDoor(PART, oneShape, (context, ask) => readForm002(context, ask.id)));
 
+/** The same, of an attention of emergency. */
+export const careForm008 = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => oneShape.parse(input))
+  .handler(clinicDoor(PART, oneShape, (context, ask) => readForm008(context, ask.id)));
+
 const chosen = z.object({ id }).nullable();
+const idsOf = <Id extends string>(list: readonly (readonly [Id, ...unknown[]])[]) =>
+  z.enum(list.map(([one]) => one) as [Id, ...Id[]]);
+const urgentShape = z.object({
+  coming: z.enum(COMINGS).optional(),
+  cause: z.enum(CAUSES).optional(),
+  event: z
+    .object({
+      day: z.string().max(10).optional(),
+      time: z.string().max(5).optional(),
+      place: text(200),
+      address: text(300),
+      kinds: z
+        .array(z.enum(EVENT_KINDS))
+        .max(EVENT_KINDS.length)
+        .transform((all) => EVENT_KINDS.filter((one) => all.includes(one))),
+      custody: z.boolean().optional(),
+      notified: z.boolean().optional(),
+      breath: z.boolean(),
+      alcohol: text(60),
+      note: text(2_000),
+    })
+    .optional(),
+  noSigns: z.boolean(),
+  noHistory: z.boolean(),
+  trauma: text(3_000),
+  injuries: once(
+    {
+      id: z.uuid(),
+      kind: z.enum(INJURIES),
+      area: z.enum(AREAS),
+      side: z.enum(SIDES),
+      note: text(300),
+    },
+    "id",
+  ),
+  pregnancy: z
+    .object({
+      numbers: z.partialRecord(idsOf<PregnancyNumber>(PREGNANCY_NUMBERS), z.number()),
+      answers: z.partialRecord(idsOf<PregnancyAnswer>(PREGNANCY_ANSWERS), z.boolean()),
+      texts: z.partialRecord(idsOf<PregnancyText>(PREGNANCY_TEXTS), text(60)),
+      last: z.string().max(10).optional(),
+      note: text(2_000),
+    })
+    .nullable()
+    .optional(),
+});
 const saveShape = z.object({
   id: z.uuid(),
   version: z.number().int().positive().optional(),
@@ -149,6 +217,7 @@ const saveShape = z.object({
       {
         id: z.uuid(),
         study: z.enum(STUDIES),
+        test: z.enum(TESTS).optional(),
         name: needed(300),
         priority: z.enum(PRIORITIES),
         note: text(500),
@@ -165,6 +234,7 @@ const saveShape = z.object({
     back: z.number().int().positive().max(999).nullable(),
     evolution: text(5_000),
     where: whereShape,
+    urgent: urgentShape.optional(),
   }),
 });
 export const saveCareRecord = createServerFn({ method: "POST" })

@@ -57,6 +57,10 @@ export type Arrival = {
   /** Who brought them, and how to call them. */
   broughtBy: string;
   phone: string;
+  /** Who tells it: them, who came with them, a paper. */
+  source?: string;
+  /** Where they were sent from. */
+  sentBy?: string;
   /** What they say it is. */
   reason: string;
 };
@@ -159,12 +163,18 @@ export const { ids: LEAVINGS, names: LEAVING_NAMES } = pairs([
   ["outpatient", "Consulta externa"],
   ["ward", "Hospitalización"],
   ["referral", "Referencia a otro establecimiento"],
+  ["back", "Referencia inversa a otro establecimiento"],
+  ["derivation", "Derivación a otro establecimiento"],
   ["against", "Se retira contra la indicación médica"],
   ["died", "Falleció"],
   ["unseen", "Se fue sin ser atendido"],
   ["mistake", "Registrado por error"],
 ]);
 export type LeavingTo = (typeof LEAVINGS)[number];
+/** They go to another place, which is to be said. */
+export const AWAY: readonly LeavingTo[] = ["referral", "back", "derivation"];
+/** To be cared for somewhere, by a service that may be said. */
+export const TO_SERVICE: readonly LeavingTo[] = ["ward", "outpatient", ...AWAY];
 /** Of who was never seen: whoever is at the door may say it. */
 export const UNSEEN: readonly LeavingTo[] = ["unseen", "mistake"];
 export const STATES = ["stable", "unstable"] as const;
@@ -178,6 +188,8 @@ export type Leaving = {
   state?: LeavingState;
   /** Where they are referred to. */
   place: string;
+  /** Of there, which one receives them. */
+  service?: string;
   /** Of what they died, or what there is to say. */
   note: string;
   /** Off work. */
@@ -189,7 +201,7 @@ export function leavingFaults(one: Omit<Leaving, "to"> & { to: LeavingTo | "" })
   return {
     to: !one.to,
     state: one.to !== "" && asksState(one.to) && !one.state,
-    place: one.to === "referral" && !one.place.trim(),
+    place: one.to !== "" && AWAY.includes(one.to) && !one.place.trim(),
     note: one.to === "died" && !one.note.trim(),
   };
 }
@@ -224,6 +236,8 @@ export const EVENTS: Record<string, string> = {
   triaged: "Triaje",
   attended: "Empezó la atención",
   released: "Volvió a la espera",
+  observed: "Pasó a observación",
+  unobserved: "Se quitó de observación",
   left: "Egreso",
   reopened: "Se anuló el egreso",
 };

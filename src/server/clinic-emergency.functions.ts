@@ -55,6 +55,8 @@ const arrival = {
   way: z.enum(ARRIVALS),
   broughtBy: text(200),
   phone: text(60),
+  source: text(200).optional(),
+  sentBy: text(200).optional(),
 };
 const arriveShape = z.object({
   id: z.uuid(),
@@ -111,7 +113,11 @@ export const saveEmergencyTriage = createServerFn({ method: "POST" })
   .validator((input: unknown) => triageShape.parse(input))
   .handler(clinicDoor(PART, triageShape, saveTriage));
 
-const moveShape = z.object({ id, version, to: z.enum(["care", "waiting"]) });
+const moveShape = z.object({
+  id,
+  version,
+  to: z.enum(["care", "waiting", "observed", "unobserved"]),
+});
 export const moveClinicEmergency = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => moveShape.parse(input))
@@ -124,6 +130,7 @@ const leaveShape = z.object({
     to: z.enum(LEAVINGS),
     state: z.enum(STATES).optional(),
     place: text(300),
+    service: text(200).optional(),
     note: text(2_000),
     days: z.number().int().min(1).max(365).nullable(),
   }),

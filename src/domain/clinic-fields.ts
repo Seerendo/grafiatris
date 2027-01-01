@@ -276,6 +276,7 @@ export const PATIENT_PANES: readonly PatientPane[] = [
             kind: "catalog",
             catalog: "schooled",
           },
+          { key: "schoolYear", label: "Último año aprobado", most: 60 },
           { key: "occupation", label: "Ocupación", kind: "catalog", catalog: "occupation" },
           {
             key: "profession",
@@ -289,6 +290,7 @@ export const PATIENT_PANES: readonly PatientPane[] = [
             kind: "catalog",
             catalog: "employer",
           },
+          { key: "workplace", label: "Empresa donde trabaja", most: 160 },
         ],
       },
       {

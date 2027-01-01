@@ -49,12 +49,16 @@ import {
   SEVERITY_NAMES,
   STUDIES,
   STUDY_NAMES,
+  studyOf,
+  TEST_NAMES,
+  TESTS,
   tooMany,
   TURN_NAMES,
   TURNS,
   type Background,
   type BackgroundItem,
   type Blood,
+  type Test,
 } from "@/domain/clinic-care";
 import { shownCode } from "@/domain/clinic-codes";
 import { clinicCodes } from "@/server/clinic-catalog.functions";
@@ -97,7 +101,7 @@ const choicesOf = <Id extends string>(
 ): { id: Id; name: string }[] => ids.map((id) => ({ id, name: t(names[id]) }));
 
 /** One of a few, which is always one of them. */
-function OneOf<Id extends string>({
+export function OneOf<Id extends string>({
   label,
   ids,
   names,
@@ -165,7 +169,7 @@ function Atc({ value, onChange }: { value: string; onChange: (atc: string) => vo
 }
 
 /** Several of the same, each with its fields, and one more of them. */
-function Lines<Line extends { id: string }>({
+export function Lines<Line extends { id: string }>({
   name,
   add,
   remove,
@@ -1053,7 +1057,15 @@ export function PrescriptionPart({ draft: { prescription }, set, tried }: Writin
   );
 }
 
-export function OrdersPart({ draft: { orders, referrals }, set, tried }: Writing) {
+export function OrdersPart({
+  draft: { orders, referrals },
+  set,
+  tried,
+  urgent,
+}: Writing & {
+  /** Of an emergency, whose form tells the common ones apart. */
+  urgent: boolean;
+}) {
   const asked = written.orders(orders);
   const sent = written.referrals(referrals);
   return (
@@ -1068,6 +1080,23 @@ export function OrdersPart({ draft: { orders, referrals }, set, tried }: Writing
       >
         {(one, change) => (
           <>
+            {urgent ? (
+              <Pick
+                label={t("Examen común")}
+                choices={choicesOf(TESTS, TEST_NAMES)}
+                value={one.test ?? ""}
+                hint={t("Su casilla en el formulario 008. Sin elegir, va en otros.")}
+                onChange={(id) => {
+                  const test = id as Test | "";
+                  const named = !one.name.trim() || (one.test && one.name === TEST_NAMES[one.test]);
+                  change(
+                    test
+                      ? { test, study: studyOf(test), ...(named ? { name: TEST_NAMES[test] } : {}) }
+                      : { test: undefined },
+                  );
+                }}
+              />
+            ) : null}
             <OneOf
               label={t("Tipo de examen")}
               required

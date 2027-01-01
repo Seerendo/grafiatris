@@ -139,7 +139,7 @@ export const enCare: Record<string, string> = {
   Malformación: "Malformation",
   "Casilla del formulario 002": "Box of form 002",
   "Imprimir formulario 002": "Print form 002",
-  "Imprimió su formulario de consulta externa": "Printed their outpatient form",
+  "Imprimió el formulario de su atención": "Printed the form of their attention",
   "Solo se imprime una atención terminada.": "Only a finished attention is printed.",
   "El formulario 002 es de consulta externa, y esta atención es de emergencia.":
     "Form 002 is for outpatients, and this attention is of emergency.",

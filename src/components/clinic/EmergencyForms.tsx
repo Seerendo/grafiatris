@@ -15,6 +15,7 @@ import {
   ARRIVAL_NAMES,
   ARRIVALS,
   asksState,
+  AWAY,
   BREATHING_NAMES,
   BREATHINGS,
   CIRCULATION_NAMES,
@@ -31,6 +32,7 @@ import {
   PUPILS,
   STATE_NAMES,
   STATES,
+  TO_SERVICE,
   TRIAGE_VITALS,
   triageFaults,
   UNSEEN,
@@ -85,7 +87,14 @@ const choicesOf = <Id extends string>(ids: readonly Id[], names: Record<Id, stri
 const differs = (one: unknown, other: unknown) => JSON.stringify(one) !== JSON.stringify(other);
 
 type Written = Omit<Arrival, "reason">;
-const NOBODY: Written = { label: "", way: "walking", broughtBy: "", phone: "" };
+const NOBODY: Written = {
+  label: "",
+  way: "walking",
+  broughtBy: "",
+  phone: "",
+  source: "",
+  sentBy: "",
+};
 function ArrivalFields({
   value,
   named,
@@ -124,6 +133,19 @@ function ArrivalFields({
         inputMode="tel"
         value={value.phone}
         onChange={(phone) => onChange({ phone })}
+      />
+      <TextInput
+        label={t("Fuente de información")}
+        most={200}
+        value={value.source ?? ""}
+        onChange={(source) => onChange({ source })}
+        hint={t("Quién cuenta lo que pasó: el paciente, un familiar, un documento.")}
+      />
+      <TextInput
+        label={t("Referido de")}
+        most={200}
+        value={value.sentBy ?? ""}
+        onChange={(sentBy) => onChange({ sentBy })}
       />
     </div>
   );
@@ -241,8 +263,8 @@ type Of = { emergency: Emergency; onBack: () => void; onSaved: () => void };
 export function ArrivalForm({ emergency, onTell, onBack, onSaved }: Of & Pick<InTab, "onTell">) {
   const { id, version, patient } = emergency;
   const [first] = useState((): Written => {
-    const { label, way, broughtBy, phone } = emergency.arrival;
-    return { label, way, broughtBy, phone };
+    const { label, way, broughtBy, phone, source = "", sentBy = "" } = emergency.arrival;
+    return { label, way, broughtBy, phone, source, sentBy };
   });
   const [draft, setDraft] = useState(first);
   const { busy, error, send } = useSending(onSaved);
@@ -724,6 +746,7 @@ export function LeaveForm({
     to: "" as LeavingTo | "",
     state: "" as LeavingState | "",
     place: "",
+    service: "",
     note: "",
     days: "",
   });
@@ -761,7 +784,8 @@ export function LeaveForm({
           leaving: {
             to,
             ...(asksState(to) && draft.state ? { state: draft.state } : {}),
-            place: to === "referral" ? draft.place : "",
+            place: AWAY.includes(to) ? draft.place : "",
+            ...(TO_SERVICE.includes(to) && draft.service.trim() ? { service: draft.service } : {}),
             note: draft.note,
             days: seen && to !== "died" ? days : null,
           },
@@ -810,13 +834,21 @@ export function LeaveForm({
                 error={needed(faults.state)}
               />
             ) : null}
-            {to === "referral" ? (
+            {to && AWAY.includes(to) ? (
               <TextInput
                 label={t("Establecimiento al que va")}
                 required
                 value={draft.place}
                 onChange={(place) => set({ place })}
                 error={needed(faults.place)}
+              />
+            ) : null}
+            {to && TO_SERVICE.includes(to) ? (
+              <TextInput
+                label={t("Servicio que lo recibe")}
+                most={200}
+                value={draft.service}
+                onChange={(service) => set({ service })}
               />
             ) : null}
             {seen && to !== "died" ? (

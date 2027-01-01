@@ -1,15 +1,11 @@
 import {
-  allergiesOf,
   BACKGROUND_NAMES,
   BOXES,
   boxOf,
   EVERY_NAMES,
   PRIORITY_NAMES,
-  REFERRAL_NAMES,
-  REGION_NAMES,
   ROUTE_NAMES,
   STUDY_NAMES,
-  type Background,
   type BackgroundItem,
   type BackgroundKind,
   type Box,
@@ -17,12 +13,21 @@ import {
   type Organ,
   type Region,
 } from "./clinic-care.ts";
-import type { CatalogDetails } from "./clinic-agenda.ts";
-import { shownCode } from "./clinic-codes.ts";
-import { ageOn, SEX_NAMES, type Patient } from "./clinic.ts";
-import { surnames } from "./clinic-fields.ts";
+import { ageOn, SEX_NAMES } from "./clinic.ts";
+import {
+  diagnosesOf,
+  examOf,
+  headOf,
+  itemText,
+  join,
+  knownThen,
+  referralText,
+  toldOf,
+  type Clock,
+  type FormHead,
+  type FormSource,
+} from "./clinic-form.ts";
 import { bodyMass, monthsOn, type NursingRecord, type Take } from "./clinic-nursing.ts";
-import { isCard } from "./clinic-papers.ts";
 
 /**
  * Form `SNS-MSP/HCU-form.002/2021`, of outpatients (docs/OUTPATIENT.md): what goes in each of its
@@ -78,27 +83,9 @@ const REGION_NUMBERS = new Map<Region, string>([
   ...SYSTEMIC_002.map(([, of], at) => [of, `${at + 1}S`] as const),
 ]);
 
-export type Form002Source = {
-  record: CareRecord;
-  /** When it was last written: what was known of the patient later is not of it. */
-  written: number;
-  patient: Patient;
-  background: Background;
-  nursing: readonly NursingRecord[];
-  institution: string;
-  healthCode: string;
-  /** Who did it, by the catalogue of its centre. */
-  professional: Pick<CatalogDetails, "given" | "family" | "family2" | "card"> | null;
-};
-type Clock = { day: (at: number) => string; time: (at: number) => string };
+export type Form002Source = FormSource & { nursing: readonly NursingRecord[] };
 type Sign = { day: string; time: string; values: string[] };
-export type Form002 = {
-  institution: string;
-  healthCode: string;
-  centre: string;
-  history: string;
-  file: string;
-  names: [family: string, family2: string, given: string, given2: string];
+export type Form002 = FormHead & {
   sex: string;
   age: string;
   reason: string;
@@ -115,30 +102,9 @@ export type Form002 = {
   plan: string[];
   day: string;
   time: string;
-  professional: { given: string; family: string; family2: string; card: string; signs: string };
-  gaps: ("centre" | "patient" | "professional")[];
 };
 
-const join = (parts: readonly (string | undefined | false | null)[], by = ". ") =>
-  parts.filter(Boolean).join(by);
 const numbered = (box: Box) => BOXES.indexOf(box) + 1;
-/** «2020-05-03» as it is written. */
-const written = (since: string) => since.split("-").reverse().join("/");
-const itemText = (one: BackgroundItem) =>
-  join([
-    join(
-      [
-        one.relative && `${one.relative.name}:`,
-        one.text,
-        one.code && `(${shownCode("icd10", one.code)})`,
-        one.since && `desde ${written(one.since)}`,
-      ],
-      " ",
-    ),
-    one.reaction,
-    one.note,
-  ]);
-
 /** Those with a box first, in its order, and then the rest with what they are. */
 function boxed(items: readonly BackgroundItem[], kinds: readonly BackgroundKind[]) {
   const said = items
@@ -154,6 +120,8 @@ function boxed(items: readonly BackgroundItem[], kinds: readonly BackgroundKind[
 const BESIDES: readonly BackgroundKind[] = [
   "allergy",
   "surgery",
+  "injury",
+  "childhood",
   "reproductive",
   "medicine",
   "habit",
@@ -197,7 +165,7 @@ const measuredFor = (
   );
 
 function planOf({ data }: CareRecord): string[] {
-  const { orders, referrals, prescription, advice, instructions, alarm, back } = data;
+  const { orders, referrals, prescription } = data;
   return [
     ...orders.map(
       (one) =>
@@ -219,30 +187,17 @@ function planOf({ data }: CareRecord): string[] {
           one.note,
         ])}`,
     ),
-    ...referrals.map((one) => `${REFERRAL_NAMES[one.kind]}: ${join([one.to, one.reason])}`),
-    ...(advice.length ? [`Educacional: ${advice.map(({ name }) => name).join("; ")}`] : []),
-    ...(instructions ? [`Indicaciones: ${instructions}`] : []),
-    ...(alarm ? [`Volver de inmediato si: ${alarm}`] : []),
-    ...(back ? [`Próximo control: en ${back === 1 ? "1 día" : `${back} días`}`] : []),
+    ...referrals.map(referralText),
+    ...toldOf(data),
   ];
 }
 
 export function form002(source: Form002Source, clock: Clock): Form002 {
-  const { record, patient, professional, background } = source;
+  const { record, patient } = source;
   const { data } = record;
   const day = clock.day(record.start);
-  // As it was known then: nothing that was written later, and what had not ended yet.
-  const items = background.items
-    .filter((one) => one.at <= source.written)
-    .filter(({ ended }) => !ended || ended.at > source.written)
-    .map(({ ended: _, ...one }): BackgroundItem => one);
+  const { items, noAllergy } = knownThen(source);
   const personal = boxed(items, ["problem", "illness", "other"]);
-  const noAllergy =
-    background.allergies === "none" && !allergiesOf({ ...background, items }).length;
-  const [family, family2] = surnames(patient);
-  const [given = "", ...given2] = patient.given.trim().split(/\s+/);
-  const card = patient.documents.find(isCard)?.number ?? "";
-  const number = patient.number === null ? "" : String(patient.number);
   const months = monthsOn(patient.born, day);
   const age = patient.born && patient.born <= day ? ageOn(patient.born, day) : null;
   const takes = [
@@ -252,17 +207,8 @@ export function form002(source: Form002Source, clock: Clock): Form002 {
   const organs = SYSTEMS_002.flatMap(([, of], at) =>
     data.organs.filter(({ organ }) => of.includes(organ)).map(({ note }) => ({ at: at + 1, note })),
   );
-  const order = [...REGION_NUMBERS.keys()];
-  const exam = [...data.exam].sort(
-    (one, other) => order.indexOf(one.region) - order.indexOf(other.region),
-  );
   return {
-    institution: source.institution,
-    healthCode: source.healthCode,
-    centre: record.centre,
-    history: card || patient.documents[0]?.number || number,
-    file: patient.more.file || number,
-    names: [family, family2, given, given2.join(" ")],
+    ...headOf(source),
     sex: SEX_NAMES[patient.sex],
     age: age
       ? String(age.unit === "y" ? age.count : age.unit === "m" ? Math.floor(age.count / 12) : 0)
@@ -289,39 +235,10 @@ export function form002(source: Form002Source, clock: Clock): Form002 {
       marked: [...new Set(organs.map(({ at }) => at))],
       lines: organs.map(({ at, note }) => `${at}. ${note}`),
     },
-    exam: {
-      marked: exam.flatMap(({ region, finding }) =>
-        finding === "abnormal" ? (REGION_NUMBERS.get(region) ?? []) : [],
-      ),
-      lines: exam.map(({ region, finding, note }) =>
-        join([
-          `${REGION_NUMBERS.get(region) ?? REGION_NAMES[region]}: ${note || (finding === "normal" ? "normal" : "")}`,
-        ]),
-      ),
-    },
-    diagnoses: [...data.diagnoses]
-      .sort((one, other) => Number(other.rank === "main") - Number(one.rank === "main"))
-      .map((one) => ({
-        name: join([one.name, one.note]),
-        code: one.code ? shownCode("icd10", one.code) : "",
-        definitive: one.certainty !== "presumptive",
-      })),
+    exam: examOf(data.exam, REGION_NUMBERS),
+    diagnoses: diagnosesOf(data.diagnoses),
     plan: planOf(record),
     day,
     time: clock.time(record.start),
-    professional: {
-      given: professional?.given?.trim().split(/\s+/)[0] ?? "",
-      family: professional?.family ?? "",
-      family2: professional?.family2 ?? "",
-      card: professional?.card ?? "",
-      signs: record.actor,
-    },
-    gaps: [
-      ...(source.healthCode ? [] : (["centre"] as const)),
-      ...(card ? [] : (["patient"] as const)),
-      ...(professional?.given && professional.family && professional.card
-        ? []
-        : (["professional"] as const)),
-    ],
   };
 }

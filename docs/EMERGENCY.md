@@ -89,26 +89,42 @@ loaded too.
 
 ## Form 008
 
-The 2008 version was read whole, [in a copy][f2008]. Of that of 2021, which is the one to use, only blocks A to F, [in one already filled in][f2021]. An
-[index of its instructions](https://es.scribd.com/document/632989804/008-EMERGENCIA-INSTRUCTIVO-2021) says that it has 16 blocks. **The official form has to be obtained**: the site of ACESS, [which has it][acess], did not answer.
+`SNS-MSP/HCU-form.008/2021` was read whole on 1 January 2027, from a PDF that the owner of this project gave: two scanned sheets, hard to read in places. **Its instructions were not**, so
+what each thing means is read from its name. The third sheet of that PDF is not of the Ministerio: it says of itself that it is a proposal that gathers what the form of 2008 asked and that of 2021 does not.
 
-| Block of 2008                         | What it asks                                                                                                              | 2021                                        | In Grafiatris                                    |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------ |
-| 1 Admission                           | Who they are, insurance, whom to call. How they arrived, who tells it, who hands them over                                | A, B                                        | Who they are, and how they came                  |
-| 2 Start and reason                    | Time; trauma, clinical, obstetric or surgical; blood group; whether the police were told                                  | C: also stable, unstable or dead on arrival | The reason and the blood group; the rest, **no** |
-| 3 Accident, violence, poisoning, burn | When and where; police custody; which accident, violence or poisoning; alcohol on the breath                              | D                                           | **No**                                           |
-| 4 Background                          | Allergic, clinical, gynaecological, trauma, surgical, medicines, psychiatric                                              | E, ten kinds                                | Yes, with other kinds                            |
-| 5 Present illness                     | Chronology, place, intensity; airway free or blocked; stable or not                                                       | F                                           | Yes                                              |
-| 6 Vital signs                         | Pressure, heart, breathing, temperature, weight, height, Glasgow by parts, pupils, capillary refill, oxygen               | Not read                                    | Yes. Weight and height in the attention          |
-| 7 Examination                         | Eight regions, with or without pathology                                                                                  | Not read                                    | Yes, in its own way                              |
-| 8 Injuries                            | Fourteen kinds, placed on a drawing of the body                                                                           | Not read                                    | **No**                                           |
-| 9 Obstetric emergency                 | Pregnancies, last period, weeks, foetal heart, membranes, dilation, bleeding, contractions                                | Not read                                    | **No**                                           |
-| 10 Tests                              | Sixteen kinds, with their result                                                                                          | Not read                                    | Orders on paper                                  |
-| 11, 12 Diagnoses                      | On admission and on leaving, three each: ICD-10, presumptive or definitive                                                | Not read                                    | One set. **Not the two moments**                 |
-| 13 Treatment                          | Directions, and medicine with its dose                                                                                    | Not read                                    | Yes                                              |
-| 14 Leaving                            | Home, outpatients, observation, ward or referral; stable or not; days off work; dead in emergency, and of what; who signs | Not read                                    | Yes, without observation nor signature           |
+It is printed from an attention of emergency that ended, with **Imprimir formulario 008**. What was not written comes out blank and is never guessed, and the screen says when it went without the Unicódigo, the card of the
+patient, who signs, the state on arrival, the leaving or the insurance. Each print is written in the log of who saw the patient. Code: `domain/clinic-form-008.ts`, `components/clinic/Form008.tsx`.
 
-**No block for the triage was seen in either.** It is kept beside the form, and not in it.
+| Block                           | Where it is written                                                                                                                             |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| A Centre                        | The centre, and the patient. The history number is the identity card, as in [form 002](OUTPATIENT.md)                                           |
+| B Admission                     | The patient, and the arrival: how they came, who tells it, who hands them over                                                                  |
+| C Start                         | The attention: when it began, the state on arrival, the reason                                                                                  |
+| D Accident, violence, poisoning | **Accidente o violencia**: its 23 boxes, when and where, custody, whether it was notified, alcohol on the breath                                |
+| E Background                    | **Antecedentes**, by kind. A health problem coded S or T goes in trauma, P in paediatric, O or N70–N99 in gynaecological                        |
+| F Present problem               | The present illness; and the results and the evolution, which have no block                                                                     |
+| G Vital signs                   | **Each one as it was first measured** since they arrived, by the triage, nursing or the physician. Glasgow, pupils and refill are of the triage |
+| H Examination                   | **Examen físico**: fifteen regions. What is of a system goes with its name                                                                      |
+| I Trauma or critical            | **Trauma y lesiones**                                                                                                                           |
+| J Pregnancy and birth           | **Embarazo y parto**, or that it does not apply                                                                                                 |
+| K Tests                         | **Pedidos**: each order says which of the fourteen common ones it is; if it says none, it goes in «otros». An interconsultation is 15           |
+| L, M Diagnoses                  | **Diagnóstico**: the presumptive ones, and the definitive ones                                                                                  |
+| N Treatment                     | **Receta**, and then the directions                                                                                                             |
+| O Leaving                       | **Egreso**, and whether they were under observation                                                                                             |
+| P Who signs                     | The professional of the catalogue of the centre                                                                                                 |
+
+What was decided here, and somebody who uses the form has to confirm:
+
+- «Historia clínica en establecimiento» is yes if the institution had registered them before they arrived.
+- Custody is an arrival in «otro transporte», and marks the custody of D if the attention does not say otherwise.
+- A carné is that of a refugee or a visa. «No registra» of the civil status goes in NA.
+- An insurance «FF. AA. o ISSPOL», an indirect one or an unknown one has no box: none is marked.
+- Who leaves **against advice** has no box either: it is written in the observations.
+- «No aplica» of the tests is marked when none was asked for.
+- The condition by age in hours (H) is never marked: the hour of birth is not kept.
+
+**What the form of 2008 asked** goes on a sheet of its own, which says that it is not of the official one: zone, last year passed, company, who sent them, cause, blood group, breathalyser, psychiatric
+background, airway, temperature and how it was taken, a drawing with the injuries by their number, service that receives them and cause of death. The triage goes there too, for **no block of the official form asks for it**. The drawing is ours.
 
 ## What is reported
 
@@ -125,7 +141,7 @@ index no block is of emergency attentions. What the MSP asks each month of an em
 ## What there is
 
 Ours, with what each thing rests on. It is the part **Emergencia**, off until whoever runs the installation turns it on. Code: `server/clinic/emergency.ts`,
-`domain/clinic-emergency.ts`; tables: `migrations/0008_emergency.sql`.
+`domain/clinic-emergency.ts`, `domain/clinic-urgent.ts`; tables: `migrations/0008_emergency.sql`, `0009_observation.sql`.
 
 1. **Arrival.** Nothing is required: **Registrar llegada** gives a number and the time. It may say how they came, who brings them, how to recognise them, what for, and who they are if it is known. Somebody unknown waits, is
    triaged and is seen, and is named later; an attention is written of a patient, who may be registered as unidentified. Up to 24 hours late.
@@ -134,8 +150,9 @@ Ours, with what each thing rests on. It is the part **Emergencia**, off until wh
 3. **The board.** Who has no level first, since nobody knows; then by level, and then by arrival. It reads itself every half minute, and says who is over their time: that of their level, or that to have one.
    **All count from the arrival**, which is the stricter reading, and that of the norm for priority II.
 4. **Second triage**, as many as needed. The first stays as it was, and the wait goes on. It is asked for once the time of the level is over, and again each time as much goes by.
-5. **Care.** A physician says that they are seeing them, and writes the attention of Atención médica, which knows that it is of emergency.
-6. **Leaving.** Home, outpatients, ward, referral (and where), against advice, dead (and of what), left without being seen, written by mistake; stable or not; days of rest. It can be taken back for a day.
+5. **Care.** A physician says that they are seeing them, and writes the attention of Atención médica, which knows that it is of emergency and asks for [what form 008 does](#form-008). Nothing of that is required to end it.
+   They may be put **under observation**, and stay on the board with the hour it began.
+6. **Leaving.** Home, outpatients, ward, referral, referral back or derivation (and where, and to which service), against advice, dead (and of what), left without being seen, written by mistake; stable or not; days of rest. It can be taken back for a day.
 7. **The times** of each centre, in **Configuración → Tiempos de triaje**, by its direction. They begin with 10 minutes to have a level, and with 0, 10, 60, 120 and 240. The five colours do not change.
 
 | Who            | Does                                                                                 | Sees                                                                                            |
@@ -146,23 +163,22 @@ Ours, with what each thing rests on. It is the part **Emergencia**, off until wh
 | **Dirección**  | The times                                                                            | Nobody                                                                                          |
 
 What is written is sealed with a key of each arrival, since there may be no patient yet. No triage nor arrival is deleted, and each change says who and when. In the
-[file of the record](INTEROPERABILITY.md#the-record-as-a-file) the attention is an `Encounter` of class `EMER`.
+[file of the record](INTEROPERABILITY.md#the-record-as-a-file) the attention is an `Encounter` of class `EMER`. What form 008 adds goes in its note, in words, and the attention is marked as restricted when it tells of violence, custody,
+alcohol, drugs or a pregnancy.
 
 **Before using it with anybody real**, somebody who works in emergency has to go through it, and the centre has to say which triage it uses. This one has five levels and no criteria: **it is not the Manchester system**.
 
 ## What is missing
 
 1. **The conditions of each level**, from a file, with a licence of Manchester or the list of the MSP. Then the level would come from the one chosen, and a person could still change it.
-2. **The blocks of the 008** that are not here: accident and violence, injuries, obstetric emergency, and the diagnoses of arriving and of leaving apart.
-3. **The form 008**, printed, once the official one of 2021 is here.
-4. **Observation**: area, and hours in it, with a warning at those of the norm.
-5. **The board of the waiting room**, without names.
-6. **Times and audit**: in time by level, second triages, hours of stay, and a sample to review.
-7. **The triage in the file of the record**, as `Observation`. Today the triage and the leaving are in the record on screen, and **not in what is exported**.
+2. **The times of observation**: a warning at the hours of the norm, and who is in which area.
+3. **The board of the waiting room**, without names.
+4. **Times and audit**: in time by level, second triages, hours of stay, and a sample to review.
+5. **The triage in the file of the record**, as `Observation`. Today the triage and the leaving are in the record on screen, and **not in what is exported**.
 
 ## To be obtained
 
-- The form 008 of 2021 and its instructions, from ACESS or the MSP.
+- The instructions of form 008 of 2021, from ACESS or the MSP.
 - Acuerdo 5169, with its lists, and whether something has replaced it; and the text of 00140-2023.
 - The answer of ALSG on the licence, and on the text in Spanish.
 - What an emergency service reports each month to the MSP.
@@ -176,7 +192,4 @@ What is written is sealed with a key of each arrival, since there may be no pati
 [uteq]: https://repositorio.uteq.edu.ec/server/api/core/bitstreams/480ac032-1495-42e8-9fd0-cc18b4a5ff44/content
 [it]: https://www.triagenet.net/content/mts_it_specification_german.pdf
 [alsg]: https://alsg.zendesk.com/hc/en-gb/articles/4405111382930--MTS-Licencing-Manchester-Triage-System-MTS-content
-[f2008]: https://www.studocu.com/ec/document/universidad-de-guayaquil/ginecologia/form-008-form-008/14795602
-[f2021]: https://www.studocu.com/ec/document/instituto-superior-tecnologico-ruminahui/enfermeria-basica/7-form-08-de-emergencia/93780732
-[acess]: http://www.acess.gob.ec/wp-content/uploads/2023/01/AM-00115-2021-Reglamento-e-instructivo-de-manejo-de-la-historia-clinica-unica.pdf
 [ras]: https://www.ecuadorencifras.gob.ec/documentos/web-inec/Estadisticas_Sociales/Recursos_Actividades_de_Salud/RAS/2021/Guia_de_usuario_RAS_2021.pdf

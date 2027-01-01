@@ -1,11 +1,13 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment } from "react";
 import { BOXES } from "@/domain/clinic-care";
+import { mark } from "@/domain/clinic-form";
 import {
   REGIONAL_002,
   SYSTEMIC_002,
   SYSTEMS_002,
   type Form002 as Filled,
 } from "@/domain/clinic-form-002";
+import { Block, Lines, Numbered, Said, Widths } from "./form-parts";
 
 /**
  * The two sheets of form 002, drawn as the official one: the same blocks, words, numbers and
@@ -37,66 +39,6 @@ const SIGNS = [
   "Glucosa capilar (mg/ dl)",
   "Pulsioximetría (%)",
 ];
-const mark = (on: boolean) => (on ? "X" : "");
-
-const Block = ({
-  title,
-  aside,
-  children,
-}: {
-  title: string;
-  aside?: string;
-  children: ReactNode;
-}) => (
-  <section className="block">
-    <div className="title">
-      <b>{title}</b>
-      <small>{aside}</small>
-    </div>
-    {children}
-  </section>
-);
-const Lines = ({ least, of }: { least: number; of: readonly string[] }) => (
-  <div className="lines" style={{ "--n": least } as React.CSSProperties}>
-    {of.map((line, at) => (
-      <p key={at}>{line}</p>
-    ))}
-  </div>
-);
-const Widths = ({ of }: { of: readonly number[] }) => (
-  <colgroup>
-    {of.map((width, at) => (
-      <col key={at} style={{ width: `${width}%` }} />
-    ))}
-  </colgroup>
-);
-/** One row of what each cell is, and one of what it says. */
-const Said = ({
-  widths,
-  of,
-  sign = false,
-}: {
-  widths: readonly number[];
-  of: readonly (readonly [string, string])[];
-  sign?: boolean;
-}) => (
-  <table>
-    <Widths of={widths} />
-    <tbody>
-      <tr>
-        {of.map(([name]) => (
-          <th key={name}>{name}</th>
-        ))}
-      </tr>
-      <tr className={sign ? "sign" : "in"}>
-        {of.map(([name, text]) => (
-          <td key={name}>{text}</td>
-        ))}
-      </tr>
-    </tbody>
-  </table>
-);
-
 const Background = ({ of }: { of: Filled["personal"] }) => (
   <table className="boxes ten">
     <Widths of={BOXES.flatMap(() => [7.9, 2.1])} />
@@ -114,42 +56,6 @@ const Background = ({ of }: { of: Filled["personal"] }) => (
     </tbody>
   </table>
 );
-/** Numbered boxes that go down and then across, as the form has them. */
-function Numbered({
-  names,
-  rows,
-  widths,
-  marked,
-}: {
-  names: readonly (readonly [id: string, name: string])[];
-  rows: number;
-  widths: readonly number[];
-  marked: (id: string) => boolean;
-}) {
-  return (
-    <table className="boxes">
-      <Widths of={widths} />
-      <tbody>
-        {Array.from({ length: rows }, (_, row) => (
-          <tr key={row}>
-            {names
-              .filter((_, at) => at % rows === row)
-              .map(([id, name]) => (
-                <Fragment key={id}>
-                  <th>
-                    <b>{id}</b>
-                  </th>
-                  <th>{name}</th>
-                  <td>{mark(marked(id))}</td>
-                </Fragment>
-              ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
 export function Sheets({ of }: { of: Filled }) {
   const [family, family2, given, given2] = of.names;
   const empty = { day: "", time: "", values: SIGNS.map(() => "") };
