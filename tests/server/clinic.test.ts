@@ -71,7 +71,13 @@ before(async () => {
   keyCheck = (await loadFunctions("key-check.ts")) as never;
   // Root directs, and is no nurse nor physician: whoever runs the installation is nowhere here.
   await centres({
-    norte: { root: "director", ada: "registration", leo: "privacy" },
+    norte: {
+      root: "director",
+      ada: "registration",
+      leo: "privacy",
+      dora: "medicine",
+      nora: "nursing",
+    },
     "norte-uno<norte": { root: "director", uno: "registration" },
     sur: { root: "director", eva: "registration" },
     vacia: { root: "director" },
@@ -589,4 +595,32 @@ test("without Admisión the patients are there", async () => {
 test("neither a centre with patients nor whoever saw them is deleted", async () => {
   await assert.rejects(sql`delete from app_org where id = 'norte'`);
   await assert.rejects(sql`delete from "user" where id = 'leo'`);
+});
+
+test("whoever attends gives a record to who has none, and changes nobody who has one", async () => {
+  await turnPart("admission", false);
+  const off = (await good("dora", "clinicReach")).centres[0].keys;
+  assert.equal(off.includes("clinic.enrol"), false);
+  await turnPart("admission", true);
+  const data = patient({
+    given: "Nueva",
+    family: "Sincita",
+    born: "1971-01-02",
+    documents: [{ type: "national", number: "77" }],
+  });
+  const { id } = await good("dora", "saveClinicPatient", data);
+  await bad("dora", "saveClinicPatient", { ...data, version: 1, given: "Otra" }, /rol/);
+  await bad("dora", "saveClinicPatient", patient({ orgId: "sur" }), /acceso/);
+  const other = patient({ given: "Distinta", family: "Llegada", born: "1951-01-02" });
+  other.documents = [{ type: "national", number: "79" }];
+  await good("nora", "saveClinicPatient", other);
+  await bad("nora", "saveClinicPatient", { ...other, version: 1, given: "Otra" }, /rol/);
+  // Who is only a person is given one too, but is not changed as a person.
+  const body = patient({ given: "Persona", family: "Sola", born: "1961-01-02", person: true });
+  body.documents = [{ type: "national", number: "78" }];
+  const one = (await good("ada", "saveClinicPatient", body)).id;
+  await bad("dora", "saveClinicPatient", { ...body, version: 1 }, /rol/);
+  await good("dora", "saveClinicPatient", { ...body, person: false, version: 1 });
+  for (const made of [id, one])
+    assert.ok((await good("dora", "clinicPatient", { id: made })).patient.number > 1);
 });

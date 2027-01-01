@@ -1,7 +1,7 @@
 import { PanelLeft } from "lucide-react";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "@/app/i18n";
-import { setPermissions } from "@/app/permissions";
+import { setPermissions, useCan } from "@/app/permissions";
 import { useHoldScreen, useScreenRefresh } from "@/app/screen";
 import { Accounts } from "@/components/admin/Accounts";
 import { Activity } from "@/components/admin/Activity";
@@ -17,7 +17,7 @@ import { Sure } from "@/components/ui/Sure";
 import { Select } from "@/components/ui/Select";
 import type { Me } from "@/domain/accounts";
 import type { ClinicCentre } from "@/domain/clinic";
-import type { PermissionKey } from "@/domain/permissions";
+import { PERMISSION, type PermissionKey } from "@/domain/permissions";
 import { clinicReach } from "@/server/clinic.functions";
 import { AppointmentPage } from "./AppointmentPage";
 import { Appointments } from "./Appointments";
@@ -26,11 +26,13 @@ import { Catalogs } from "./Catalogs";
 import { Menu } from "./Menu";
 import { Empty } from "./parts";
 import { Nursing, NursingPage } from "./Nursing";
+import { NewPatient } from "./PatientForm";
 import { PatientPage } from "./PatientPage";
 import { Patients } from "./Patients";
 import {
   INSTALLATION,
   lookOf,
+  NEW_PATIENT,
   placeOf,
   sectionsFor,
   type MenuKey,
@@ -191,6 +193,8 @@ export type InTab = {
   /** It is now something else: what was being made in it is made. */
   onSwap: (place: string) => void;
   onChanged: () => void;
+  /** Opens the form of a new patient in its tab; `then` is given who was made, and none forgets. */
+  onRegister: (then: ((id: string) => void) | null) => void;
   onTell: (change: Omit<Tab, "key">) => void;
 };
 
@@ -224,6 +228,20 @@ function Workspace({
   ) => ReactNode;
 }) {
   const tabs = useTabs(store, active, onShow);
+  /** Which tab waits for the new patient, and what it does with them. */
+  const awaiting = useRef<{ from: string; then: (id: string) => void } | null>(null);
+  const register = useCallback((from: string, then: ((id: string) => void) | null) => {
+    if (then) awaiting.current = { from, then };
+    else if (awaiting.current?.from === from) awaiting.current = null;
+  }, []);
+  /** Back to whoever asked for them; if nobody waits any more, their record. */
+  const registered = (id?: string) => {
+    const waits = awaiting.current;
+    awaiting.current = null;
+    if (id) onChanged();
+    tabs.swap(NEW_PATIENT, waits?.from ?? id ?? sections[0]!);
+    if (id) waits?.then(id);
+  };
   /** What is done once it is sure that what is not saved is lost. */
   const [leaving, setLeaving] = useState<(() => void) | null>(null);
   useHoldScreen(
@@ -231,7 +249,7 @@ function Workspace({
     (close) => setLeaving(() => close),
   );
   const leave = (go: () => void) =>
-    tabs.list.some((one) => one.dirty && placeOf(one.key).kind === "section")
+    tabs.list.some((one) => one.dirty && ["section", "new-patient"].includes(placeOf(one.key).kind))
       ? setLeaving(() => go)
       : go();
   /** Those that were in sight once: the rest are not read until they are. */
@@ -279,6 +297,11 @@ function Workspace({
                 onOpen={tabs.open}
                 onSwap={(to) => tabs.swap(key, to)}
                 onChanged={onChanged}
+                onRegister={(then) => {
+                  register(key, then);
+                  if (then) tabs.open(NEW_PATIENT);
+                }}
+                onRegistered={registered}
                 tell={tabs.tell}
               />
             ) : null,
@@ -305,14 +328,18 @@ function TabBody({
   place: key,
   sections,
   tell,
+  onRegistered,
   ...rest
 }: Omit<InTab, "onTell"> & {
   place: string;
   sections: SectionId[];
+  /** Who was made, or nobody. */
+  onRegistered: (id?: string) => void;
   tell: (key: string, change: Omit<Tab, "key">) => void;
 }) {
   const onTell = useCallback((change: Omit<Tab, "key">) => tell(key, change), [tell, key]);
   const menu = useRowMenu();
+  const enrols = useCan(PERMISSION.clinicEnrol);
   const inside: InTab = {
     ...rest,
     seen: useWhenSeen(rest.seen, rest.active),
@@ -321,6 +348,18 @@ function TabBody({
   };
   const place = placeOf(key);
   const draw = () => {
+    if (place.kind === "new-patient")
+      return enrols ? (
+        <NewPatient
+          key={rest.orgId}
+          orgId={rest.orgId}
+          onBack={() => onRegistered()}
+          onSaved={onRegistered}
+          onTell={onTell}
+        />
+      ) : (
+        <Empty text={t("No tienes permiso para verlo.")} />
+      );
     if (place.kind === "patient") return <PatientPage id={place.id} {...inside} />;
     if (place.kind === "person") return <PatientPage id={place.id} person {...inside} />;
     if (place.kind === "appointment") return <AppointmentPage id={place.id} {...inside} />;

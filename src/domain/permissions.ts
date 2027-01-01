@@ -7,6 +7,8 @@ export const PERMISSION = {
   clinicUse: "clinic.use",
   /** Who the patients are: their identification, and not what they have. */
   clinicPatients: "clinic.patients",
+  /** To give a record to whoever has none, and not to change who has one. */
+  clinicEnrol: "clinic.enrol",
   clinicRegister: "clinic.register",
   clinicAppoint: "clinic.appoint",
   clinicNurse: "clinic.nurse",
@@ -28,17 +30,29 @@ export const ROLES = {
     keys: [
       PERMISSION.clinicUse,
       PERMISSION.clinicPatients,
+      PERMISSION.clinicEnrol,
       PERMISSION.clinicRegister,
       PERMISSION.clinicAppoint,
     ],
   },
   nursing: {
     name: "Enfermería",
-    keys: [PERMISSION.clinicUse, PERMISSION.clinicPatients, PERMISSION.clinicNurse],
+    // Whoever comes without an appointment may have no record yet.
+    keys: [
+      PERMISSION.clinicUse,
+      PERMISSION.clinicPatients,
+      PERMISSION.clinicEnrol,
+      PERMISSION.clinicNurse,
+    ],
   },
   medicine: {
     name: "Medicina",
-    keys: [PERMISSION.clinicUse, PERMISSION.clinicPatients, PERMISSION.clinicPractise],
+    keys: [
+      PERMISSION.clinicUse,
+      PERMISSION.clinicPatients,
+      PERMISSION.clinicEnrol,
+      PERMISSION.clinicPractise,
+    ],
   },
   privacy: {
     name: "Protección de datos",

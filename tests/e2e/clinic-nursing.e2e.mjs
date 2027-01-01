@@ -276,5 +276,40 @@ describe("clinic nursing", { timeout: 300_000 }, () => {
     await form().waitFor({ state: "detached" });
   });
 
+  test("whoever is not found is registered in a tab, and attended for the same reason", async () => {
+    // Only Enfermería: neither the desk nor the direction.
+    const only = (await signIn(browser, await member("lina", org, ["nursing"]))).page;
+    only.setDefaultTimeout(12_000);
+    only.on("pageerror", (error) => errors.push(error.message));
+    await only.setViewportSize({ width: 1536, height: 816 });
+    const seen = only.locator('[data-ui="module-tab"]:visible');
+    await only
+      .locator('[data-ui="clinic-tree"]')
+      .getByRole("button", { name: "Enfermería", exact: true })
+      .click();
+    await seen.getByRole("button", { name: "Atender sin cita" }).first().click();
+    const reason = seen.getByRole("combobox", { name: "Motivo de la atención" });
+    await reason.click();
+    await only
+      .locator('[data-ui="pick"]')
+      .getByRole("option", { name: "Entrega de anticonceptivos" })
+      .click();
+    await seen.getByPlaceholder("Buscar paciente").fill("Nadie Todavía");
+    await seen.getByText("Ningún paciente coincide con la búsqueda.").waitFor();
+    await seen.getByRole("button", { name: "Nuevo paciente" }).click();
+    const box = seen.locator('[data-ui="clinic-patient-form"]');
+    await box.getByLabel("Nombres").fill("Nadie");
+    await box.getByLabel("Apellidos").fill("Todavía");
+    await box.getByLabel("Número").fill("EN2");
+    await box.getByRole("button", { name: "Guardar", exact: true }).click();
+    const nursing = only.locator('[data-ui="clinic-nursing"]:visible');
+    await nursing.getByRole("heading", { name: "Nadie Todavía" }).waitFor();
+    // The reason that was chosen before is the one it goes on with.
+    await nursing.getByRole("tab", { name: "Anticonceptivos", exact: true }).waitFor();
+    assert.equal(await only.getByRole("tab", { name: "Nuevo paciente", exact: true }).count(), 0);
+    if (process.env.E2E_SHOTS)
+      await only.screenshot({ path: `${process.env.E2E_SHOTS}/enfermeria-new-attended.png` });
+  });
+
   test("no screen threw an error", () => assert.deepEqual(errors, []));
 });

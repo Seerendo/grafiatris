@@ -210,9 +210,12 @@ export async function savePatient(
   context: ClinicContext,
   { id, version, orgId, sure, person, ...given }: PatientInput,
 ) {
-  requireKey(context, PERMISSION.clinicRegister);
+  requireKey(context, PERMISSION.clinicEnrol);
   const { sql, actor } = context;
-  const { institution } = await requireCentre(context, orgId, "admission");
+  const { institution } = await requireCentre(context, orgId, "admission", [
+    PERMISSION.clinicEnrol,
+  ]);
+  const changes = actor.keys.get(orgId)?.includes(PERMISSION.clinicRegister);
   const digest = await digester(sql, institution);
   // The same one written twice in a form is one.
   const types = await catalogOf(sql, { id: orgId, institution }, ["document"]);
@@ -261,6 +264,9 @@ export async function savePatient(
       if (had && had.org !== institution) throw new ClinicError(GONE);
       if (!version && had) return { id, similar: [] as Patient[], taken: false };
       if (version && !had) throw new ClinicError(GONE);
+      // Whoever only enrols gives a record to who has none: what is said of the others stays.
+      if (had && !changes && (person || numberOf(had) !== null))
+        throw new ClinicError("Tu rol no permite hacer esto.");
       if (had && Number(had.version) !== version)
         throw new ClinicError("Otra persona cambió estos datos. Ábrelos de nuevo.");
       const [other] = papers.length

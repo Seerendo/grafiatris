@@ -260,5 +260,56 @@ describe("clinic care", { timeout: 300_000 }, () => {
     }
   });
 
+  test("whoever is not found is registered in a tab, and attended", async () => {
+    await page.setViewportSize({ width: 1536, height: 816 });
+    // Only Medicina: neither the desk nor the direction.
+    const only = (await signIn(browser, await member("mara", org, ["medicine"]))).page;
+    only.setDefaultTimeout(12_000);
+    only.on("pageerror", (error) => errors.push(error.message));
+    await only.setViewportSize({ width: 1536, height: 816 });
+    const seen = only.locator('[data-ui="module-tab"]:visible');
+    const at = (name) => only.getByRole("tab", { name, exact: true });
+    const begin = async (name) => {
+      await seen.getByRole("button", { name: "Atender sin cita" }).first().click();
+      await seen.getByPlaceholder("Buscar paciente").fill(name);
+      await seen.getByText("Ningún paciente coincide con la búsqueda.").waitFor();
+      await seen.getByRole("button", { name: "Nuevo paciente" }).click();
+    };
+    await only
+      .locator('[data-ui="clinic-tree"]')
+      .getByRole("button", { name: "Atención médica", exact: true })
+      .click();
+    await begin("Nadie Todavía");
+    await at("Nuevo paciente").waitFor();
+    const box = seen.locator('[data-ui="clinic-patient-form"]');
+    // Going back leaves the search as it was.
+    await box.getByRole("button", { name: "Volver" }).click();
+    assert.equal(await seen.getByPlaceholder("Buscar paciente").inputValue(), "Nadie Todavía");
+    assert.equal(await at("Nuevo paciente").count(), 0);
+    await seen.getByRole("button", { name: "Nuevo paciente" }).click();
+    await box.getByLabel("Nombres").fill("Nadie");
+    await box.getByLabel("Apellidos").fill("Todavía");
+    await box.getByLabel("Número").fill("AM2");
+    if (process.env.E2E_SHOTS)
+      await only.screenshot({ path: `${process.env.E2E_SHOTS}/medica-new-patient.png` });
+    await box.getByRole("button", { name: "Guardar", exact: true }).click();
+    const care = only.locator('[data-ui="clinic-care"]:visible');
+    await care.getByRole("heading", { name: "Nadie Todavía" }).waitFor();
+    assert.equal(await at("Nuevo paciente").count(), 0);
+    if (process.env.E2E_SHOTS)
+      await only.screenshot({ path: `${process.env.E2E_SHOTS}/medica-new-attended.png` });
+    // With nobody waiting for them any more, what opens is their record.
+    await care.getByRole("button", { name: "Volver" }).click();
+    await begin("Alguien Distinto");
+    await at("Atención médica").click();
+    await seen.getByRole("button", { name: "Volver" }).click();
+    await at("Nuevo paciente").click();
+    await box.getByLabel("Nombres").fill("Alguien");
+    await box.getByLabel("Apellidos").fill("Distinto");
+    await box.getByLabel("Número").fill("AM3");
+    await box.getByRole("button", { name: "Guardar", exact: true }).click();
+    await only.locator('[data-ui="clinic-patient"]:visible').waitFor();
+  });
+
   test("no screen threw an error", () => assert.deepEqual(errors, []));
 });

@@ -13,6 +13,7 @@ import {
   Ticket,
   User,
   UserCog,
+  UserPlus,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -171,6 +172,7 @@ export const sectionsFor = (can: (key: MenuKey) => boolean): SectionId[] =>
 /** What a tab shows, by the place of the window: a section, or one of what the sections list. */
 export type Place =
   | { kind: "section"; id: SectionId }
+  | { kind: "new-patient" }
   | { kind: "patient"; id: string }
   | { kind: "person"; id: string }
   | { kind: "appointment"; id: string }
@@ -178,6 +180,8 @@ export type Place =
   | { kind: "care"; id: string }
   | { kind: "record"; id: string };
 
+/** Whoever has no record yet, being given one for what is waiting in another tab. */
+export const NEW_PATIENT = "new-patient";
 const PERSON = "person-";
 const APPOINTMENT = "appointment-";
 const NURSING = "nursing-";
@@ -192,6 +196,7 @@ export const recordPlace = (id: string): string => `${RECORD}${id}`;
 export function placeOf(key: string): Place {
   const section = leaves(MENU).find((entry) => entry.opens === key);
   if (section) return { kind: "section", id: section.opens! };
+  if (key === NEW_PATIENT) return { kind: "new-patient" };
   if (key.startsWith(PERSON)) return { kind: "person", id: key.slice(PERSON.length) };
   if (key.startsWith(APPOINTMENT))
     return { kind: "appointment", id: key.slice(APPOINTMENT.length) };
@@ -204,6 +209,7 @@ export function placeOf(key: string): Place {
 /** What a tab is called until it says it itself. */
 export function lookOf(key: string): { name: string; icon: LucideIcon } {
   const place = placeOf(key);
+  if (place.kind === "new-patient") return { name: t("Nuevo paciente"), icon: UserPlus };
   if (place.kind === "patient") return { name: t("Paciente"), icon: User };
   if (place.kind === "person") return { name: t("Persona"), icon: Contact };
   if (place.kind === "appointment") return { name: t("Cita médica"), icon: Ticket };

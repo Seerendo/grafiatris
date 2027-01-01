@@ -32,6 +32,7 @@ import { Finder } from "./Finder";
 import { Empty, NoMatch } from "./parts";
 import { carePlace, recordPlace } from "./sections";
 import { aboutOf, nameOf, numberText, shortPaper } from "./text";
+import { useNewPatient } from "./use-new-patient";
 import { VitalsTable } from "./Vitals";
 
 const EVERY_MS = 30_000;
@@ -73,7 +74,7 @@ const readWhose = (orgId: string): string => {
 
 /** Who is to be seen in a centre, what was left half done, and whom was seen. */
 export function Care(tab: InTab) {
-  const { orgId, active, seen, onOpen, onChanged } = tab;
+  const { orgId, active, seen, onOpen, onChanged, onRegister } = tab;
   const [view, setView] = useState<View>("waiting");
   const [attending, setAttending] = useState<Attending | "choose" | null>(null);
   const [picked, setPicked] = useState("");
@@ -154,6 +155,7 @@ export function Care(tab: InTab) {
         <Choose
           orgId={orgId}
           seen={seen}
+          onRegister={onRegister}
           onBack={back}
           onChoose={(patient) => setAttending({ patient })}
         />
@@ -326,23 +328,30 @@ const NotYet = ({ error }: { error: string }) => (
   </div>
 );
 
-/** Somebody who came without an appointment. */
+/** Somebody who came without an appointment. Whoever has no record is given one in another tab. */
 function Choose({
   orgId,
   seen,
+  onRegister,
   onBack,
   onChoose,
-}: {
-  orgId: string;
-  seen: number;
+}: Pick<InTab, "orgId" | "seen" | "onRegister"> & {
   onBack: () => void;
   onChoose: (patient: Patient) => void;
 }) {
   const [query, setQuery] = useState("");
+  const { error, begin } = useNewPatient(onRegister, onChoose);
   return (
-    <FormPage name="clinic-care-choose" title={t("Atender sin cita")} onBack={onBack}>
+    <FormPage name="clinic-care-choose" title={t("Atender sin cita")} onBack={onBack} error={error}>
       <Part title={t("Paciente")}>
-        <Finder orgId={orgId} seen={seen} query={query} onQuery={setQuery} onChoose={onChoose} />
+        <Finder
+          orgId={orgId}
+          seen={seen}
+          query={query}
+          onQuery={setQuery}
+          onChoose={onChoose}
+          onNew={begin}
+        />
       </Part>
     </FormPage>
   );

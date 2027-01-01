@@ -34,7 +34,7 @@ export function Finder({
   /** Whoever is not to be chosen. */
   except?: string;
 }) {
-  const registers = useCan(PERMISSION.clinicRegister);
+  const enrols = useCan(PERMISSION.clinicEnrol);
   const { found, failed, retry } = usePatients(orgId, { query, people }, seen);
   const shown = found?.patients.filter((one) => one.id !== except);
   const box = useRef<HTMLDivElement>(null);
@@ -62,7 +62,7 @@ export function Finder({
           placeholder={people ? t("Buscar persona") : t("Buscar paciente")}
           className="h-11 min-w-48 flex-1"
         />
-        {registers && onNew ? (
+        {enrols && onNew ? (
           <button type="button" onClick={onNew} className={PLAIN}>
             <UserPlus className="size-4" aria-hidden="true" />
             {people ? t("Nueva persona") : t("Nuevo paciente")}

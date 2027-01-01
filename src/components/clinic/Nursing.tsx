@@ -30,6 +30,7 @@ import { NursingForm } from "./NursingForm";
 import { Empty, NoMatch } from "./parts";
 import { nursingPlace } from "./sections";
 import { nameOf, shortPaper } from "./text";
+import { useNewPatient } from "./use-new-patient";
 
 const EVERY_MS = 30_000;
 type Done = Omit<NursingRecord, "data"> & { patient: Patient };
@@ -55,7 +56,7 @@ const DONE: Column<Done>[] = [
 
 /** Who waits for nursing in a centre, and whom it has attended. */
 export function Nursing(tab: InTab) {
-  const { orgId, active, seen, onOpen, onChanged } = tab;
+  const { orgId, active, seen, onOpen, onChanged, onRegister } = tab;
   const [view, setView] = useState<"waiting" | "done">("waiting");
   const [attending, setAttending] = useState<Attending | "choose" | null>(null);
   const [picked, setPicked] = useState("");
@@ -129,6 +130,7 @@ export function Nursing(tab: InTab) {
         <WithoutAppointment
           orgId={orgId}
           seen={seen}
+          onRegister={onRegister}
           onBack={back}
           onChoose={(patient, reason) => setAttending({ patient, reason })}
         />
@@ -278,18 +280,23 @@ const Loading = () => (
 function WithoutAppointment({
   orgId,
   seen,
+  onRegister,
   onBack,
   onChoose,
-}: {
-  orgId: string;
-  seen: number;
+}: Pick<InTab, "orgId" | "seen" | "onRegister"> & {
   onBack: () => void;
   onChoose: (patient: Patient, reason: NursingReason) => void;
 }) {
   const [query, setQuery] = useState("");
   const [reason, setReason] = useState<NursingReason>("procedure");
+  const { error, begin } = useNewPatient(onRegister, (patient) => onChoose(patient, reason));
   return (
-    <FormPage name="clinic-nursing-choose" title={t("Atender sin cita")} onBack={onBack}>
+    <FormPage
+      name="clinic-nursing-choose"
+      title={t("Atender sin cita")}
+      onBack={onBack}
+      error={error}
+    >
       <Part title={t("Motivo de la atención")}>
         <Pick
           label={t("Motivo de la atención")}
@@ -309,6 +316,7 @@ function WithoutAppointment({
           query={query}
           onQuery={setQuery}
           onChoose={(patient) => onChoose(patient, reason)}
+          onNew={begin}
         />
       </Part>
     </FormPage>

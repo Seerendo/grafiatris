@@ -18,7 +18,12 @@ export const clinicReach = createServerFn({ method: "GET" })
     clinicDoor("clinic", nothing, async (context) => {
       const { sql, actor } = context;
       const off = (await sql<{ id: string }>`select id from app_part where not enabled`).flatMap(
-        ({ id }) => KEYS_OF[id as keyof typeof KEYS_OF] ?? [],
+        ({ id }) =>
+          [
+            KEYS_OF[id as keyof typeof KEYS_OF] ?? [],
+            // Nobody is given a record without Admisión.
+            id === "admission" ? PERMISSION.clinicEnrol : [],
+          ].flat(),
       );
       const centres = await centresOf(context, "clinic", [PERMISSION.clinicUse]);
       return {

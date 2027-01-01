@@ -4,14 +4,14 @@ There is no role for everything, and it is the database that refuses it, not onl
 
 ## Who there is
 
-| Who                       | Does                                                                 | Sees of a patient                                        |
-| ------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------- |
-| Runs the installation     | Accounts, centres, which parts are on, and the first direction       | **Nothing**, and cannot have a role in a centre          |
-| **Dirección** of a centre | Its team, its catalogues, its other centres, the log of what they do | Nothing, unless somebody else gives them another role    |
-| **Admisión**              | Persons, patients and appointments                                   | Who they are, and their appointments with the reason     |
-| **Enfermería**            | What is measured and handed out                                      | Who they are, the background and nursing                 |
-| **Medicina**              | Attentions, prescriptions, orders                                    | All of the clinical record                               |
-| **Protección de datos**   | Looks at who opened a patient                                        | Who they are, and who looked at them; not what they have |
+| Who                       | Does                                                                      | Sees of a patient                                        |
+| ------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Runs the installation     | Accounts, centres, which parts are on, and the first direction            | **Nothing**, and cannot have a role in a centre          |
+| **Dirección** of a centre | Its team, its catalogues, its other centres, the log of what they do      | Nothing, unless somebody else gives them another role    |
+| **Admisión**              | Persons, patients and appointments                                        | Who they are, and their appointments with the reason     |
+| **Enfermería**            | What is measured and handed out; a record for whoever comes without one   | Who they are, the background and nursing                 |
+| **Medicina**              | Attentions, prescriptions, orders; a record for whoever comes without one | All of the clinical record                               |
+| **Protección de datos**   | Looks at who opened a patient                                             | Who they are, and who looked at them; not what they have |
 
 A role is **of a person in one centre**. Two roles in the same centre add up; one in a centre says nothing in another. The centres of
 one institution share the patients, since the patient is one.
