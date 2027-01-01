@@ -488,7 +488,16 @@ test("who saw a patient is written, shown to whoever supervises, and stays", asy
   assert.deepEqual([log.length, log.at(-1)], [before + 1, { action: "open", actor_id: "leo" }]);
   await bad("ada", "clinicAccesses", { id: elsa }, /rol/);
   const shown = (await good("leo", "clinicAccesses", { id: elsa })).accesses;
-  assert.equal(shown[0].action, "open");
+  // Looking at it is written too, once in a while.
+  await good("leo", "clinicAccesses", { id: elsa });
+  assert.deepEqual(
+    shown.slice(0, 2).map((one: any) => [one.action, one.actor, one.centre]),
+    [
+      ["accesses", "leo", "norte"],
+      ["open", "leo", "norte"],
+    ],
+  );
+  assert.equal((await accesses(elsa)).filter((one) => one.action === "accesses").length, 1);
   for (const table of ["clinic_access", "clinic_patient_version"])
     for (const text of [`delete from ${table}`, `update ${table} set at = 0`])
       await assert.rejects(sql.query(text), /only added to/);
@@ -507,7 +516,7 @@ test("who saw a patient in a list or a search is written of each one, once in a 
   await find("elisa", "lia");
   await find("elisa", "lia");
   assert.deepEqual(await seenBy(elsa), ["list", "search"]);
-  const shown = (await good("leo", "clinicAccesses", { id: elsa })).accesses;
+  const shown = (await good("leo", "clinicAccesses", { id: elsa, listed: true })).accesses;
   assert.ok(shown.some((one: any) => one.action === "list" && one.actor === "lia"));
 });
 
@@ -516,7 +525,19 @@ test("those of a list do not hide who opened a patient", async () => {
     select 'norte', ${elsa}, 'list', 'ada', 'ada', 0 from generate_series(1, 150)`;
   const shown = (await good("leo", "clinicAccesses", { id: elsa })).accesses;
   assert.ok(shown.some((one: any) => one.action === "open"));
-  assert.equal(shown.filter((one: any) => ["list", "search"].includes(one.action)).length, 100);
+  assert.ok(shown.every((one: any) => !["list", "search"].includes(one.action)));
+  // They are all there, a page at a time.
+  const all = (await accesses(elsa)).filter((one) => ["list", "search"].includes(one.action));
+  const seqs = new Set<number>();
+  let before: number | undefined;
+  for (let more = true; more;) {
+    const page = await good("leo", "clinicAccesses", { id: elsa, listed: true, before });
+    for (const one of page.accesses) seqs.add(one.seq);
+    before = page.accesses.at(-1).seq;
+    more = page.more;
+  }
+  assert.ok(all.length > 150);
+  assert.equal(seqs.size, all.length);
 });
 
 test("a list does not bring what it has no column for", async () => {

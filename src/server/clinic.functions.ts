@@ -54,7 +54,13 @@ export const clinicPatient = createServerFn({ method: "GET" })
   .validator((input: unknown) => oneShape.parse(input))
   .handler(clinicDoor("clinic", oneShape, (context, ask) => readPatient(context, ask.id)));
 
+const accessesShape = z.object({
+  id,
+  /** Those of a list or a search, and not the rest. */
+  listed: z.boolean().default(false),
+  before: z.number().int().positive().optional(),
+});
 export const clinicAccesses = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .validator((input: unknown) => oneShape.parse(input))
-  .handler(clinicDoor("clinic", oneShape, (context, ask) => readAccesses(context, ask.id)));
+  .validator((input: unknown) => accessesShape.parse(input))
+  .handler(clinicDoor("clinic", accessesShape, readAccesses));

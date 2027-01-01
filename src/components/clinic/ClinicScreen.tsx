@@ -19,6 +19,7 @@ import type { Me } from "@/domain/accounts";
 import type { ClinicCentre } from "@/domain/clinic";
 import { PERMISSION, type PermissionKey } from "@/domain/permissions";
 import { clinicReach } from "@/server/clinic.functions";
+import { Accesses } from "./Accesses";
 import { AppointmentPage } from "./AppointmentPage";
 import { Appointments } from "./Appointments";
 import { Care, CarePage, RecordPage } from "./Care";
@@ -340,6 +341,7 @@ function TabBody({
   const onTell = useCallback((change: Omit<Tab, "key">) => tell(key, change), [tell, key]);
   const menu = useRowMenu();
   const enrols = useCan(PERMISSION.clinicEnrol);
+  const supervises = useCan(PERMISSION.clinicSupervise);
   const inside: InTab = {
     ...rest,
     seen: useWhenSeen(rest.seen, rest.active),
@@ -357,6 +359,12 @@ function TabBody({
           onSaved={onRegistered}
           onTell={onTell}
         />
+      ) : (
+        <Empty text={t("No tienes permiso para verlo.")} />
+      );
+    if (place.kind === "accesses")
+      return supervises ? (
+        <Accesses id={place.id} {...inside} />
       ) : (
         <Empty text={t("No tienes permiso para verlo.")} />
       );

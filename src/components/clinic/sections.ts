@@ -1,6 +1,7 @@
 import {
   Contact,
   ContactRound,
+  Eye,
   FileHeart,
   History,
   Puzzle,
@@ -178,7 +179,8 @@ export type Place =
   | { kind: "appointment"; id: string }
   | { kind: "nursing"; id: string }
   | { kind: "care"; id: string }
-  | { kind: "record"; id: string };
+  | { kind: "record"; id: string }
+  | { kind: "accesses"; id: string };
 
 /** Whoever has no record yet, being given one for what is waiting in another tab. */
 export const NEW_PATIENT = "new-patient";
@@ -187,10 +189,12 @@ const APPOINTMENT = "appointment-";
 const NURSING = "nursing-";
 const CARE = "care-";
 const RECORD = "record-";
+const ACCESSES = "accesses-";
 export const personPlace = (id: string): string => `${PERSON}${id}`;
 export const appointmentPlace = (id: string): string => `${APPOINTMENT}${id}`;
 export const nursingPlace = (id: string): string => `${NURSING}${id}`;
 export const carePlace = (id: string): string => `${CARE}${id}`;
+export const accessesPlace = (id: string): string => `${ACCESSES}${id}`;
 export const recordPlace = (id: string): string => `${RECORD}${id}`;
 
 export function placeOf(key: string): Place {
@@ -203,6 +207,7 @@ export function placeOf(key: string): Place {
   if (key.startsWith(NURSING)) return { kind: "nursing", id: key.slice(NURSING.length) };
   if (key.startsWith(CARE)) return { kind: "care", id: key.slice(CARE.length) };
   if (key.startsWith(RECORD)) return { kind: "record", id: key.slice(RECORD.length) };
+  if (key.startsWith(ACCESSES)) return { kind: "accesses", id: key.slice(ACCESSES.length) };
   return { kind: "patient", id: key };
 }
 
@@ -216,6 +221,7 @@ export function lookOf(key: string): { name: string; icon: LucideIcon } {
   if (place.kind === "nursing") return { name: t("Enfermería"), icon: NurseCap };
   if (place.kind === "care") return { name: t("Atención médica"), icon: Stethoscope };
   if (place.kind === "record") return { name: t("Historia clínica"), icon: FileHeart };
+  if (place.kind === "accesses") return { name: t("Accesos"), icon: Eye };
   const { name, icon } = leaves(MENU).find((entry) => entry.opens === place.id)!;
   return { name: t(name), icon };
 }

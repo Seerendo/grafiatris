@@ -497,8 +497,11 @@ describe("clinic", { timeout: 300_000 }, () => {
     const patient = page.locator('[data-ui="clinic-patient"]:visible');
     await patient.getByRole("heading", { name: "Elsa Ficticia Inventada" }).waitFor();
     assert.equal(await patient.getByLabel("Nombres").isDisabled(), true);
-    // On top there is only their name.
-    assert.equal(await patient.locator("header").innerText(), "Elsa Ficticia Inventada");
+    // On top there is only their name, and who looked at them.
+    assert.deepEqual(
+      (await patient.locator("header").innerText()).split(/\n+/).map((one) => one.trim()),
+      ["Elsa Ficticia Inventada", "Ver accesos"],
+    );
     const [{ id }] = await query(
       `select patient_id as id from clinic_access
        where actor_id = $1 and action = 'open' order by seq desc limit 1`,
@@ -509,6 +512,18 @@ describe("clinic", { timeout: 300_000 }, () => {
       [leo.userId, id],
     );
     assert.equal(opened.length, 1, "written once");
+    await patient.getByRole("button", { name: "Ver accesos" }).click();
+    const log = page.locator('[data-ui="clinic-accesses"]:visible');
+    await log.locator("tbody tr").filter({ hasText: "Lo registró como p" }).first().waitFor();
+    await log.locator("tbody tr").filter({ hasText: "Abrió sus datos" }).first().waitFor();
+    assert.equal(await log.getByText("Lo vio en una lista").count(), 0);
+    await page.getByRole("tab", { name: "Accesos: Elsa Ficticia Inventada" }).waitFor();
+    if (process.env.E2E_SHOTS)
+      await page.screenshot({ path: `${process.env.E2E_SHOTS}/clinic-accesses.png` });
+    await tab(page).getByRole("combobox", { name: "Ver", exact: true }).selectOption("listed");
+    await log.getByText("Lo vio en una lista").first().waitFor();
+    // Whoever registers has no way to it.
+    assert.equal(await pages.ada.getByRole("button", { name: "Ver accesos" }).count(), 0);
   });
 
   test("the menu: found by what is written, folded, and with favorites", async () => {

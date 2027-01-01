@@ -98,6 +98,7 @@ export const ACCESS_NAMES: Record<string, string> = {
   list: "Lo vio en una lista",
   search: "Lo vio al buscar",
   open: "Abrió sus datos",
+  accesses: "Vio quién lo ha visto",
   visits: "Vio sus atenciones",
   person: "Lo registró como persona",
   create: "Lo registró como paciente",
@@ -117,7 +118,13 @@ export const ACCESS_NAMES: Record<string, string> = {
   practise: "Terminó una atención médica",
   repractise: "Corrigió una atención médica",
 };
-export type ClinicAccess = { seq: number; action: string; actor: string; at: number };
+export type ClinicAccess = {
+  seq: number;
+  action: string;
+  actor: string;
+  at: number;
+  centre: string;
+};
 
 export const fullName = ({ given, family }: Pick<PatientData, "given" | "family">): string =>
   [given, family].filter(Boolean).join(" ");

@@ -179,17 +179,32 @@ async function relativesOf(sql: Sql, id: string): Promise<Relative[]> {
   });
 }
 
-/** The last ones. Those of a list are counted apart: they are many, and would hide the rest. */
-export async function readAccesses(context: ClinicContext, id: string) {
+const ACCESSES = 100;
+/**
+ * Who looked at a patient, the last ones first. Those of a list or a search are asked for apart:
+ * they are many, and would hide the rest. Looking at this is written too, once an hour.
+ */
+export async function readAccesses(
+  context: ClinicContext,
+  { id, listed = false, before }: { id: string; listed?: boolean; before?: number },
+) {
+  const { sql, actor } = context;
   requireKey(context, PERMISSION.clinicSupervise);
-  await patientFor(context, id, context.sql, [PERMISSION.clinicSupervise]);
-  const rows = await context.sql<ClinicAccess>`
-    select seq, action, actor, at from (
-      select seq, action, actor_name as actor, at, row_number() over (
-        partition by action in ('list', 'search') order by seq desc) as place
-      from clinic_access where patient_id = ${id}) a
-    where place <= 100 order by seq desc`;
-  return { accesses: rows.map((row) => ({ ...row, seq: Number(row.seq), at: Number(row.at) })) };
+  const { row, orgId } = await patientFor(context, id, sql, [PERMISSION.clinicSupervise]);
+  await wasSeen(sql, actor, { orgId, patientId: id, action: "accesses", every: 60 });
+  const rows = await sql<ClinicAccess>`
+    select a.seq, a.action, a.actor_name as actor, a.at, coalesce(o.name, '') as centre
+    from clinic_access a left join app_org o on o.id = a.org_id
+    where a.patient_id = ${id} and (a.action in ('list', 'search')) = ${listed}
+      and (${before ?? null}::bigint is null or a.seq < ${before ?? null}::bigint)
+    order by a.seq desc limit ${ACCESSES + 1}`;
+  return {
+    patient: shortPatient(row),
+    accesses: rows
+      .slice(0, ACCESSES)
+      .map((one) => ({ ...one, seq: Number(one.seq), at: Number(one.at) })),
+    more: rows.length > ACCESSES,
+  };
 }
 
 export type PatientInput = PatientData & {

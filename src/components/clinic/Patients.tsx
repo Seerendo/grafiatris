@@ -15,7 +15,7 @@ import type { InTab } from "./ClinicScreen";
 import { PATIENT_COLUMNS, PERSON_COLUMNS } from "./columns";
 import { Making, type Made } from "./Making";
 import { Empty, NoMatch } from "./parts";
-import { personPlace } from "./sections";
+import { accessesPlace, personPlace } from "./sections";
 import { nameOf } from "./text";
 import { usePatients } from "./use-patients";
 
@@ -24,6 +24,7 @@ export function Patients({ people = false, ...tab }: InTab & { people?: boolean 
   const { orgId, seen, onOpen } = tab;
   const registers = useCan(PERMISSION.clinicRegister);
   const appoints = useCan(PERMISSION.clinicAppoint);
+  const supervises = useCan(PERMISSION.clinicSupervise);
   const [making, setMaking] = useState<Made | null>(null);
   const [picked, setPicked] = useState("");
   const [query, setQuery] = useState("");
@@ -66,6 +67,11 @@ export function Patients({ people = false, ...tab }: InTab & { people?: boolean 
                   className={BAR}
                 >
                   {t("Dar cita")}
+                </button>
+              ) : null}
+              {supervises && one ? (
+                <button type="button" onClick={() => onOpen(accessesPlace(one.id))} className={BAR}>
+                  {t("Ver accesos")}
                 </button>
               ) : null}
             </Bar>

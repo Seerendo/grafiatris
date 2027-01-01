@@ -1,4 +1,4 @@
-import { CalendarPlus, UserPlus } from "lucide-react";
+import { CalendarPlus, Eye, UserPlus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "@/app/i18n";
 import { useCan } from "@/app/permissions";
@@ -10,7 +10,7 @@ import { clinicPatient } from "@/server/clinic.functions";
 import { Booking } from "./Booking";
 import type { InTab } from "./ClinicScreen";
 import { PatientEditor } from "./PatientForm";
-import { appointmentPlace, personPlace } from "./sections";
+import { accessesPlace, appointmentPlace, personPlace } from "./sections";
 import { nameOf } from "./text";
 
 type Read = { patient: Patient; kin: Relative[]; institution: string; orgId: string };
@@ -34,6 +34,7 @@ export function PatientPage({
 }: InTab & { id: string; person?: boolean }) {
   const registers = useCan(PERMISSION.clinicRegister);
   const appoints = useCan(PERMISSION.clinicAppoint);
+  const supervises = useCan(PERMISSION.clinicSupervise);
   const [read, setRead] = useState<Read | null>(null);
   const [error, setError] = useState("");
   /** Being given a time, in the place of their form. */
@@ -129,6 +130,12 @@ export function PatientPage({
                 <button type="button" onClick={() => setMaking(true)} className={PRIMARY}>
                   <CalendarPlus className="size-4" aria-hidden="true" />
                   {t("Nueva cita")}
+                </button>
+              ) : null}
+              {supervises ? (
+                <button type="button" onClick={() => onOpen(accessesPlace(id))} className={PLAIN}>
+                  <Eye className="size-4" aria-hidden="true" />
+                  {t("Ver accesos")}
                 </button>
               ) : null}
             </>
