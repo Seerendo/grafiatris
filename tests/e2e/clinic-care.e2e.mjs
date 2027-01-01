@@ -32,11 +32,11 @@ describe("clinic care", { timeout: 300_000 }, () => {
     if (process.env.E2E_SHOTS)
       await page.screenshot({ path: `${process.env.E2E_SHOTS}/medica-${name}.png` });
   };
-  const pick = async (box, label, name, made = false) => {
+  const pick = async (box, label, name, made = false, on = page) => {
     const field = box.getByRole("combobox", { name: label, exact: true });
     await field.click();
     await field.fill(name);
-    await page
+    await on
       .locator('[data-ui="pick"]')
       .getByRole("option", { name: made ? `Crear «${name}»` : name })
       .first()
@@ -309,6 +309,61 @@ describe("clinic care", { timeout: 300_000 }, () => {
     await box.getByLabel("Número").fill("AM3");
     await box.getByRole("button", { name: "Guardar", exact: true }).click();
     await only.locator('[data-ui="clinic-patient"]:visible').waitFor();
+  });
+
+  test("of somebody else's patient it asks why, and it is reviewed on a phone", async () => {
+    await query("update clinic_appointment set starts_at = starts_at - 864000000 where id = $1", [
+      org,
+    ]);
+    const leo = (await signIn(browser, await member("leo", org, ["medicine"]))).page;
+    leo.on("pageerror", (error) => errors.push(error.message));
+    const at = leo.locator('[data-ui="module-tab"]:visible');
+    await leo
+      .locator('[data-ui="clinic-tree"]')
+      .getByRole("button", { name: "Atención médica", exact: true })
+      .click();
+    await at.getByRole("combobox", { name: "Ver", exact: true }).selectOption("done");
+    const row = at.locator('[data-ui="clinic-care-list"] tbody tr').first();
+    await row.getByText("Reservado").first().waitFor();
+    await row.click();
+    await button("Historia clínica", at.locator('[data-ui="module-bar"]')).click();
+    const why = leo.locator('[data-ui="clinic-why"]:visible');
+    await why.getByRole("heading", { name: "Elsa Ficticia" }).waitFor();
+    await button("Ver la historia", why).click();
+    await why.getByText("Elige un motivo.").waitFor();
+    await pick(why, "Motivo", "Me pidieron una opinión", false, leo);
+    await why.getByLabel("Explicación").fill("Nota inventada");
+    if (process.env.E2E_SHOTS)
+      await leo.screenshot({ path: `${process.env.E2E_SHOTS}/medica-why.png` });
+    await button("Ver la historia", why).click();
+    await leo
+      .locator('[data-ui="clinic-record"]:visible')
+      .getByText("Alergias: Polen inventado")
+      .waitFor();
+
+    const pia = (await signIn(browser, await member("pia", org, ["privacy"]))).page;
+    pia.on("pageerror", (error) => errors.push(error.message));
+    await pia.setViewportSize({ width: 375, height: 740 });
+    await pia.getByRole("button", { name: "Menú", exact: true }).click();
+    await pia
+      .locator('[data-ui="clinic-tree"]')
+      .getByRole("button", { name: "Motivos de acceso", exact: true })
+      .click();
+    const list = pia.locator('[data-ui="module-tab"]:visible');
+    const reason = list.locator('[data-ui="clinic-reasons"] tbody tr').first();
+    await reason.getByText("Nota inventada").waitFor();
+    await reason.click();
+    // A card with all of it in sight, and what is done with it under the list.
+    const bar = list.locator('[data-ui="module-bar"]');
+    const [card, foot] = [await reason.boundingBox(), await bar.boundingBox()];
+    assert.ok(card.x >= 0 && card.x + card.width <= 375, "wider than the phone");
+    assert.ok(foot.y >= card.y + card.height && foot.y + foot.height <= 741, "under the list");
+    if (process.env.E2E_SHOTS)
+      await pia.screenshot({ path: `${process.env.E2E_SHOTS}/medica-reasons.png` });
+    await button("Justificado", bar).click();
+    await list.getByText("No hay ninguno.").waitFor();
+    await list.getByRole("combobox", { name: "Ver" }).selectOption("reviewed");
+    await list.getByText("Justificado", { exact: true }).waitFor();
   });
 
   test("no screen threw an error", () => assert.deepEqual(errors, []));

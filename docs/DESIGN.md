@@ -87,8 +87,7 @@ draw the line elsewhere. It shows what was written, and the professional decides
 
 In the program:
 
-- **A reason to be with a patient.** Today whoever has Medicina sees those of the institution. It has to ask for an appointment, an attention or a
-  written reason, and somebody has to review those reasons.
+- **A reason to be with a patient in Enfermería** too, as [Medicina has it](ACCESS.md#a-reason-to-be-with-a-patient).
 - A **second factor**, and a lock when nobody is at the screen.
 - **Copies on another machine**, by themselves. There is one a day, and a way to check that it restores, but on the same disk.
 - The log chained row by row, so taking one out by hand is seen.

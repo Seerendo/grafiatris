@@ -127,6 +127,7 @@ before(async () => {
         "clinic-appointments",
         "clinic-nursing",
         "clinic-care",
+        "clinic-reasons",
       ].map((one) => loadFunctions(`${one}.functions.ts`)),
     )),
   );
@@ -137,6 +138,7 @@ before(async () => {
       nora: "nursing",
       dora: "medicine",
       dario: "medicine",
+      pia: "privacy",
     },
     sur: { root: "director", eva: "medicine" },
   });
@@ -403,4 +405,81 @@ test("who looked at the record of a patient is written down", async () => {
       rows.some((one) => one.action === action && one.who === who),
       `${who} ${action}`,
     );
+});
+
+test("without an appointment or an attention, the record asks for a reason, and somebody reviews it", async () => {
+  const other = randomUUID();
+  await good("ada", "saveClinicPatient", {
+    id: other,
+    orgId: "norte",
+    given: "Olmo",
+    family: "Inventado",
+    sex: "unknown",
+    born: "1980-01-01",
+    documents: [{ type: "national", number: "olmo1" }],
+    sure: true,
+  });
+  const asked = await clinic.clinicalRecord!({ as: "dora", data: { id: other } });
+  assert.equal(asked.ok, false);
+  assert.deepEqual(asked.asks, { id: other, name: "Olmo Inventado" });
+  const none =
+    await sql`select 1 from clinic_access where patient_id = ${other} and action = 'record'`;
+  assert.equal(none.length, 0);
+  // Writing one is not the way around it.
+  const first = care(
+    { patientId: other, background: { allergies: "none", add: [], end: [] } },
+    full({ diagnoses: [diagnosis({ code: "A00" })] }),
+  );
+  await bad("dora", "saveCareRecord", first, /motivo/);
+
+  const why = (more: object = {}) => ({
+    id: randomUUID(),
+    orgId: "norte",
+    patientId: other,
+    kind: "opinion",
+    note: "Nota inventada",
+    ...more,
+  });
+  await bad("dora", "saveAccessReason", why({ note: " " }), /Escribe el motivo/);
+  await bad("eva", "saveAccessReason", why(), /acceso/);
+  await bad("nora", "saveAccessReason", why(), /rol/);
+  const said = why();
+  await good("dora", "saveAccessReason", said);
+  await good("dora", "saveAccessReason", said);
+  await good("dora", "clinicalRecord", { id: other });
+  // It is of who wrote it.
+  await bad("dario", "clinicalRecord", { id: other }, /motivo/);
+  await good("dora", "saveCareRecord", first);
+  const listed = (await good("dario", "careRecords", { orgId: "norte", status: "done" })).records;
+  const hidden = listed.find((one: any) => one.id === first.id);
+  assert.deepEqual([hidden.closed, hidden.reason, hidden.diagnosis], [true, "", ""]);
+  await bad("dario", "careRecord", { id: first.id }, /motivo/);
+
+  const [row] = await sql<{ note: string }>`select note from clinic_reason where id = ${said.id}`;
+  assert.ok(!row!.note.includes("Nota"));
+  await bad("dora", "accessReasons", { orgId: "norte" }, /rol/);
+  const { reasons } = await good("pia", "accessReasons", { orgId: "norte" });
+  assert.equal(reasons.length, 1);
+  assert.deepEqual(
+    [reasons[0].note, reasons[0].actor, reasons[0].attended],
+    ["Nota inventada", "dora", true],
+  );
+  await bad("dora", "reviewAccessReason", { id: said.id, review: "right" }, /rol/);
+  await good("pia", "reviewAccessReason", { id: said.id, review: "right" });
+  await bad("pia", "reviewAccessReason", { id: said.id, review: "wrong" }, /ya lo revisó/);
+  assert.equal((await good("pia", "accessReasons", { orgId: "norte" })).reasons.length, 0);
+  const seen = await good("pia", "accessReasons", { orgId: "norte", reviewed: true });
+  assert.equal(seen.reasons[0].review, "right");
+  await assert.rejects(sql`update clinic_reason set review = 'wrong'`);
+  await assert.rejects(sql`delete from clinic_reason`);
+
+  // It lasts a day; what they attended themself stays open to them.
+  const short = why({ kind: "emergency", note: "" });
+  await good("dario", "saveAccessReason", short);
+  await good("dario", "clinicalRecord", { id: other });
+  await sql`alter table clinic_reason disable trigger clinic_reason_stays`;
+  await sql`update clinic_reason set until = ${Date.now() - 1}::bigint`;
+  await sql`alter table clinic_reason enable trigger clinic_reason_stays`;
+  await bad("dario", "clinicalRecord", { id: other }, /motivo/);
+  await good("dora", "clinicalRecord", { id: other });
 });

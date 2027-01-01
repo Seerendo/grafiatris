@@ -9,10 +9,18 @@ import { requirePerson } from "@/server/session";
 /**
  * The way in of every server function of patients (docs/ACCESS.md). What somebody may do is said
  * centre by centre by their roles there: nobody has a key for all of them, and whoever runs the
- * installation has none. Before the first real patient the record needs a reason to be with them,
- * which is not asked for yet.
+ * installation has none. The clinical record asks besides for a reason to be with the patient
+ * (reasons.ts).
  */
 export class ClinicError extends Error {}
+/** The record opens once it is said why. */
+export class ReasonNeeded extends ClinicError {
+  readonly patient: { id: string; name: string };
+  constructor(patient: { id: string; name: string }) {
+    super("Escribe primero el motivo para ver la historia de este paciente.");
+    this.patient = patient;
+  }
+}
 
 export type ClinicActor = {
   id: string;
@@ -169,10 +177,13 @@ export function clinicDoor<Input, Output extends object>(
     } catch (error) {
       // No session: whoever asks is told so, and not that something failed.
       if (error instanceof UnauthorizedError) throw error;
-      if (error instanceof ClinicError) return { ok: false as const, error: error.message };
+      if (error instanceof ClinicError) {
+        const asks = error instanceof ReasonNeeded ? error.patient : undefined;
+        return { ok: false as const, error: error.message, asks };
+      }
       // Without the values of the query, which may be of a patient.
       console.error("[clinic]", error instanceof Error ? error.message : "error");
-      return { ok: false as const, error: "No se pudo completar." };
+      return { ok: false as const, error: "No se pudo completar.", asks: undefined };
     }
   };
 }

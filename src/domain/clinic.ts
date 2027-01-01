@@ -113,11 +113,46 @@ export const ACCESS_NAMES: Record<string, string> = {
   nursing: "Vio lo que hizo enfermería",
   nurse: "Registró una atención de enfermería",
   renurse: "Corrigió una atención de enfermería",
+  reason: "Escribió un motivo para ver su historia",
   record: "Vio su historia clínica",
   draft: "Escribió en una atención médica sin terminar",
   practise: "Terminó una atención médica",
   repractise: "Corrigió una atención médica",
 };
+/** Why somebody opens the record of a patient they are not attending. */
+export const REASON_KINDS = ["walkin", "emergency", "opinion", "results", "other"] as const;
+export type ReasonKind = (typeof REASON_KINDS)[number];
+export const REASON_NAMES: Record<ReasonKind, string> = {
+  walkin: "Vino sin cita",
+  emergency: "Urgencia",
+  opinion: "Me pidieron una opinión",
+  results: "Seguimiento o resultados",
+  other: "Otro motivo",
+};
+/** They say it by themselves, and there may be no time to write more. */
+export const NOTELESS: readonly ReasonKind[] = ["walkin", "emergency"];
+export const REASON_REVIEWS = ["right", "wrong"] as const;
+export type ReasonReview = (typeof REASON_REVIEWS)[number];
+export const REVIEW_NAMES: Record<ReasonReview, string> = {
+  right: "Justificado",
+  wrong: "No justificado",
+};
+export type AccessReason = {
+  seq: number;
+  id: string;
+  patient: Patient;
+  kind: ReasonKind;
+  note: string;
+  actor: string;
+  /** Written by who looks at it: somebody else reviews it. */
+  mine: boolean;
+  at: number;
+  /** Whether they attended the patient while it lasted. */
+  attended: boolean;
+  review: ReasonReview | null;
+  reviewer: string;
+};
+
 export type ClinicAccess = {
   seq: number;
   action: string;

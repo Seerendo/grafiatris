@@ -34,6 +34,7 @@ import { carePlace, recordPlace } from "./sections";
 import { aboutOf, nameOf, numberText, shortPaper } from "./text";
 import { useNewPatient } from "./use-new-patient";
 import { VitalsTable } from "./Vitals";
+import { Why, type Asked } from "./Why";
 
 const EVERY_MS = 30_000;
 type Waiting = Appointment & { draft: { id: string; actor: string } | null };
@@ -47,11 +48,23 @@ const WAITING: Column<Waiting>[] = [
   ),
   { id: "draft", name: "Lo atiende", cell: (one) => one.draft?.actor ?? "" },
 ];
+/** Of somebody whoever looks has no reason to be with. */
+const Kept = () => <span className="text-faint">{t("Reservado")}</span>;
 const LISTED: Column<CareDone>[] = [
   { id: "start", name: "Fecha y hora", cell: (one) => moment(one.start) },
   { id: "patient", name: "Paciente", cell: (one) => nameOf(one.patient), long: true },
-  { id: "reason", name: "Motivo de consulta", cell: (one) => one.reason, long: true },
-  { id: "diagnosis", name: "Diagnóstico", cell: (one) => one.diagnosis, long: true },
+  {
+    id: "reason",
+    name: "Motivo de consulta",
+    cell: (one) => (one.closed ? <Kept /> : one.reason),
+    long: true,
+  },
+  {
+    id: "diagnosis",
+    name: "Diagnóstico",
+    cell: (one) => (one.closed ? <Kept /> : one.diagnosis),
+    long: true,
+  },
   { id: "actor", name: "Registrado por", cell: (one) => one.actor, long: true },
   { id: "number", name: "N.º historia", cell: (one) => String(one.patient.number ?? "") },
   {
@@ -174,7 +187,7 @@ export function Care(tab: InTab) {
                   setPicked("");
                   setPage(0);
                 }}
-                className="min-w-40 text-sm"
+                className="min-w-40 @max-3xl:min-w-32 @max-3xl:flex-1 text-sm"
               >
                 <option value="waiting">{t("En espera")}</option>
                 <option value="draft">{t("Sin terminar")}</option>
@@ -194,7 +207,7 @@ export function Care(tab: InTab) {
                         // It stays for as long as the window.
                       }
                     }}
-                    className="min-w-52 text-sm"
+                    className="min-w-52 @max-3xl:min-w-32 @max-3xl:flex-1 text-sm"
                   >
                     <option value="">{t("Todos los profesionales")}</option>
                     {people.map(([id, name]) => (
@@ -203,7 +216,7 @@ export function Care(tab: InTab) {
                       </option>
                     ))}
                   </Select>
-                  <span className="flex-1" />
+                  <span className="flex-1 @max-3xl:hidden" />
                 </>
               ) : (
                 <SearchField
@@ -371,19 +384,32 @@ function Attention({
 }) {
   const [read, setRead] = useState<Read | null>(null);
   const [error, setError] = useState("");
+  const [asks, setAsks] = useState<Asked>();
+  const [told, setTold] = useState(0);
   useEffect(() => {
     let on = true;
     void (id ? careRecord({ data: { id } }) : clinicalRecord({ data: { id: patient.id } }))
       .catch(() => null)
       .then((answer) => {
         if (!on) return;
+        setAsks(answer?.ok ? undefined : answer?.asks);
         if (answer?.ok) setRead(answer);
         else setError(t(answer?.error ?? "No se pudo completar."));
       });
     return () => {
       on = false;
     };
-  }, [id, patient.id]);
+  }, [id, patient.id, told]);
+  if (!read && asks)
+    return (
+      <Why
+        orgId={tab.orgId}
+        of={asks}
+        walkIn={!id && !appointment}
+        onBack={onBack}
+        onDone={() => setTold(told + 1)}
+      />
+    );
   if (!read)
     return (
       <FormPage name="clinic-care-loading" title={nameOf(patient)} onBack={onBack}>
@@ -408,9 +434,11 @@ export function CarePage({ id, ...tab }: InTab & { id: string }) {
   const { asked, onTell, onChanged } = tab;
   const [read, setRead] = useState<Read | null>(null);
   const [error, setError] = useState("");
+  const [asks, setAsks] = useState<Asked>();
   const dirty = useRef(false);
   const load = useCallback(async () => {
     const answer = await careRecord({ data: { id } }).catch(() => null);
+    setAsks(answer?.ok ? undefined : answer?.asks);
     setError(answer?.ok ? "" : t(answer?.error ?? "No se pudo completar."));
     if (!answer?.ok) return;
     setRead(answer);
@@ -427,6 +455,7 @@ export function CarePage({ id, ...tab }: InTab & { id: string }) {
     },
     [onTell],
   );
+  if (!read && asks) return <Why orgId={tab.orgId} of={asks} onDone={() => void load()} />;
   if (!read?.record) return <NotYet error={error} />;
   return (
     <CareForm
@@ -446,10 +475,12 @@ export function CarePage({ id, ...tab }: InTab & { id: string }) {
 }
 
 /** All that physicians know of a patient, in a tab of its own. */
-export function RecordPage({ id, seen, asked, onOpen, onTell }: InTab & { id: string }) {
+export function RecordPage({ id, orgId, seen, asked, onOpen, onTell }: InTab & { id: string }) {
   const nurses = useCan(PERMISSION.clinicNurse);
   const [read, setRead] = useState<ClinicalRecord | null>(null);
   const [error, setError] = useState("");
+  const [asks, setAsks] = useState<Asked>();
+  const [told, setTold] = useState(0);
   useEffect(() => {
     let on = true;
     void clinicalRecord({ data: { id } })
@@ -457,6 +488,7 @@ export function RecordPage({ id, seen, asked, onOpen, onTell }: InTab & { id: st
       .then((answer) => {
         if (!on) return;
         setError(answer?.ok ? "" : t(answer?.error ?? "No se pudo completar."));
+        setAsks(answer?.ok ? undefined : answer?.asks);
         if (!answer?.ok) return;
         setRead(answer);
         onTell({ title: t("Historia: {0}", { 0: nameOf(answer.patient) }) });
@@ -464,7 +496,8 @@ export function RecordPage({ id, seen, asked, onOpen, onTell }: InTab & { id: st
     return () => {
       on = false;
     };
-  }, [id, seen, asked, onTell]);
+  }, [id, seen, asked, told, onTell]);
+  if (!read && asks) return <Why orgId={orgId} of={asks} onDone={() => setTold(told + 1)} />;
   if (!read) return <NotYet error={error} />;
   const { patient, background, records } = read;
   return (

@@ -33,14 +33,28 @@ door, [`src/server/clinic/door.ts`](../src/server/clinic/door.ts): is the part o
 - Who looked at a patient is written before they are shown, also when it was in a list or a search: there, once an hour of each one.
   **Protección de datos** sees it with **Ver accesos**, from the list of patients or the record of one; that they looked is written too.
 
+## A reason to be with a patient
+
+**Medicina** opens a clinical record without being asked anything when the reason can be seen:
+
+- an appointment of that patient in a centre where they practise, from the day before to three days ahead;
+- an attention they wrote themself, at any time;
+- that they have just registered the patient.
+
+Otherwise they write why, and it opens for twenty-four hours, to them only. In the lists of the centre, what those patients came for
+says _Reservado_. **Protección de datos** has the reasons in **Motivos de acceso**, with whether the patient was attended, and says
+once whether each was justified; nobody reviews their own.
+
 ## What it does not stop
 
 - **Whoever has the server.** With the database and the file of the key, a record opens. Keep the key where whoever keeps the
   copies does not reach, and few people with access to that machine.
 - **Two people who agree, or one with two accounts.** Making a centre's direction out of a second account of one's own is possible
   only while the centre has none, and it stays in the log.
-- **Curiosity.** Whoever has Medicina in a centre may open any patient of the institution. It is written down, and nothing asks why
-  yet ([what is missing](DESIGN.md#before-the-first-real-patient)).
+- **A reason that is not true.** What is written opens the record at once, so an emergency never waits; it is the review that finds
+  it. With nobody in **Protección de datos**, nobody reviews.
+- **Curiosity in Enfermería.** They see the background and nursing of any patient of the institution. It is written down, and
+  nothing asks why.
 
 ## Sessions
 

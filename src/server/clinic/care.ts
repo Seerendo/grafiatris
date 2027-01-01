@@ -21,7 +21,7 @@ import { happened, waitingFor } from "./appointments";
 import { endOf, namer, notLate, patientIn } from "./attention";
 import { keepBackground, readBackground } from "./background";
 import { catalogOf } from "./catalog";
-import { ClinicError, requireCentre, requireKey, wasSeen, wereSeen } from "./door";
+import { ClinicError, ReasonNeeded, requireCentre, requireKey, wasSeen, wereSeen } from "./door";
 import type { ClinicContext } from "./door";
 import { nursingOf } from "./nursing";
 import {
@@ -32,6 +32,7 @@ import {
   shortPatient,
   type PatientRow,
 } from "./patients";
+import { requireReason, withReason } from "./reasons";
 import { openKey, seal, unseal, type PatientKey } from "./seal";
 
 /** Atención médica: who is to be seen, and the clinical record of each patient. */
@@ -83,6 +84,8 @@ export type CareDone = Omit<CareRecord, "data"> & {
   patient: Patient;
   reason: string;
   diagnosis: string;
+  /** What it was for is not said: whoever looks has no reason to be with them. */
+  closed: boolean;
 };
 const doneOf = (row: Row, context: ClinicContext): CareDone => {
   const { data, ...record } = recordOf(row, context, openKey(row.patientId, row.key));
@@ -92,6 +95,7 @@ const doneOf = (row: Row, context: ClinicContext): CareDone => {
     patient: shortPatient({ ...row, id: row.patientId }),
     reason: data.reason.text,
     diagnosis: first ? [shownCode("icd10", first.code), first.name].filter(Boolean).join(" ") : "",
+    closed: false,
   };
 };
 
@@ -146,7 +150,16 @@ export async function findCare(
       ...(wanted ? [wanted.number, wanted.digests.length, wanted.digests.join("\n")] : []),
     ],
   );
-  const records = rows.slice(0, PAGE).map((row) => doneOf(row, context));
+  const shown = rows.slice(0, PAGE);
+  const open = await withReason(
+    sql,
+    actor,
+    shown.map((row) => row.patientId),
+  );
+  const records = shown.map((row): CareDone => {
+    const one = doneOf(row, context);
+    return open.has(row.patientId) ? one : { ...one, reason: "", diagnosis: "", closed: true };
+  });
   await wereSeen(sql, actor, {
     orgId,
     action: text ? "search" : "list",
@@ -172,6 +185,7 @@ export async function readRecord(
   requireKey(context, PERMISSION.clinicPractise);
   const { sql, actor } = context;
   const { row: patient, key, orgId } = await patientIn(context, patientId, PART);
+  await requireReason(context, patient);
   await wasSeen(sql, actor, { orgId, patientId, action: "record", every: 15 });
   const [{ background }, rows, nursing] = await Promise.all([
     readBackground(sql, key),
@@ -200,7 +214,9 @@ export async function readCare(
   if (!row) throw new ClinicError(GONE);
   const all = await readRecord(context, row.patientId).catch((error: unknown) => {
     // Not there and not allowed are the same answer.
-    throw error instanceof ClinicError ? new ClinicError(GONE) : error;
+    throw error instanceof ClinicError && !(error instanceof ReasonNeeded)
+      ? new ClinicError(GONE)
+      : error;
   });
   return { ...all, record: recordOf(row, context, openKey(row.patientId, row.key)) };
 }
@@ -278,6 +294,8 @@ export async function saveCare(
     throw new ClinicError("Ese paciente es de otra institución.");
   if (patient.number === null)
     throw new ClinicError("Esa persona todavía no es paciente: regístrala primero.");
+  // Otherwise writing one would open all the rest.
+  await requireReason(context, patient);
   const now = Date.now();
   const end = endOf(input, now);
   const months = monthsOn(patientOf(patient).born, input.day);

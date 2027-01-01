@@ -10,6 +10,7 @@ import {
   Stethoscope,
   BookMarked,
   Building2,
+  ClipboardCheck,
   CalendarDays,
   Ticket,
   User,
@@ -29,6 +30,7 @@ export type SectionId =
   | "appointments"
   | "nursing"
   | "care"
+  | "reasons"
   | "catalogs"
   | "team"
   | "centre-activity"
@@ -88,6 +90,13 @@ export const MENU: Entry[] = [
     icon: Stethoscope,
     opens: "care",
     permission: PERMISSION.clinicPractise,
+  },
+  {
+    id: "reasons",
+    name: "Motivos de acceso",
+    icon: ClipboardCheck,
+    opens: "reasons",
+    permission: PERMISSION.clinicSupervise,
   },
   {
     // Of a centre for its direction, and of the installation for whoever runs it: nobody is both.
