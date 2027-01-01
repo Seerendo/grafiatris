@@ -1,4 +1,4 @@
-# Grafiatris: the application, its database, and Grafeno for who is whose.
+# Grafiatris: the application, its database and the copies of it, and Grafeno for who is whose.
 name: grafiatris
 
 services:
@@ -53,6 +53,33 @@ services:
     networks: [data]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+
+  # A copy of the database a day, in ./backups. The key of the records is not in it: keep it apart.
+  backup:
+    image: docker.io/library/postgres:16-alpine
+    restart: unless-stopped
+    init: true
+    depends_on:
+      app:
+        condition: service_healthy
+    entrypoint: ["sh", "/grafiatris-backup"]
+    command: ["daily"]
+    environment:
+      PGHOST: postgres
+      PGUSER: grafiatris
+      PGDATABASE: grafiatris
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./backups:/backups:z
+      - ./docker/backup/grafiatris-backup:/grafiatris-backup:ro,z
+    networks: [data]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "sh", "/grafiatris-backup", "fresh"]
+      interval: 5m
+      start_period: 1m
+      start_interval: 2s
 
 networks:
   front:

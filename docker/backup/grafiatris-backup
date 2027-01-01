@@ -1,0 +1,116 @@
+#!/bin/sh
+# The copies of the database, in ./backups. The service runs `daily`; the rest is for people:
+#
+#   docker compose exec backup sh /grafiatris-backup now|list|check [name]
+#   docker compose stop app && docker compose exec backup sh /grafiatris-backup restore <name>
+#
+# The key that opens the records is not in them, on purpose: it is kept somewhere else.
+set -eu
+set -o pipefail
+umask 077
+
+ROOT=/backups
+KEEP_DAYS=${BACKUP_KEEP_DAYS:-14}
+DAY=86400
+
+say() { echo "backup: $*"; }
+fail() { echo "backup: $*" >&2; }
+trap 'exit 0' TERM INT
+nap() {
+  sleep "$1" &
+  wait $!
+}
+
+newest() { find "$ROOT" -maxdepth 1 -type f -name 'grafiatris-*.dump' | sort | tail -1; }
+# How many seconds ago the last one was made.
+age() {
+  last=$(newest)
+  [ -n "$last" ] && echo $(($(date +%s) - $(stat -c %Y "$last"))) || echo 999999999
+}
+# A copy of nothing would pass for the newest one.
+installed() { [ "$(psql -Atc "select to_regclass('public.app_person') is not null" 2>/dev/null)" = t ]; }
+
+now() {
+  name=grafiatris-$(date -u +%Y%m%d-%H%M%S).dump
+  chmod 700 "$ROOT"
+  rm -f "$ROOT"/*.tmp
+  if ! pg_dump -Fc -f "$ROOT/$name.tmp" || ! pg_restore -l "$ROOT/$name.tmp" >/dev/null; then
+    rm -f "$ROOT/$name.tmp"
+    fail "FAILED: no copy was made"
+    return 1
+  fi
+  mv "$ROOT/$name.tmp" "$ROOT/$name"
+  # Only once the new one is in place.
+  find "$ROOT" -maxdepth 1 -type f -name 'grafiatris-*.dump' -mtime "+$KEEP_DAYS" \
+    -exec rm -f {} +
+  say "$name"
+}
+
+file() {
+  path=$ROOT/$(basename "${1:-$(newest)}")
+  [ -f "$path" ] || {
+    fail "there is no such copy"
+    exit 1
+  }
+  echo "$path"
+}
+
+# Restores it into a database that is thrown away: nothing that runs is touched.
+check() {
+  path=$(file "${1:-}")
+  work=$(mktemp -d)
+  chown postgres "$work"
+  trap 'gosu postgres pg_ctl -D "$work/data" -m immediate stop >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
+  gosu postgres initdb -D "$work/data" -U check --auth=trust >/dev/null 2>&1
+  gosu postgres pg_ctl -D "$work/data" -w -l "$work/log" \
+    -o "-c listen_addresses='' -c fsync=off -k $work" start >/dev/null
+  export PGHOST="$work" PGUSER=check PGDATABASE=postgres
+  pg_restore --no-owner --no-privileges --exit-on-error -d postgres "$path"
+  say "$(basename "$path") restored: $(psql -v ON_ERROR_STOP=1 -Atc "select
+    (select count(*) from app_person) || ' accounts, ' || (select count(*) from app_org) ||
+    ' centres, ' || (select count(*) from clinic_patient) || ' persons'")"
+  say "check OK"
+}
+
+restore() {
+  [ -n "${1:-}" ] || {
+    fail "say which one: see list"
+    exit 1
+  }
+  path=$(file "$1")
+  if [ "$(psql -Atc "select count(*) from pg_stat_activity
+    where datname = current_database() and pid <> pg_backend_pid()")" != 0 ]; then
+    fail "the database is in use: docker compose stop app"
+    exit 1
+  fi
+  # What is there now may be wanted back.
+  if installed; then now; fi
+  # All of it or nothing: what is there goes away in the same transaction.
+  {
+    echo "set client_min_messages = warning; begin; drop schema public cascade; create schema public;"
+    pg_restore --no-owner -f - "$path"
+    echo "commit;"
+  } | psql -qv ON_ERROR_STOP=1 -d "$PGDATABASE" >/dev/null
+  say "$(basename "$path") is back. Now: docker compose start app"
+}
+
+case "${1:-}" in
+  daily)
+    # By the age of the last one, and not by a clock: starting again makes none too many, and one
+    # that failed is tried again soon.
+    while true; do
+      if [ "$(age)" -ge "$DAY" ] && installed; then now || true; fi
+      nap 300
+    done
+    ;;
+  now) now ;;
+  list) find "$ROOT" -maxdepth 1 -type f -name 'grafiatris-*.dump' -exec basename {} \; | sort ;;
+  check) check "${2:-}" ;;
+  restore) restore "${2:-}" ;;
+  # For Docker: there is one of the last day.
+  fresh) [ "$(age)" -lt $((DAY + 7200)) ] ;;
+  *)
+    fail "daily, now, list, check or restore"
+    exit 2
+    ;;
+esac

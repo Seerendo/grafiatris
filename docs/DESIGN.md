@@ -90,7 +90,7 @@ In the program:
 - **A reason to be with a patient.** Today whoever has Medicina sees those of the institution. It has to ask for an appointment, an attention or a
   written reason, and somebody has to review those reasons.
 - A **second factor**, and a lock when nobody is at the screen.
-- **Copies** made by themselves, and one restored. Today they are of whoever keeps the server: the database, and the key apart.
+- **Copies on another machine**, by themselves. There is one a day, and a way to check that it restores, but on the same disk.
 - The log chained row by row, so taking one out by hand is seen.
 - Joining two records of one person, and somebody who has died.
 - Professionals joined to their account, with their licence.

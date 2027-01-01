@@ -23,6 +23,27 @@ account for whoever directs (**Cuentas**), create the centre and give them its d
 The key that opens the records is in the volume `grafiatris_secrets`. **Keep a copy of it apart from the database**: without it
 nobody can read them, and there is no other way in.
 
+### Copies
+
+The service `backup` leaves a copy of the database in `./backups` every day, and keeps them for fourteen. When there is none of the
+last day, `docker compose ps` says it is unhealthy.
+
+```sh
+docker compose exec backup sh /grafiatris-backup now      # one more
+docker compose exec backup sh /grafiatris-backup check    # the last one restores, in a database that is thrown away
+docker compose exec backup sh /grafiatris-backup list
+```
+
+To go back to one of them, which first makes a copy of what there is:
+
+```sh
+docker compose stop app
+docker compose exec backup sh /grafiatris-backup restore grafiatris-20270101-170000.dump
+docker compose start app
+```
+
+They are on the same disk: take them to another machine too. On a new one, the key has to be there before the application starts.
+
 ## Work on it
 
 Node 24 or later. Without `DATABASE_URL` it keeps its data in `.data/`, with a PostgreSQL inside the process.
