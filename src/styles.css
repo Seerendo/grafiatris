@@ -235,6 +235,16 @@ select:is(:focus, :focus-visible) {
   }
 }
 
+/* Under 16px, an iPhone enlarges the page when a field is touched, and leaves it so. */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea,
+  [role="combobox"] {
+    font-size: 1rem;
+  }
+}
+
 /* What is printed: paper, whatever the theme. */
 .pdf-sheet {
   width: 720px;

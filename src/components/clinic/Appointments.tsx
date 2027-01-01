@@ -198,7 +198,7 @@ export function Appointments(tab: InTab) {
                   // What is to come is read from the first one.
                   setOrder(period === "today" || period === "week" ? "start" : "-start");
                 }}
-                className="min-w-40 text-sm"
+                className="min-w-40 @max-3xl:min-w-24 @max-3xl:flex-1 text-sm"
               >
                 {Object.entries(PERIODS).map(([id, name]) => (
                   <option key={id} value={id}>
@@ -213,7 +213,8 @@ export function Appointments(tab: InTab) {
                 className={PLAIN}
               >
                 <ListFilter className="size-4" aria-hidden="true" />
-                {inside ? `${t("Filtros")} (${inside})` : t("Filtros")}
+                <span className="@max-3xl:sr-only">{t("Filtros")}</span>
+                {inside ? `(${inside})` : null}
               </button>
               <ColumnsButton columns={APPOINTMENT_COLUMNS} chosen={chosen} />
               {make(PRIMARY)}

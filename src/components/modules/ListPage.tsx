@@ -37,7 +37,8 @@ export const Said = ({ children }: { children: ReactNode }) => (
 
 /**
  * What is done with the one that is chosen in a list. It is always there, so the rows do not move
- * under the pointer when one is chosen.
+ * under the pointer when one is chosen. In a narrow window it is under the list, at hand, and only
+ * while there is one.
  */
 export function Bar({
   chosen,
@@ -61,6 +62,11 @@ export function Bar({
         ?.querySelector<HTMLElement>("[data-row], [data-appointment], input")
         ?.focus({ preventScroll: true });
     had.current = Boolean(chosen);
+    // Under the list, it takes its room from the end of it.
+    if (chosen)
+      box.current?.parentElement
+        ?.querySelector('[data-row][aria-selected="true"]')
+        ?.scrollIntoView({ block: "nearest" });
   }, [chosen]);
   return (
     <div
@@ -68,12 +74,12 @@ export function Bar({
       role="toolbar"
       aria-label={t("Con lo seleccionado")}
       data-ui="module-bar"
-      className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b border-line bg-surface px-3 py-1.5"
+      className={`flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b border-line bg-surface px-3 py-1.5 @max-3xl:order-last @max-3xl:border-t @max-3xl:border-b-0 @max-3xl:py-2 @max-3xl:[&>button]:flex-1 ${chosen ? "" : "@max-3xl:hidden"}`}
     >
       <p
         aria-live="polite"
         title={chosen}
-        className={`min-w-32 flex-1 truncate text-sm ${chosen ? "font-medium" : "text-muted"}`}
+        className={`min-w-32 flex-1 truncate text-sm @max-3xl:basis-full ${chosen ? "font-medium" : "text-muted"}`}
       >
         {chosen || idle || t("Nada seleccionado")}
       </p>

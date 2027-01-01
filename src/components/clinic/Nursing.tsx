@@ -150,7 +150,7 @@ export function Nursing(tab: InTab) {
                   setPage(0);
                   setError("");
                 }}
-                className="min-w-40 text-sm"
+                className="min-w-40 @max-3xl:min-w-32 @max-3xl:flex-1 text-sm"
               >
                 <option value="waiting">{t("En espera")}</option>
                 <option value="done">{t("Atendidos")}</option>
@@ -166,7 +166,7 @@ export function Nursing(tab: InTab) {
                   className="h-11 min-w-52 flex-1"
                 />
               ) : (
-                <span className="flex-1" />
+                <span className="flex-1 @max-3xl:hidden" />
               )}
               {view === "done" ? (
                 <ColumnsButton columns={DONE} chosen={doneColumns} />

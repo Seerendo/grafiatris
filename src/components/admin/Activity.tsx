@@ -20,7 +20,7 @@ const COLUMNS: Column<Event>[] = [
     id: "message",
     name: "Qué hizo",
     cell: (one) => (
-      <span className="block min-w-64 whitespace-normal [overflow-wrap:anywhere]">
+      <span className="block min-w-64 whitespace-normal @max-3xl:min-w-0 [overflow-wrap:anywhere]">
         {t(one.message)}
       </span>
     ),

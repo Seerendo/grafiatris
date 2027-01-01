@@ -5,6 +5,9 @@ import { Modal } from "@/components/ui/Modal";
 import { PLAIN } from "./text";
 import type { Column, useColumns } from "./use-columns";
 
+/** What a row is about: on a phone, where each row is a card, it is its title. */
+const TITLES = ["name", "patient"];
+
 /** The button that opens the choice of columns. */
 export function ColumnsButton<Row>({
   columns,
@@ -25,7 +28,7 @@ export function ColumnsButton<Row>({
     <>
       <button type="button" onClick={() => setOpen(true)} className={PLAIN}>
         <Columns3 className="size-4" aria-hidden="true" />
-        {t("Columnas")}
+        <span className="@max-3xl:sr-only">{t("Columnas")}</span>
       </button>
       {open ? (
         <Modal title={t("Columnas")} onClose={() => setOpen(false)}>
@@ -86,7 +89,8 @@ export function ColumnsButton<Row>({
 /**
  * Rows of a module. A click chooses one, and what is done with it is in a bar outside: there are no
  * buttons in the table. A double click or Enter opens it, the arrows go from one to the next, and
- * Escape lets it go.
+ * Escape lets it go. In a narrow window each row is a card, with the name of each column beside
+ * what it says, and nothing is cut on the right.
  */
 export function DataTable<Row>({
   name,
@@ -131,11 +135,19 @@ export function DataTable<Row>({
     <div className="h-full overflow-auto">
       <table
         data-ui={name}
+        // Drawn as cards it is still a table for whoever hears it.
+        role="table"
         aria-label={label}
-        className="w-full border-separate border-spacing-0 text-sm"
+        className="w-full touch-manipulation border-separate border-spacing-0 text-sm @max-3xl:block"
       >
-        <thead>
-          <tr>
+        <thead
+          role="rowgroup"
+          className={`@max-3xl:sticky @max-3xl:top-0 @max-3xl:z-10 @max-3xl:block @max-3xl:border-b @max-3xl:border-line @max-3xl:bg-surface ${columns.some(({ sorts }) => sorts && onOrder) ? "" : "@max-3xl:sr-only"}`}
+        >
+          <tr
+            role="row"
+            className="@max-3xl:flex @max-3xl:gap-5 @max-3xl:overflow-x-auto @max-3xl:px-4"
+          >
             {columns.map(({ id, name, sorts }) => {
               const at = sorts && order ? sorts.indexOf(order) : -1;
               const up = at >= 0 && !sorts![at]!.startsWith("-");
@@ -143,14 +155,15 @@ export function DataTable<Row>({
                 <th
                   key={id}
                   scope="col"
+                  role="columnheader"
                   aria-sort={at < 0 ? undefined : up ? "ascending" : "descending"}
-                  className={`${cell} sticky top-0 z-10 bg-surface text-xs font-medium whitespace-nowrap text-muted`}
+                  className={`${cell} sticky top-0 z-10 bg-surface text-xs font-medium whitespace-nowrap text-muted @max-3xl:static @max-3xl:border-0 @max-3xl:p-0 ${sorts && onOrder ? "" : "@max-3xl:sr-only"}`}
                 >
                   {sorts && onOrder ? (
                     <button
                       type="button"
                       onClick={() => onOrder(sorts[at === 0 ? 1 : 0])}
-                      className="inline-flex min-h-8 items-center gap-1 hover:text-fg"
+                      className="inline-flex min-h-8 items-center gap-1 hover:text-fg @max-3xl:min-h-11"
                     >
                       {t(name)}
                       {at < 0 ? null : up ? (
@@ -167,12 +180,13 @@ export function DataTable<Row>({
             })}
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup" className="@max-3xl:block">
           {rows.map((row) => {
             const key = keyOf(row);
             return (
               <tr
                 key={key}
+                role="row"
                 tabIndex={0}
                 data-row={key}
                 data-closed={closed?.(row) ? "" : undefined}
@@ -187,17 +201,31 @@ export function DataTable<Row>({
                   onOpen(row);
                 }}
                 onKeyDown={(event) => keys(event, row)}
-                className="cursor-default outline-none hover:bg-elevated/60 focus-visible:shadow-[inset_2px_0_0_var(--color-accent)] aria-selected:bg-accent/10"
+                className="cursor-default outline-none hover:bg-elevated/60 focus-visible:shadow-[inset_2px_0_0_var(--color-accent)] aria-selected:bg-accent/10 @max-3xl:flex @max-3xl:flex-col @max-3xl:gap-1 @max-3xl:border-b @max-3xl:border-line @max-3xl:px-4 @max-3xl:py-3"
               >
-                {columns.map(({ id, cell: draw, long }) => {
+                {columns.map(({ id, name, cell: draw, long }) => {
                   const value = draw(row);
+                  const title = TITLES.includes(id);
                   return (
                     <td
                       key={id}
+                      role="cell"
                       title={long && typeof value === "string" ? value : undefined}
-                      className={`${cell} ${long ? "max-w-80 truncate" : "whitespace-nowrap"}`}
+                      className={`${cell} ${long ? "max-w-80 truncate" : "whitespace-nowrap"} @max-3xl:max-w-none @max-3xl:gap-3 @max-3xl:border-0 @max-3xl:p-0 @max-3xl:whitespace-normal ${title ? "@max-3xl:order-first @max-3xl:font-medium" : ""} ${value ? "@max-3xl:flex" : "@max-3xl:hidden"}`}
                     >
-                      {value}
+                      {title ? null : (
+                        <span
+                          aria-hidden="true"
+                          className="hidden w-28 shrink-0 text-muted @max-3xl:inline"
+                        >
+                          {t(name)}
+                        </span>
+                      )}
+                      <span
+                        className={`@max-3xl:min-w-0 @max-3xl:flex-1 @max-3xl:[overflow-wrap:anywhere] ${long ? "@max-3xl:line-clamp-3" : ""}`}
+                      >
+                        {value}
+                      </span>
                     </td>
                   );
                 })}

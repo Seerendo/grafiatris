@@ -88,7 +88,7 @@ export function FormPage({
       onKeyDown={keys}
       className="flex h-full flex-col"
     >
-      <header className="flex shrink-0 items-center gap-2 border-b border-line bg-surface px-4 py-3 short:py-1">
+      <header className="flex shrink-0 items-center gap-2 border-b border-line bg-surface px-4 py-3 short:py-1 @max-3xl:flex-wrap">
         {onBack ? (
           <button
             type="button"
@@ -100,7 +100,7 @@ export function FormPage({
             <ArrowLeft className="size-5" aria-hidden="true" />
           </button>
         ) : null}
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 @max-3xl:basis-48">
           {over ? <p className="truncate font-mono text-xs text-muted">{over}</p> : null}
           <h2
             title={title}
@@ -110,7 +110,11 @@ export function FormPage({
           </h2>
           {about ? <p className="text-sm text-muted">{about}</p> : null}
         </div>
-        {aside ? <div className="flex flex-wrap justify-end gap-2">{aside}</div> : null}
+        {aside ? (
+          <div className="flex flex-wrap items-center justify-end gap-2 @max-3xl:justify-start">
+            {aside}
+          </div>
+        ) : null}
       </header>
       {panes}
       <div data-form-body className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
@@ -121,14 +125,19 @@ export function FormPage({
           data-form-foot
           className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line bg-surface px-4 py-3 short:py-1"
         >
-          <div className="min-w-48 flex-1">
+          <div className={`flex-1 ${error ? "min-w-48 @max-3xl:basis-full" : ""}`}>
             <Problem>{error}</Problem>
           </div>
           {foot ? (
             <>
               {cancel ??
                 (onBack ? (
-                  <button type="button" onClick={leave} className={PLAIN}>
+                  <button
+                    type="button"
+                    onClick={leave}
+                    // With two more there is no room for it on a phone: the arrow on top does the same.
+                    className={`${PLAIN} @max-3xl:[&:has(~button~button)]:hidden`}
+                  >
                     {t("Cancelar")}
                   </button>
                 ) : null)}

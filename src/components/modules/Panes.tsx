@@ -25,7 +25,7 @@ export function PaneStrip({
   const go = (id: string, tab: HTMLElement | null) => {
     onChange(id);
     tab?.focus();
-    tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    tab?.scrollIntoView({ block: "nearest", inline: "center" });
     const body = tab?.closest("form")?.querySelector("[data-form-body]");
     if (body) body.scrollTop = 0;
   };

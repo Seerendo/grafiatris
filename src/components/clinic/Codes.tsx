@@ -88,7 +88,9 @@ export function Codes({ system, onBack }: { system: CodeSystem; onBack: () => vo
       id: "name",
       name: "Nombre",
       cell: ({ name }) => (
-        <span className="block min-w-64 whitespace-normal [overflow-wrap:anywhere]">{name}</span>
+        <span className="block min-w-64 whitespace-normal @max-3xl:min-w-0 [overflow-wrap:anywhere]">
+          {name}
+        </span>
       ),
     },
   ];

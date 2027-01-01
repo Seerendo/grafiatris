@@ -100,10 +100,11 @@ function OneTab({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const { moving, handlers } = useTabDrag(onMove);
+  const title = tab.title ?? name;
+  // Its name may come later, and makes it wider.
   useEffect(() => {
     if (on) box.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [on]);
-  const title = tab.title ?? name;
+  }, [on, title, passing]);
   return (
     <div
       ref={box}
