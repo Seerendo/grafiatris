@@ -28,7 +28,7 @@ door, [`src/server/clinic/door.ts`](../src/server/clinic/door.ts): is the part o
 - **Whoever sets a password for somebody does not inherit what they see**: their roles wait until the direction of each centre
   confirms them. Otherwise it would be the way for whoever runs the installation to come in as a physician.
 - Everything of it is in the log, which is only added to. Each direction sees that of its centre.
-- Who looked at a patient is written before they are shown.
+- Who looked at a patient is written before they are shown, also when it was in a list or a search: there, once an hour of each one.
 
 ## What it does not stop
 

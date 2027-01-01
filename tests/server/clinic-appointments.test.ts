@@ -13,6 +13,7 @@ import {
 import {
   centres,
   closeDatabase,
+  join,
   loadFunctions,
   partsOn,
   person,
@@ -361,4 +362,14 @@ test("they come and are seen, do not come, or it is cancelled", async () => {
     booking({ patientId: person }),
     /todavía no es paciente/,
   );
+});
+
+test("whoever gives appointments in another institution does not see those of this one", async () => {
+  const { id } = await book({ start: at("09:00", addDays(monday, 7)) });
+  await join("norte", "mia", "medicine");
+  await join("sur", "mia", "registration");
+  await bad("mia", "patientAppointments", { id: ids.elsa }, /no está/);
+  await bad("mia", "clinicAppointment", { id }, /no está/);
+  const { appointments } = await good("ada", "patientAppointments", { id: ids.elsa });
+  assert.ok(appointments.some((one: any) => one.id === id));
 });

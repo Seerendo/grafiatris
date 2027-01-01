@@ -95,6 +95,8 @@ export type ClinicCentre = { id: string; name: string; institution: string };
 
 /** What the log of accesses says was done. */
 export const ACCESS_NAMES: Record<string, string> = {
+  list: "Lo vio en una lista",
+  search: "Lo vio al buscar",
   open: "Abrió sus datos",
   visits: "Vio sus atenciones",
   person: "Lo registró como persona",

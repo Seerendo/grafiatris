@@ -14,13 +14,20 @@ import { PERMISSION } from "@/domain/permissions";
 import type { Patient } from "@/domain/clinic";
 import { changeBackground, type BackgroundChange } from "@/domain/clinic-care";
 import type { Sql } from "@/lib/db";
-import { endOf, namer, notLate, patientIn, shortPatient } from "./attention";
+import { endOf, namer, notLate, patientIn } from "./attention";
 import { waitingFor, happened } from "./appointments";
 import { keepBackground, readBackground } from "./background";
 import { catalogOf } from "./catalog";
-import { centresOf, ClinicError, requireCentre, requireKey, wasSeen } from "./door";
+import { centresOf, ClinicError, requireCentre, requireKey, wasSeen, wereSeen } from "./door";
 import type { ClinicContext } from "./door";
-import { matches, patientFor, patientOf, searchFor, type PatientRow } from "./patients";
+import {
+  matches,
+  patientFor,
+  patientOf,
+  searchFor,
+  shortPatient,
+  type PatientRow,
+} from "./patients";
 import { openKey, seal, unseal, type PatientKey } from "./seal";
 
 /** Enfermería: who waits for it, and what was measured and done to each patient. */
@@ -76,13 +83,12 @@ export async function readWaiting(
   requireKey(context, PERMISSION.clinicNurse);
   await requireCentre(context, orgId, PART);
   const appointments = await waitingFor(context.sql, orgId, Date.now() - WAITING_MS);
-  if (appointments.length)
-    await wasSeen(context.sql, context.actor, {
-      orgId,
-      action: "list",
-      shown: appointments.length,
-      every: 15,
-    });
+  await wereSeen(context.sql, context.actor, {
+    orgId,
+    action: "list",
+    patientIds: appointments.map((one) => one.patient.id),
+    every: 15,
+  });
   return { appointments };
 }
 
@@ -111,13 +117,12 @@ export async function findNursing(
     const { data: _, ...record } = recordOf(row);
     return { ...record, patient: shortPatient({ ...row, id: row.patientId }) };
   });
-  if (records.length)
-    await wasSeen(sql, actor, {
-      orgId,
-      action: text ? "search" : "list",
-      shown: records.length,
-      ...(text || page ? {} : { every: 15 }),
-    });
+  await wereSeen(sql, actor, {
+    orgId,
+    action: text ? "search" : "list",
+    patientIds: records.map((one) => one.patient.id),
+    ...(text || page ? {} : { every: 15 }),
+  });
   return { records, more: rows.length > PAGE };
 }
 

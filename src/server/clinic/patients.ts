@@ -23,7 +23,7 @@ import { PERMISSION, type PermissionKey } from "@/domain/permissions";
 import type { Sql } from "@/lib/db";
 import { nudgeGraph } from "@/server/graph/sync";
 import { catalogOf, requiredOf } from "./catalog";
-import { centresOf, ClinicError, requireCentre, requireKey, wasSeen } from "./door";
+import { centresOf, ClinicError, requireCentre, requireKey, wasSeen, wereSeen } from "./door";
 import type { ClinicContext } from "./door";
 import { digester, newKey, openKey, seal, sealKey, unseal, type PatientKey } from "./seal";
 
@@ -53,6 +53,13 @@ export const patientOf = (row: Row): Patient => {
     updatedAt: Number(row.updated),
   };
 };
+/** In a list, who it is and how to call them. */
+export const shortPatient = (row: PatientRow): Patient => ({
+  ...patientOf(row),
+  address: "",
+  contacts: [],
+  more: {},
+});
 export const lines = (values: readonly string[]) => values.join("\n");
 
 /** Of an institution, those that have every term. */
@@ -126,9 +133,13 @@ export async function findPatients(
      limit $2::int offset $3::int`,
     [institution, PAGE + 1, page * PAGE, ...(text ? [number, digests.length, lines(digests)] : [])],
   );
-  const patients = rows.slice(0, PAGE).map(patientOf);
-  if (patients.length)
-    await wasSeen(sql, actor, { orgId, action: text ? "search" : "list", shown: patients.length });
+  // What may be a column of the list, and nothing else.
+  const patients = rows.slice(0, PAGE).map((row) => ({ ...patientOf(row), more: {} }));
+  await wereSeen(sql, actor, {
+    orgId,
+    action: text ? "search" : "list",
+    patientIds: patients.map(({ id }) => id),
+  });
   return { patients, more: rows.length > PAGE };
 }
 
@@ -168,12 +179,16 @@ async function relativesOf(sql: Sql, id: string): Promise<Relative[]> {
   });
 }
 
+/** The last ones. Those of a list are counted apart: they are many, and would hide the rest. */
 export async function readAccesses(context: ClinicContext, id: string) {
   requireKey(context, PERMISSION.clinicSupervise);
   await patientFor(context, id, context.sql, [PERMISSION.clinicSupervise]);
   const rows = await context.sql<ClinicAccess>`
-    select seq, action, actor_name as actor, at from clinic_access where patient_id = ${id}
-    order by seq desc limit 100`;
+    select seq, action, actor, at from (
+      select seq, action, actor_name as actor, at, row_number() over (
+        partition by action in ('list', 'search') order by seq desc) as place
+      from clinic_access where patient_id = ${id}) a
+    where place <= 100 order by seq desc`;
   return { accesses: rows.map((row) => ({ ...row, seq: Number(row.seq), at: Number(row.at) })) };
 }
 
@@ -258,14 +273,18 @@ export async function savePatient(
         : [];
       if (other) {
         await wasSeen(tx, actor, { orgId, patientId: other.id, action: "match" });
-        return { id: "", similar: [patientOf(other)], taken: true };
+        return { id: "", similar: [shortPatient(other)], taken: true };
       }
       // Whoever nobody knew may have been a patient already: when they are named, it is asked too.
       const named = had && patientOf(had).unidentified && !data.unidentified;
       if ((!had || named) && !sure) {
         const similar = (await alike(tx, institution, data, digest)).filter((one) => one.id !== id);
         if (similar.length) {
-          await wasSeen(tx, actor, { orgId, action: "search", shown: similar.length });
+          await wereSeen(tx, actor, {
+            orgId,
+            action: "search",
+            patientIds: similar.map((one) => one.id),
+          });
           return { id: "", similar, taken: false };
         }
       }
@@ -394,7 +413,7 @@ async function alike(
     one.startsWith("w:"),
   );
   const found = new Map<string, Patient>();
-  const add = (rows: Row[]) => rows.forEach((row) => found.set(row.id, patientOf(row)));
+  const add = (rows: Row[]) => rows.forEach((row) => found.set(row.id, shortPatient(row)));
   if (names.length) add(await having(tx, institution, names.map(digest), 5));
   if (data.born) {
     const wanted = new Set(foldText(fullName(data)).split(/\s+/));

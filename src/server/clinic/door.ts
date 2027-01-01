@@ -113,6 +113,34 @@ export async function wasSeen(
     values (${orgId}, ${patientId ?? null}, ${action}, ${shown}, ${id}, ${name}, ${now}::bigint)`;
 }
 
+/** In a list somebody is seen again and again: written once an hour of each one. */
+const LISTED_MS = 60 * 60_000;
+
+/**
+ * A list, or what a search found: that it was asked for, and each patient it shows, so whoever
+ * looks at who saw one of them finds it.
+ */
+export async function wereSeen(
+  sql: Sql,
+  actor: ClinicActor,
+  {
+    patientIds,
+    ...seen
+  }: Pick<Seen, "orgId" | "every"> & { action: "list" | "search"; patientIds: readonly string[] },
+): Promise<void> {
+  if (!patientIds.length) return;
+  await wasSeen(sql, actor, { ...seen, shown: patientIds.length });
+  const now = Date.now();
+  await sql`
+    insert into clinic_access (org_id, patient_id, action, actor_id, actor_name, at)
+    select ${seen.orgId}, p.id, ${seen.action}, ${actor.id}, ${actor.name}, ${now}::bigint
+    from (select distinct unnest(string_to_array(${patientIds.join("\n")}, E'\\n')) as id) p
+    where not exists (
+      select 1 from clinic_access a where a.patient_id = p.id and a.actor_id = ${actor.id}
+        and a.org_id = ${seen.orgId} and a.action = ${seen.action}
+        and a.at > ${now - LISTED_MS}::bigint)`;
+}
+
 async function openClinic(userId: string, part: Part): Promise<ClinicContext> {
   const { sql, person } = await requirePerson(userId);
   const [{ open }] = (await sql<{ open: boolean }>`select part_open(${part}) as open`) as [

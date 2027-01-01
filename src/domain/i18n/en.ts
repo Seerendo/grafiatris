@@ -164,6 +164,8 @@ export const en: Record<string, string> = {
   "Con lo seleccionado": "With the selected one",
   "Nada seleccionado": "Nothing selected",
   "Crear «{0}»": "Create “{0}”",
+  "Lo vio en una lista": "Saw them in a list",
+  "Lo vio al buscar": "Saw them in a search",
   "Vio sus citas": "Saw their appointments",
   "Le dio una cita": "Gave them an appointment",
   "Cambió su cita": "Changed their appointment",

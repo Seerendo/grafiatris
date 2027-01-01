@@ -488,6 +488,53 @@ test("who saw a patient is written, shown to whoever supervises, and stays", asy
       await assert.rejects(sql.query(text), /only added to/);
 });
 
+test("who saw a patient in a list or a search is written of each one, once in a while", async () => {
+  await person("lia");
+  await sql`insert into app_org_member (org_id, user_id, role_id) values
+    ('norte', 'lia', 'registration')`;
+  const { patients } = await good("lia", "clinicPatients", { orgId: "norte" });
+  assert.ok(patients.length > 1);
+  const seenBy = async (id: string) =>
+    (await accesses(id)).filter((one) => one.actor_id === "lia").map((one) => one.action);
+  for (const { id } of patients) assert.deepEqual(await seenBy(id), ["list"]);
+  await good("lia", "clinicPatients", { orgId: "norte" });
+  await find("elisa", "lia");
+  await find("elisa", "lia");
+  assert.deepEqual(await seenBy(elsa), ["list", "search"]);
+  const shown = (await good("leo", "clinicAccesses", { id: elsa })).accesses;
+  assert.ok(shown.some((one: any) => one.action === "list" && one.actor === "lia"));
+});
+
+test("those of a list do not hide who opened a patient", async () => {
+  await sql`insert into clinic_access (org_id, patient_id, action, actor_id, actor_name, at)
+    select 'norte', ${elsa}, 'list', 'ada', 'ada', 0 from generate_series(1, 150)`;
+  const shown = (await good("leo", "clinicAccesses", { id: elsa })).accesses;
+  assert.ok(shown.some((one: any) => one.action === "open"));
+  assert.equal(shown.filter((one: any) => ["list", "search"].includes(one.action)).length, 100);
+});
+
+test("a list does not bring what it has no column for", async () => {
+  const id = randomUUID();
+  const said = { address: "Calle inventada", more: { landmark: "Lugar inventado" } };
+  const given = patient({
+    id,
+    given: "Lista",
+    documents: [{ type: "visa", number: "L1" }],
+    ...said,
+  });
+  await good("ada", "saveClinicPatient", { ...given, sure: true });
+  assert.equal(
+    (await good("ada", "clinicPatient", { id })).patient.more.landmark,
+    "Lugar inventado",
+  );
+  const [one] = (await good("ada", "clinicPatients", { orgId: "norte", query: "lista" })).patients;
+  assert.deepEqual([one.id, one.more], [id, {}]);
+  // One who looks alike is only told apart.
+  const again = { ...given, id: randomUUID() };
+  const { similar } = await good("ada", "saveClinicPatient", again);
+  assert.deepEqual([similar[0].id, similar[0].address, similar[0].more], [id, "", {}]);
+});
+
 test("nothing of a patient is in the database as it is, nor in the activity", async () => {
   const rows = await sql<{ name: string }>`
     select tablename as name from pg_tables where schemaname = 'public'`;

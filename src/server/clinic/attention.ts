@@ -1,18 +1,9 @@
-import type { Patient } from "@/domain/clinic";
 import { DAY_MS, type CatalogItem, type CatalogKind } from "@/domain/clinic-agenda";
 import { LATE_MS, type Named } from "@/domain/clinic-nursing";
 import { centresOf, ClinicError, type ClinicContext, type Part } from "./door";
-import { patientFor, patientOf, type PatientRow } from "./patients";
+import { patientFor } from "./patients";
 
 /** What the attentions have in common: of whom, when, and with what was chosen. */
-
-/** In a list, who it is and how to call them. */
-export const shortPatient = (row: PatientRow): Patient => ({
-  ...patientOf(row),
-  address: "",
-  contacts: [],
-  more: {},
-});
 
 /** A patient, and a centre of theirs where that part is on and whoever asks works. */
 export async function patientIn(context: ClinicContext, patientId: string, part: Part) {

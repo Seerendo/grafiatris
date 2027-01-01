@@ -19,9 +19,16 @@ import type { ClinicCentre } from "@/domain/clinic";
 import { PERMISSION } from "@/domain/permissions";
 import type { Sql } from "@/lib/db";
 import { catalogOf } from "./catalog";
-import { centresOf, ClinicError, requireCentre, requireKey, wasSeen } from "./door";
+import { centresOf, ClinicError, requireCentre, requireKey, wasSeen, wereSeen } from "./door";
 import type { ClinicContext } from "./door";
-import { matches, patientFor, patientOf, searchFor, type PatientRow } from "./patients";
+import {
+  matches,
+  patientFor,
+  patientOf,
+  searchFor,
+  shortPatient,
+  type PatientRow,
+} from "./patients";
 import { openKey, seal, unseal, type PatientKey } from "./seal";
 
 /** Citas: who comes, when, to whom and where. */
@@ -78,11 +85,11 @@ const appointmentOf = (row: Row): Appointment => {
   };
 };
 
-/** In a list, who it is and how to call them: a month of a centre is many. */
-const listed = (row: Row): Appointment => {
-  const one = appointmentOf(row);
-  return { ...one, patient: { ...one.patient, address: "", contacts: [], more: {} } };
-};
+/** A month of a centre is many. */
+const listed = (row: Row): Appointment => ({
+  ...appointmentOf(row),
+  patient: shortPatient({ ...row, id: row.patientId }),
+});
 
 export type AppointmentsAsk = {
   orgId: string;
@@ -122,14 +129,13 @@ export async function findAppointments(context: ClinicContext, ask: Appointments
     values,
   );
   const appointments = rows.slice(0, PAGE).map(listed);
-  if (appointments.length)
-    await wasSeen(sql, actor, {
-      orgId,
-      action: text ? "search" : "list",
-      shown: appointments.length,
-      // The first page is read again while it is in sight.
-      ...(text || page ? {} : { every: 15 }),
-    });
+  await wereSeen(sql, actor, {
+    orgId,
+    action: text ? "search" : "list",
+    patientIds: appointments.map((one) => one.patient.id),
+    // The first page is read again while it is in sight.
+    ...(text || page ? {} : { every: 15 }),
+  });
   return { appointments, more: rows.length > PAGE };
 }
 
@@ -153,7 +159,8 @@ export async function waitingFor(
 /** Those of a patient, the next ones first and then the past ones. */
 export async function readPatientAppointments(context: ClinicContext, patientId: string) {
   requireKey(context, PERMISSION.clinicAppoint);
-  const { orgId } = await patientFor(context, patientId);
+  // Held in their institution, and not only in another one.
+  const { orgId } = await patientFor(context, patientId, context.sql, [PERMISSION.clinicAppoint]);
   await wasSeen(context.sql, context.actor, { orgId, patientId, action: "agenda", every: 15 });
   const rows = await context.sql.query<Row>(
     `${LISTED} where a.patient_id = $1 order by a.starts_at desc, a.id limit 100`,
