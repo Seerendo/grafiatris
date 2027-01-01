@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   documentKey,
   fullName,
@@ -7,6 +8,7 @@ import {
   type ClinicAccess,
   type Patient,
   type PatientData,
+  type PatientDocument,
   type PatientOrder,
   type Relative,
 } from "@/domain/clinic";
@@ -18,6 +20,14 @@ import {
   saidOf,
   validSaid,
 } from "@/domain/clinic-fields";
+import {
+  CARD_FAULT,
+  cardFaults,
+  paperFault,
+  PROVISIONAL,
+  samePaper,
+  tidyPaper,
+} from "@/domain/clinic-papers";
 import { foldText } from "@/domain/search-text";
 import { PERMISSION, type PermissionKey } from "@/domain/permissions";
 import type { Sql } from "@/lib/db";
@@ -237,22 +247,37 @@ export async function savePatient(
   const documents = given.documents
     .filter(
       (one, index, all) =>
-        documentKey(one.number) &&
-        all.findIndex((other) => other.type === one.type && same(other.number, one.number)) ===
-          index,
+        documentKey(one.number) && all.findIndex((other) => samePaper(one, other)) === index,
     )
-    .map(({ type, number }) => {
+    .map(({ type, number, country }) => {
       const known = types.find((one) => one.id === type);
       if (!known) throw new ClinicError("Elige un tipo de documento que esté en uso.");
-      return { type, number, name: known.name, code: known.code };
+      return tidyPaper({ type, number, country, name: known.name, code: known.code });
+    });
+  const [was] = await sql<Row>`
+    select id, org_id as org, number, version, key, data, created_at as created,
+      updated_at as updated
+    from clinic_patient where id = ${id} and org_id = ${institution}`;
+  const before = was && patientOf(was);
+  // Whoever shows nothing has a code too, to be told from the others who show nothing.
+  const provisional = types.find((one) => one.id === PROVISIONAL);
+  if (given.unidentified && !documents.length && provisional)
+    documents.push({
+      type: PROVISIONAL,
+      number: randomUUID(),
+      name: provisional.name,
+      code: provisional.code,
     });
   const more = Object.fromEntries(Object.entries(given.more).filter(([, said]) => said));
   const contacts = given.contacts.filter((one) => one.name || one.phone);
   const data: PatientData = { ...given, documents, contacts, more };
   if (PATIENT_FIELDS.some((field) => !validSaid(field, saidOf(data, field))))
     throw new ClinicError("Revisa los datos del paciente.");
-  const [was] = await sql<{ number: unknown }>`
-    select number from clinic_patient where id = ${id} and org_id = ${institution}`;
+  for (const one of documents) {
+    const fault = paperFault(one, before?.documents);
+    if (fault) throw new ClinicError(fault.said);
+  }
+  if (cardFaults(data, before).length) throw new ClinicError(CARD_FAULT);
   // Nobody stops being a patient, so what is asked of them does not depend on the form.
   const patient = !person || (was !== undefined && was.number !== null);
   if (data.unidentified && !patient) throw new ClinicError("Revisa los datos del paciente.");
@@ -262,8 +287,19 @@ export async function savePatient(
     missingIn(data, person ? ofPerson(required) : required).length
   )
     throw new ClinicError("Faltan datos obligatorios.");
-  await requireChoices(sql, { id: orgId, institution }, more);
-  const papers = documents.map((one) => digest(`d:${one.type}:${documentKey(one.number)}`));
+  await requireChoices(sql, { id: orgId, institution }, more, before?.more);
+  const paper = (one: PatientDocument) => `d:${one.type}:${documentKey(one.number)}`;
+  const papers = documents.map((one) =>
+    digest(one.country ? `${paper(one)}:${one.country}` : paper(one)),
+  );
+  // A passport of before its country was asked for may be that one.
+  const known = [
+    ...papers,
+    ...documents
+      .filter(({ country }) => country)
+      .map(paper)
+      .map(digest),
+  ];
   const text = JSON.stringify(data);
   const now = Date.now();
   try {
@@ -290,7 +326,7 @@ export async function savePatient(
               p.created_at as created, p.updated_at as updated
             from clinic_patient_document d join clinic_patient p on p.id = d.patient_id
             where d.org_id = ${institution} and d.patient_id <> ${id}
-              and d.digest = any(string_to_array(${lines(papers)}, E'\\n')) limit 1`
+              and d.digest = any(string_to_array(${lines(known)}, E'\\n')) limit 1`
         : [];
       if (other) {
         await wasSeen(tx, actor, { orgId, patientId: other.id, action: "match" });
@@ -358,9 +394,10 @@ async function requireChoices(
   sql: Sql,
   centre: { id: string; institution: string },
   more: Record<string, string>,
+  had: Record<string, string> = {},
 ) {
   const chosen = PATIENT_FIELDS.flatMap(({ key, catalog }) =>
-    catalog && more[key] ? [{ id: more[key], kind: catalog }] : [],
+    catalog && more[key] && more[key] !== had[key] ? [{ id: more[key], kind: catalog }] : [],
   );
   if (!chosen.length) return;
   const items = await catalogOf(
@@ -420,8 +457,6 @@ async function keepKin(tx: Sql, id: string, kin: readonly Kin[]): Promise<void> 
     await tx`insert into clinic_kin (person_id, kind, relative_id)
       values (${id}, ${one.kind}, ${one.id})`;
 }
-
-const same = (one: string, other: string) => documentKey(one) === documentKey(other);
 
 /** Who may be the same person: the same name, or part of it and the same day of birth. */
 async function alike(

@@ -1,11 +1,11 @@
 import { Plus, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { intl, t } from "@/app/i18n";
 import { INPUT, ROW, TextInput } from "@/components/modules/fields";
 import { FormPage } from "@/components/modules/FormPage";
 import { PaneBody, PaneStrip, type Pane } from "@/components/modules/Panes";
 import { Part } from "@/components/modules/parts";
-import { Pick } from "@/components/modules/Pick";
+import { Pick, type Choice } from "@/components/modules/Pick";
 import { toFirstWrong, useSending } from "@/components/modules/sending";
 import { useUnsaved } from "@/components/modules/tabs";
 import { PRIMARY } from "@/components/modules/text";
@@ -18,8 +18,11 @@ import {
   type CatalogKind,
   type Hours,
 } from "@/domain/clinic-agenda";
+import { documentKey } from "@/domain/clinic";
+import { validCard } from "@/domain/clinic-papers";
 import { standardOf, standardsOf } from "@/domain/clinic-standards";
 import { FIRST_STEP_NAMES, FIRST_STEPS, type FirstStep } from "@/domain/clinic-nursing";
+import { staffList } from "@/server/accounts.functions";
 import { saveClinicCatalog } from "@/server/clinic-catalog.functions";
 import { ZONE, type Catalog } from "./use-catalog";
 
@@ -51,6 +54,9 @@ export function CatalogForm({
     serviceIds: item?.details.serviceIds ?? [],
     hours: item?.details.hours ?? (kind === "professional" ? usualHours() : []),
     minutes: String(item?.details.minutes ?? 30),
+    card: item?.details.card ?? "",
+    licence: item?.details.licence ?? "",
+    accountId: item?.details.accountId ?? "",
   }));
   const [data, setData] = useState(had);
   const [tried, setTried] = useState(false);
@@ -68,10 +74,12 @@ export function CatalogForm({
       kind !== "visit" || (Number.isInteger(minutes) && minutes >= 5 && minutes <= 720)
         ? ""
         : t("Entre 5 y 720 minutos."),
+    card:
+      data.card.trim() && !validCard(documentKey(data.card)) ? t("La cédula no es válida.") : "",
     parentId: within && !data.parentId ? t("Elige de cuál es.") : "",
     hours: validHours(data.hours) ? "" : t("Revisa el horario: se pisa o no acaba."),
   };
-  const wrong = tried ? found : { name: "", minutes: "", hours: "", parentId: "" };
+  const wrong = tried ? found : { name: "", minutes: "", hours: "", parentId: "", card: "" };
   const services = catalog.items?.filter(
     (one) => one.kind === "service" && (one.active || had.serviceIds.includes(one.id)),
   );
@@ -80,7 +88,7 @@ export function CatalogForm({
     {
       id: "data",
       name: t("Datos"),
-      wrong: Boolean(wrong.name),
+      wrong: Boolean(wrong.name || wrong.card),
       show: () => (
         <Part title={t("Datos")}>
           <div className={ROW}>
@@ -122,6 +130,29 @@ export function CatalogForm({
                 none={t("Sin indicar")}
                 onMake={catalog.make("specialty")}
               />
+            ) : null}
+            {kind === "professional" ? (
+              <>
+                <TextInput
+                  label={t("Cédula")}
+                  inputMode="numeric"
+                  most={20}
+                  value={data.card}
+                  onChange={(card) => set({ card })}
+                  error={wrong.card}
+                />
+                <TextInput
+                  label={t("Registro profesional (ACESS)")}
+                  most={40}
+                  value={data.licence}
+                  onChange={(licence) => set({ licence })}
+                />
+                <Account
+                  orgId={orgId}
+                  value={data.accountId}
+                  onChange={(accountId) => set({ accountId })}
+                />
+              </>
             ) : null}
             {kind === "service" ? (
               <Pick
@@ -245,7 +276,7 @@ export function CatalogForm({
         if (!dirty) return;
         if (Object.values(found).some(Boolean)) {
           setTried(true);
-          setPane(found.hours && !found.name ? "hours" : "data");
+          setPane(found.hours && !found.name && !found.card ? "hours" : "data");
           return toFirstWrong(box.current);
         }
         void send(event, async () => {
@@ -263,7 +294,14 @@ export function CatalogForm({
                 ...(kind === "visit" ? { minutes } : {}),
                 ...(kind === "service" ? { firstStep: data.firstStep } : {}),
                 ...(kind === "professional"
-                  ? { serviceIds: data.serviceIds, hours: data.hours, zone }
+                  ? {
+                      serviceIds: data.serviceIds,
+                      hours: data.hours,
+                      zone,
+                      card: data.card,
+                      licence: data.licence,
+                      ...(data.accountId ? { accountId: data.accountId } : {}),
+                    }
                   : {}),
               },
             },
@@ -277,6 +315,45 @@ export function CatalogForm({
         <PaneBody panes={panes} current={pane} />
       </div>
     </FormPage>
+  );
+}
+
+/** With which account they come in, among those of the team. */
+function Account({
+  orgId,
+  value,
+  onChange,
+}: {
+  orgId: string;
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  const [team, setTeam] = useState<Choice[] | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let on = true;
+    void staffList({ data: { orgId } })
+      .catch(() => null)
+      .then((answer) => {
+        if (!on) return;
+        if (answer?.ok)
+          setTeam(answer.staff.map(({ id, name, login }) => ({ id, name, hint: login })));
+        else setError(t(answer?.error ?? "No se pudo completar."));
+      });
+    return () => {
+      on = false;
+    };
+  }, [orgId]);
+  const gone = value && team && !team.some(({ id }) => id === value);
+  return (
+    <Pick
+      label={t("Cuenta")}
+      choices={gone ? [...team, { id: value, name: t("Ya no está en el equipo") }] : team}
+      value={value}
+      onChange={onChange}
+      none={t("Sin indicar")}
+      error={error}
+    />
   );
 }
 

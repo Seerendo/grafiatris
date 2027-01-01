@@ -16,7 +16,14 @@ export const SEX_NAMES: Record<Sex, string> = {
  * `type` is one of the catalogue (domain/clinic-agenda.ts). What it was called is kept with it, so
  * it is still said when that changes.
  */
-export type PatientDocument = { type: string; number: string; name?: string; code?: string };
+export type PatientDocument = {
+  type: string;
+  number: string;
+  name?: string;
+  code?: string;
+  /** Who gave a passport, by its code of ISO 3166. */
+  country?: string;
+};
 const OLD_NAMES: Record<string, [name: string, code: string]> = {
   national: ["Documento nacional", "NI"],
   passport: ["Pasaporte", "PPN"],
@@ -66,6 +73,20 @@ export type Patient = PatientData & {
 };
 /** Somebody of the family of another, as they are named there. */
 export type Relative = { id: string; number: number | null; name: string };
+/** Once it was written by hand. What says none of them stays as it was written. */
+const DISABILITIES = [
+  /^(discapacidad )?fisic/,
+  /^(discapacidad )?intelect/,
+  /^(discapacidad )?auditi/,
+  /^(discapacidad )?visual/,
+  /^(discapacidad )?psicosoc/,
+];
+function withDisability(more: Record<string, string>): Record<string, string> {
+  const said = foldText(more.disability ?? "").trim();
+  // Of two of them, none is chosen for whoever wrote it.
+  const at = / (y|e) |[,;/+]/.test(said) ? -1 : DISABILITIES.findIndex((one) => one.test(said));
+  return at < 0 ? more : { ...more, disability: `disability-0${at + 1}` };
+}
 /** What was kept, with what there was not when it was written. */
 export function readPatientData(text: string): PatientData {
   const { contactName, contactRelation, contactPhone, ...data } = JSON.parse(
@@ -84,7 +105,7 @@ export function readPatientData(text: string): PatientData {
     ...data,
     contacts:
       data.contacts ?? (old.name || old.relation || old.phone ? [{ ...old, address: "" }] : []),
-    more: data.more ?? {},
+    more: withDisability(data.more ?? {}),
   };
 }
 export const PATIENT_ORDERS = ["-updated", "updated", "number", "-number"] as const;

@@ -105,11 +105,21 @@ export const centreList = createServerFn({ method: "GET" })
   .validator((input: unknown) => nothing.parse(input ?? {}))
   .handler(accounts.adminDoor(accounts.listCentres));
 
-const centreShape = z.object({ name });
+const codes = {
+  healthCode: z.string().trim().max(40).default(""),
+  taxId: z.string().trim().max(40).default(""),
+};
+const centreShape = z.object({ name, ...codes });
 export const centreCreate = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => centreShape.parse(input))
   .handler(accounts.adminDoor(accounts.createInstitution));
+
+const codesShape = z.object({ orgId: id, ...codes });
+export const centreCodes = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => codesShape.parse(input))
+  .handler(accounts.adminDoor(accounts.setCentreCodes));
 
 const directorShape = z.object({ orgId: id, userId: id });
 export const centreDirector = createServerFn({ method: "POST" })
@@ -156,7 +166,7 @@ export const staffRoles = createServerFn({ method: "POST" })
   .validator((input: unknown) => rolesShape.parse(input))
   .handler(accounts.directorDoor(accounts.setRoles));
 
-const branchShape = z.object({ orgId: id, name });
+const branchShape = z.object({ orgId: id, name, ...codes });
 export const centreBranch = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => branchShape.parse(input))

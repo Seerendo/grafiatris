@@ -9,6 +9,8 @@ import {
   type CatalogKind,
   WORK_CATALOGS,
 } from "@/domain/clinic-agenda";
+import { documentKey } from "@/domain/clinic";
+import { validCard } from "@/domain/clinic-papers";
 import { REQUIRABLE } from "@/domain/clinic-fields";
 import { standardOf } from "@/domain/clinic-standards";
 import { PERMISSION } from "@/domain/permissions";
@@ -127,8 +129,16 @@ export async function readCatalog(
   }: { orgId: string; kinds?: readonly CatalogKind[]; cantons?: readonly string[] },
 ) {
   const centre = await requireCentre(context, orgId, "clinic", [PERMISSION.clinicUse]);
+  const items = await catalogOf(context.sql, centre, kinds, cantons);
+  const keeps = context.actor.keys.get(orgId)?.includes(PERMISSION.clinicManage);
   return {
-    items: await catalogOf(context.sql, centre, kinds, cantons),
+    // Who a professional is outside of here is only for who keeps the catalogue.
+    items: keeps
+      ? items
+      : items.map((one) => {
+          const { card: _card, licence: _licence, accountId: _account, ...details } = one.details;
+          return { ...one, details };
+        }),
     required: await requiredOf(context.sql, centre.institution),
   };
 }
@@ -200,6 +210,7 @@ export async function saveCatalogItem(context: ClinicContext, input: CatalogInpu
     kind,
     input.details,
     had?.details ?? {},
+    others,
   );
   // Two parishes of different cantons may be called the same.
   if (others.some((one) => same(one.name, name) && (one.details.parentId ?? "") === parentId))
@@ -273,6 +284,7 @@ async function cleaned(
   kind: CatalogKind,
   given: CatalogDetails,
   had: CatalogDetails,
+  others: readonly CatalogItem[],
 ): Promise<CatalogDetails> {
   const details: CatalogDetails = {};
   const within = CATALOG_WITHIN[kind];
@@ -302,6 +314,20 @@ async function cleaned(
     details.zone = given.zone ?? "UTC";
     if (!validHours(details.hours)) throw new ClinicError("Revisa el horario: se pisa o no acaba.");
     if (!validZone(details.zone)) throw new ClinicError("No se pudo completar.");
+    const card = documentKey(given.card ?? "");
+    if (card && !validCard(card)) throw new ClinicError("La cédula no es válida.");
+    if (card) details.card = card;
+    if (given.licence) details.licence = given.licence;
+    if (given.accountId) {
+      const [member] = await sql`select 1 from app_org_member
+        where org_id = ${org} and user_id = ${given.accountId}`;
+      // Whoever left the centre keeps what they did in it.
+      if (!member && had.accountId !== given.accountId)
+        throw new ClinicError("Esa cuenta no es del equipo de este centro.");
+      if (others.some((one) => one.details.accountId === given.accountId))
+        throw new ClinicError("Esa cuenta ya es de otro profesional.");
+      details.accountId = given.accountId;
+    }
   }
   return details;
 }

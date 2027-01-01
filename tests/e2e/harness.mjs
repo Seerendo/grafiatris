@@ -87,3 +87,15 @@ export async function signIn(browser, who) {
   await page.locator('[data-ui="shell"]').waitFor();
   return { context, page };
 }
+
+/** An identity card that passes its check, and is nobody's: of the 30, the same for the same text. */
+export const card = (text) => {
+  let seed = 7;
+  for (const letter of text) seed = (seed * 31 + letter.codePointAt(0)) % 1_000_000;
+  const start = `300${String(seed).padStart(6, "0")}`;
+  const sum = [...start].reduce((total, digit, at) => {
+    const one = Number(digit) * (at % 2 ? 1 : 2);
+    return total + (one > 9 ? one - 9 : one);
+  }, 0);
+  return `${start}${(10 - (sum % 10)) % 10}`;
+};

@@ -19,6 +19,7 @@ What there is, why it is so, and what is missing. Who may see what is in [ACCESS
 | Persons      | `clinic_patient`, `server/clinic/patients.ts` | Everybody known is one row. A patient is a person with a number, so nobody is written twice                                                                          |
 | Family       | `clinic_kin`, `server/graph/`                 | Father, mother and spouse are persons too. Only ids go to Grafeno, for a family tree that has no screen yet                                                          |
 | Patients     | `domain/clinic-fields.ts`                     | Registered once in each institution. The same document is the same patient; one who looks alike is asked about; somebody unidentified is registered, and named later |
+| Identifiers  | `domain/clinic-papers.ts`                     | What other systems know a patient, a professional and a centre by, and when it is right                                                                              |
 | Catalogues   | `server/clinic/catalog.ts`                    | Each centre has its services, professionals and rooms; each institution the rest. What they begin with is that of Ecuador                                            |
 | Appointments | `server/clinic/appointments.ts`               | Free times of each professional. Two at the same time are not given, and others are offered                                                                          |
 | Nursing      | `server/clinic/nursing.ts`                    | Between the appointment and being seen, or skipped, as each service says. What is measured goes with the age                                                         |
@@ -34,7 +35,7 @@ Those that [FHIR R4](https://hl7.org/fhir/R4/terminologies-systems.html) says fo
 
 | Catalogue              | Codes                                                                         | With a code of its own               |
 | ---------------------- | ----------------------------------------------------------------------------- | ------------------------------------ |
-| Types of document      | `v2-0203`: `NI`, `PPN`, `VS`, `U`                                             | Refugee card                         |
+| Types of document      | `v2-0203`: `NI`, `PPN`, `VS`, `PI`, `U`                                       | Refugee card                         |
 | Relations              | `v3-RoleCode`; `v3-RoleClass` for a carer and `v2-0131` for who is not family |                                      |
 | Marital status         | `v3-MaritalStatus`, and `UNK` of `v3-NullFlavor`                              |                                      |
 | Religion               | `v3-ReligiousAffiliation`                                                     | None, Deism                          |
@@ -49,6 +50,16 @@ no equal is not given the nearest one**: education (HL7 joins the level and whet
 insurance, prefixes and suffixes (plain text in FHIR), provinces, cantons and parishes (INEC). Procedures, contraceptives, reasons and
 specialties are SNOMED CT in FHIR, which needs a licence of the country. Of sex, `transfemale` and `transmale` are `transgender-female` and `transgender-male`
 of `gender-identity`, which R4 keeps apart from `gender`.
+
+## Who is who for another system
+
+- **The identity card** of Ecuador has its province and its check digit looked at. It tells a mistake in writing, and not whether the card is of who shows it.
+- **A passport** says the country that issued it: two countries may give the same number.
+- **Whoever shows nothing** has a provisional code made here, or the one of 17 characters they bring. Somebody unidentified is given one when they are saved, and keeps it when they are named.
+- **What was kept before** any of this was asked is left as it is, until somebody changes it.
+- **A professional** has their card, their licence and the account they come in with, all optional. Only who keeps the catalogue sees them.
+- **A centre** has the code of the health authority and its tax number, optional too. Whoever runs the installation writes them.
+- **Urban parishes** are those of INEC. The list of limits of CONALI only has the seat of each canton: `parishOfLimits` gives it, and what was chosen stays.
 
 ## What must be right in each part
 
@@ -92,7 +103,6 @@ In the program:
 - **Copies on another machine**, by themselves. There is one a day, and a way to check that it restores, but on the same disk.
 - The log chained row by row, so taking one out by hand is seen.
 - Joining two records of one person, and somebody who has died.
-- Professionals joined to their account, with their licence.
 
 Outside of it, and none of it is code:
 

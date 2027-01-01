@@ -7,7 +7,7 @@
  */
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { launch, member, partsOn, query, signIn, until } from "./harness.mjs";
+import { card, launch, member, partsOn, query, signIn, until } from "./harness.mjs";
 
 const LONG =
   "Especialidad inventada con un nombre muy largo que no cabe en ninguna columna estrecha";
@@ -109,7 +109,7 @@ describe("clinic appointments", { timeout: 400_000 }, () => {
     await form.getByText("Escribe el número, o marca «Paciente sin identificar».").waitFor();
     await form.getByLabel("Nombres").fill("Elsa");
     await form.getByLabel("Apellidos").fill("Inventada");
-    await form.getByLabel("Número").fill("1");
+    await form.getByLabel("Número").fill(card("1"));
     await pane("Datos de nacimiento", form);
     await form.getByLabel("Fecha de nacimiento").fill("31/02/1990");
     await form.getByText("Escribe la fecha como día/mes/año.").waitFor();
@@ -185,6 +185,15 @@ describe("clinic appointments", { timeout: 400_000 }, () => {
     await tab().getByLabel("Nombre").fill("Nadie Inventado");
     await tab().getByRole("combobox", { name: "Especialidad" }).fill("inventada");
     await page.locator('[data-ui="pick"]').getByRole("option").first().click();
+    await tab().getByLabel("Cédula").fill(card("nadie"));
+    await tab().getByLabel("Registro profesional (ACESS)").fill("INV-1");
+    await tab().getByRole("combobox", { name: "Cuenta" }).click();
+    await page.locator('[data-ui="pick"]').getByRole("option").first().click();
+    assert.notEqual(
+      await tab().getByRole("combobox", { name: "Cuenta" }).inputValue(),
+      "",
+      "an account of the team",
+    );
     await shot("professional");
     await button("Guardar").click();
     await rows.getByText("Nadie Inventado").waitFor();
@@ -238,7 +247,7 @@ describe("clinic appointments", { timeout: 400_000 }, () => {
     const patient = page.locator('[data-ui="clinic-patient-form"]:visible');
     await patient.getByLabel("Nombres").fill("Obdulia");
     await patient.getByLabel("Apellidos").fill("Obligada");
-    await patient.getByLabel("Número").fill("OB1");
+    await patient.getByLabel("Número").fill(card("OB1"));
     await patient.getByRole("combobox", { name: "Estado civil" }).waitFor();
     await button("Guardar", patient).click();
     await shot("asked");
@@ -285,7 +294,7 @@ describe("clinic appointments", { timeout: 400_000 }, () => {
     assert.equal(await form.getByLabel("Nombres").inputValue(), "");
     await form.getByLabel("Nombres").fill("Elsa");
     await form.getByLabel("Apellidos").fill("Ficticia");
-    await form.getByLabel("Número").fill("EF1");
+    await form.getByLabel("Número").fill(card("EF1"));
     await button("Guardar", form).click();
     await make(booking(), "Servicio", "Medicina");
     await make(booking(), "Consultorio", "Consultorio 1");
@@ -328,7 +337,7 @@ describe("clinic appointments", { timeout: 400_000 }, () => {
     await tab().getByText("Ninguna cita coincide con la búsqueda.").waitFor();
     await button("Limpiar filtros").click();
     await count(1, "all again");
-    await search.fill("ef1");
+    await search.fill(card("EF1"));
     await count(1, "by document");
     await search.fill("");
     const period = tab().getByRole("combobox", { name: "Fecha", exact: true });

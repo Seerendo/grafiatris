@@ -9,6 +9,7 @@ import {
   validBirth,
 } from "../../src/domain/clinic.ts";
 import {
+  card,
   centres,
   closeDatabase,
   loadFunctions,
@@ -43,6 +44,8 @@ const bad = async (who: string, name: string, data: object, said: RegExp) => {
   assert.equal(answer.ok, false);
   assert.match(answer.error, said);
 };
+/** The same card, as somebody may write it. */
+const dashed = `${card("elsa").slice(0, 9)}-${card("elsa")[9]}`;
 const patient = (more: object = {}) => ({
   id: randomUUID(),
   orgId: "norte",
@@ -50,7 +53,7 @@ const patient = (more: object = {}) => ({
   family: "Inventada Peña",
   sex: "female",
   born: "1984-03-05",
-  documents: [{ type: "national", number: "0102-0304 X" }],
+  documents: [{ type: "national", number: dashed }],
   ...more,
 });
 const find = async (query: string, who = "ada", orgId = "norte") =>
@@ -111,7 +114,7 @@ test("ages, dates of birth, and what is searched", () => {
   assert.deepEqual(searchTerms("Peñá 010-2 05/03/1984"), ["b:1984-03-05", "n:pena", "n:0102"]);
   assert.equal(searchTerms(" a "), null);
   const terms = patientTerms(patient() as never);
-  for (const term of searchTerms("elsa inven 01020304x 1984-03-05")!)
+  for (const term of searchTerms(`elsa inven ${dashed} 1984-03-05`)!)
     assert.ok(terms.includes(term), term);
 });
 
@@ -132,7 +135,7 @@ test("the same document is the same patient; one who looks alike is asked about"
   const same = patient({
     orgId: "norte-uno",
     given: "Otra",
-    documents: [{ type: "national", number: "01020304x" }],
+    documents: [{ type: "national", number: card("elsa") }],
     sure: true,
   });
   const answer = await good("uno", "saveClinicPatient", same);
@@ -161,7 +164,7 @@ test("the same document is the same patient; one who looks alike is asked about"
 });
 
 test("found by name, document, date of birth and number, and only in their institution", async () => {
-  for (const query of ["elsa", "pena inv", "PEÑA", "0102", "0102-0304", "05/03/1984", "1"])
+  for (const query of ["elsa", "pena inv", "PEÑA", dashed.slice(0, 6), dashed, "05/03/1984", "1"])
     assert.deepEqual(await find(query), ["Elsa Ficticia"], query);
   assert.deepEqual((await find("inventada")).sort(), ["Berta", "Elsa Ficticia"]);
   assert.deepEqual(await find("lsa"), []);
@@ -190,7 +193,7 @@ test("somebody nobody knows is registered too, and later named", async () => {
     ...data,
     version: 1,
     unidentified: false,
-    documents: [{ type: "passport", number: "N3M0" }],
+    documents: [{ type: "passport", number: "N3M0", country: "CO" }],
     given: "Elisa",
     family: "Inventada",
   });
@@ -200,7 +203,7 @@ test("somebody nobody knows is registered too, and later named", async () => {
     ...data,
     version: 1,
     unidentified: false,
-    documents: [{ type: "passport", number: "N3M0" }],
+    documents: [{ type: "passport", number: "N3M0", country: "CO" }],
     given: "Nemo",
     family: "Supuesto",
   });
@@ -250,7 +253,7 @@ test("the catalogues come when they are asked for, and what is taken out stays w
   );
 
   const data = patient({
-    documents: [{ type: "national", number: "CAT-1" }],
+    documents: [{ type: "national", number: card("CAT-1") }],
     given: "Rosa",
     family: "Catalogada",
     born: "1990-01-01",
@@ -291,7 +294,7 @@ test("an institution says what it asks for, and who is there already stays as th
       given: "Obdulia",
       family: "Obligada",
       born: "1970-01-01",
-      documents: [{ type: "national", number: "OBL-1" }],
+      documents: [{ type: "national", number: card("OBL-1") }],
       ...more,
     });
   const before = one();
@@ -366,7 +369,7 @@ test("everybody is a person, and a patient is one with a number", async () => {
   // To be a patient they have to show who they are, and they are given the next number.
   const enrols = { ...paula, version: 1, person: false };
   await bad("ada", "saveClinicPatient", enrols, /obligatorios/);
-  const documents = [{ type: "national", number: "PAULA-1" }];
+  const documents = [{ type: "national", number: card("PAULA-1") }];
   await good("ada", "saveClinicPatient", { ...enrols, documents });
   const { number } = await read();
   assert.ok(number > 1);
@@ -578,8 +581,8 @@ test("nothing of a patient is in the database as it is, nor in the activity", as
       "Parentela",
       "1984-03-05",
       "555 0100",
-      "0102-0304",
-      "01020304",
+      dashed,
+      card("elsa"),
     ])
       assert.equal(all.includes(secret), false, `${secret} in ${name}`);
   }
@@ -627,18 +630,18 @@ test("whoever attends gives a record to who has none, and changes nobody who has
     given: "Nueva",
     family: "Sincita",
     born: "1971-01-02",
-    documents: [{ type: "national", number: "77" }],
+    documents: [{ type: "national", number: card("77") }],
   });
   const { id } = await good("dora", "saveClinicPatient", data);
   await bad("dora", "saveClinicPatient", { ...data, version: 1, given: "Otra" }, /rol/);
   await bad("dora", "saveClinicPatient", patient({ orgId: "sur" }), /acceso/);
   const other = patient({ given: "Distinta", family: "Llegada", born: "1951-01-02" });
-  other.documents = [{ type: "national", number: "79" }];
+  other.documents = [{ type: "national", number: card("79") }];
   await good("nora", "saveClinicPatient", other);
   await bad("nora", "saveClinicPatient", { ...other, version: 1, given: "Otra" }, /rol/);
   // Who is only a person is given one too, but is not changed as a person.
   const body = patient({ given: "Persona", family: "Sola", born: "1961-01-02", person: true });
-  body.documents = [{ type: "national", number: "78" }];
+  body.documents = [{ type: "national", number: card("78") }];
   const one = (await good("ada", "saveClinicPatient", body)).id;
   await bad("dora", "saveClinicPatient", { ...body, version: 1 }, /rol/);
   await good("dora", "saveClinicPatient", { ...body, person: false, version: 1 });

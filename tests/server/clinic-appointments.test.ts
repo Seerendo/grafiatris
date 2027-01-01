@@ -11,6 +11,7 @@ import {
   weekday,
 } from "../../src/domain/clinic-agenda.ts";
 import {
+  card,
   centres,
   closeDatabase,
   join,
@@ -97,7 +98,7 @@ before(async () => {
       family: "Inventada",
       sex: "unknown",
       born: null,
-      documents: [{ type: "national", number: `${name}1` }],
+      documents: [{ type: "national", number: card(`${name}1`) }],
       sure: true,
     });
   }
@@ -142,7 +143,7 @@ test("the catalogues: what they start with, names and codes once, what is needed
     ["document", "relation", "visit", "service"].map(
       (kind) => start.filter((one: any) => one.kind === kind).length,
     ),
-    [5, 18, 2, 0],
+    [6, 18, 2, 0],
   );
   await bad("ada", "saveClinicCatalog", { orgId: "norte", kind: "room", name: "Uno" }, /rol/);
   await bad("eva", "clinicCatalog", { orgId: "norte" }, /acceso/);
@@ -257,7 +258,11 @@ test("the list by patient, day, person, service and status, one way and the othe
   assert.equal(all[0].reason, "Motivo inventado");
   const elsa = await list({ query: "elsa fict", ...day });
   assert.ok(elsa.length && elsa.every((one: any) => one.patient.id === ids.elsa));
-  assert.equal((await list({ query: "nemo1", ...day })).length, 3 - elsa.length, "by document");
+  assert.equal(
+    (await list({ query: card("nemo1"), ...day })).length,
+    3 - elsa.length,
+    "by document",
+  );
   assert.equal((await list({ query: String(all[0].patient.number) })).length, elsa.length);
   assert.equal((await list({ query: "nadie así" })).length, 0);
   assert.equal((await list({ professionalId: ids.otro })).length, 1);

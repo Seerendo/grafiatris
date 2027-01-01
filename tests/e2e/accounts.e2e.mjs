@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { base, enter, launch, member, PASSWORD, partsOn, query, until } from "./harness.mjs";
+import { base, card, enter, launch, member, PASSWORD, partsOn, query, until } from "./harness.mjs";
 
 describe("accounts", { timeout: 300_000 }, () => {
   const mark = Date.now().toString(36);
@@ -99,6 +99,19 @@ describe("accounts", { timeout: 300_000 }, () => {
     await row(boss, centre).click();
     assert.equal(await tab(boss).getByRole("button", { name: "Dar la dirección" }).count(), 0);
     await shot(boss, "admin");
+    // What other systems know it by, and what is wrong with it.
+    await tab(boss).getByRole("button", { name: "Identificadores" }).click();
+    await box.getByRole("heading", { name: "Identificadores del centro" }).waitFor();
+    await box.getByLabel("Unicódigo").fill(`E2E-${mark}`.slice(0, 20));
+    await box.getByLabel("RUC").fill("123");
+    await box.getByRole("button", { name: "Guardar" }).click();
+    await box.getByText("El RUC no es válido: revisa los 13 dígitos.").waitFor();
+    await box.getByLabel("RUC").fill(`${card(mark)}001`);
+    await shot(boss, "codes");
+    await box.getByRole("button", { name: "Guardar" }).click();
+    await row(boss, centre)
+      .filter({ hasText: `${card(mark)}001` })
+      .waitFor();
     await section(boss, "Partes");
     await tab(boss).getByRole("switch", { name: "Citas" }).waitFor();
     await shot(boss, "parts");

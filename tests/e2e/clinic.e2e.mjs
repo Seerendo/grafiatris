@@ -6,7 +6,7 @@
  */
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { base, launch, member, partsOn, query, signIn, until } from "./harness.mjs";
+import { base, card, launch, member, partsOn, query, signIn, until } from "./harness.mjs";
 
 describe("clinic", { timeout: 300_000 }, () => {
   const mark = Date.now().toString(36);
@@ -39,7 +39,7 @@ describe("clinic", { timeout: 300_000 }, () => {
   const fill = async (box, { given, family, born, document }) => {
     if (given) await box.getByLabel("Nombres").fill(given);
     if (family) await box.getByLabel("Apellidos").fill(family);
-    if (document) await box.getByLabel("Número").fill(document);
+    if (document) await box.getByLabel("Número").fill(card(document));
     if (born) {
       await pane(box, "Datos de nacimiento");
       await box.getByLabel("Fecha de nacimiento").fill(born);
@@ -151,7 +151,7 @@ describe("clinic", { timeout: 300_000 }, () => {
     await tab(page).getByText("Todavía no hay pacientes.").waitFor();
     // From a new patient, whoever is there already is chosen and their data are filled in.
     await tab(page).getByRole("button", { name: "Nuevo paciente" }).first().click();
-    await box.getByLabel("Número").fill("0102-0304");
+    await box.getByLabel("Número").fill(card("elsa"));
     await box.getByRole("button", { name: "Elegir una persona" }).click();
     await choose.getByPlaceholder("Buscar persona").fill("elsa");
     await choose.locator('[data-ui="clinic-finder"] li button').first().click();
@@ -159,7 +159,7 @@ describe("clinic", { timeout: 300_000 }, () => {
       async () => (await box.getByLabel("Nombres").inputValue()) === "Elsa Ficticia",
       "filled in",
     );
-    assert.equal(await box.getByLabel("Número").inputValue(), "0102-0304");
+    assert.equal(await box.getByLabel("Número").inputValue(), card("elsa"));
     await shot(page, "from-person");
     await pane(box, "Datos de nacimiento");
     await box.getByLabel("Fecha de nacimiento").fill("5/3/1984");
@@ -279,7 +279,7 @@ describe("clinic", { timeout: 300_000 }, () => {
 
   test("the same document opens who has it; one who looks alike is asked about", async () => {
     const page = pages.ada;
-    const same = await form(page, { given: "Otra", family: "Persona", document: "01020304" });
+    const same = await form(page, { given: "Otra", family: "Persona", document: "elsa" });
     await same.getByText("Ese documento ya está registrado:").waitFor();
     await same.locator('[data-ui="clinic-similar"]').getByRole("button").click();
     await page
@@ -329,6 +329,32 @@ describe("clinic", { timeout: 300_000 }, () => {
     await none.getByRole("button", { name: "Nuevo paciente" }).click();
     const box = list.locator('[data-ui="clinic-patient-form"]');
     assert.equal(await box.getByLabel("Nombres").inputValue(), "");
+    // A card that is not one is said by its field; a passport asks for its country.
+    const paper = box.getByRole("group", { name: "Documento 1" });
+    const typed = async (name) => {
+      await paper.getByRole("combobox", { name: "Tipo" }).fill(name);
+      await page.locator('[data-ui="pick"]').getByRole("option").first().click();
+    };
+    await paper.getByLabel("Número").fill("1234567890");
+    await box.getByRole("button", { name: "Guardar" }).click();
+    await paper.getByText(/La cédula no es válida/).waitFor();
+    await shot(page, "bad-card-382");
+    await typed("pasap");
+    await paper.getByText("Elige el país que lo emitió.").waitFor();
+    await paper.getByRole("combobox", { name: "País emisor" }).fill("colom");
+    await page.getByRole("option", { name: "Colombia" }).click();
+    assert.equal(await paper.getByText("Elige el país que lo emitió.").count(), 0);
+    assert.equal(await wide(), false);
+    await shot(page, "passport-382");
+    await typed("provis");
+    await paper.getByLabel("Número").fill("");
+    await typed("pasap");
+    await typed("provis");
+    assert.match(await paper.getByLabel("Número").inputValue(), /^[0-9a-f-]{36}$/);
+    assert.equal(await wide(), false);
+    await shot(page, "provisional-382");
+    await typed("cédula");
+    assert.equal(await paper.getByLabel("Número").inputValue(), "");
     await box.getByLabel("Paciente sin identificar").check();
     await box.getByRole("button", { name: "Añadir documento" }).click();
     await box.getByRole("button", { name: "Quitar documento 1: Cédula de identidad" }).waitFor();
@@ -490,7 +516,7 @@ describe("clinic", { timeout: 300_000 }, () => {
     await rows.first().waitFor();
     for (const name of ["Nuevo paciente", "Nueva persona"])
       assert.equal(await page.getByRole("button", { name }).count(), 0);
-    await page.getByPlaceholder("Buscar paciente").fill("0102");
+    await page.getByPlaceholder("Buscar paciente").fill(card("elsa").slice(0, 7));
     await until(async () => (await rows.count()) === 1, "found by document");
     await rows.first().focus();
     await page.keyboard.press("Enter");

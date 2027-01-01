@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { SEXES, validBirth } from "@/domain/clinic";
 import { MOST_CONTACTS, PATIENT_FIELDS, RETIRED } from "@/domain/clinic-fields";
+import { COUNTRIES } from "@/domain/clinic-standards";
 import { storableText } from "@/domain/storable";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { clinicDoor } from "@/server/clinic/door";
@@ -34,7 +35,16 @@ const patientShape = z
       .nullable(),
     bornAbout: z.boolean().default(false),
     documents: z
-      .array(z.object({ type: id, number: text(40) }))
+      .array(
+        z.object({
+          type: id,
+          number: text(40),
+          country: z
+            .string()
+            .refine((code) => COUNTRIES.includes(code))
+            .optional(),
+        }),
+      )
       .max(5)
       .default([]),
     phone: line(60),

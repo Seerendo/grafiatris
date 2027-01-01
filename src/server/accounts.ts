@@ -1,5 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
+import { validTaxId } from "@/domain/clinic-papers";
 import { LOGIN, mailOf, type Me } from "@/domain/accounts";
 import { ROLES, type RoleId } from "@/domain/permissions";
 import type { Sql } from "@/lib/db";
@@ -213,7 +214,10 @@ export async function listCentres({ sql }: { sql: Sql }) {
     parent: string | null;
     directors: string;
     directed: boolean;
-  }>(`select o.id, o.name, o.parent_id as parent, ${DIRECTS} as directed,
+    healthCode: string;
+    taxId: string;
+  }>(`select o.id, o.name, o.parent_id as parent, coalesce(o.health_code, '') as "healthCode",
+      coalesce(o.tax_id, '') as "taxId", ${DIRECTS} as directed,
       coalesce((select string_agg(u.name, ', ' order by lower(u.name)) from app_org_member m
         join "user" u on u.id = m.user_id
         where m.org_id = o.id and m.role_id = 'director'), '') as directors
@@ -221,21 +225,60 @@ export async function listCentres({ sql }: { sql: Sql }) {
   return { centres };
 }
 
-async function insertCentre(sql: Sql, name: string, parentId: string | null): Promise<string> {
+/** What other systems know a centre by. Both may be said later. */
+export type CentreCodes = { healthCode: string; taxId: string };
+async function codesOf(sql: Sql, given: CentreCodes, id?: string) {
+  const healthCode = given.healthCode.replace(/\s/g, "").toUpperCase() || null;
+  const taxId = given.taxId.replace(/[\s-]/g, "") || null;
+  if (healthCode && !/^[A-Z0-9-]{1,20}$/.test(healthCode))
+    throw new AccountError("El Unicódigo solo tiene letras y números.");
+  if (taxId && !validTaxId(taxId))
+    throw new AccountError("El RUC no es válido: revisa los 13 dígitos.");
+  const [had] = await sql`select 1 from app_org
+    where health_code = ${healthCode}::text and id is distinct from ${id ?? null}::text`;
+  if (had) throw new AccountError("Ese Unicódigo ya es de otro centro.");
+  return { healthCode, taxId };
+}
+
+export async function setCentreCodes(
+  { sql, person }: { sql: Sql; person: Person },
+  { orgId, ...given }: CentreCodes & { orgId: string },
+) {
+  const { healthCode, taxId } = await codesOf(sql, given, orgId);
+  const [org] = await sql<{ name: string }>`update app_org
+    set health_code = ${healthCode}, tax_id = ${taxId} where id = ${orgId} returning name`;
+  if (!org) throw new AccountError("Ese centro no está.");
+  await logActivity(sql, {
+    ...by(person),
+    orgId,
+    area: "Centros",
+    message: `Cambió los identificadores de ${org.name}: Unicódigo ${healthCode ?? "ninguno"}, RUC ${taxId ?? "ninguno"}`,
+  });
+  return {};
+}
+
+async function insertCentre(
+  sql: Sql,
+  name: string,
+  parentId: string | null,
+  given: CentreCodes,
+): Promise<string> {
+  const { healthCode, taxId } = await codesOf(sql, given);
   const id = randomUUID();
   const [had] = await sql`select 1 from app_org
     where parent_id is not distinct from ${parentId}::text and lower(name) = lower(${name})`;
   if (had) throw new AccountError("Ya hay un centro con ese nombre.");
-  await sql`insert into app_org (id, name, parent_id) values (${id}, ${name}, ${parentId})`;
+  await sql`insert into app_org (id, name, parent_id, health_code, tax_id)
+    values (${id}, ${name}, ${parentId}, ${healthCode}, ${taxId})`;
   return id;
 }
 
 /** An institution. Those under it share its patients, so they are opened by its direction. */
 export async function createInstitution(
   { sql, person }: { sql: Sql; person: Person },
-  { name }: { name: string },
+  { name, ...codes }: CentreCodes & { name: string },
 ) {
-  const id = await insertCentre(sql, name, null);
+  const id = await insertCentre(sql, name, null, codes);
   await logActivity(sql, {
     ...by(person),
     orgId: id,
@@ -247,10 +290,10 @@ export async function createInstitution(
 
 export async function openBranch(
   { sql, person }: { sql: Sql; person: Person },
-  { orgId, name }: { orgId: string; name: string },
+  { orgId, name, ...codes }: CentreCodes & { orgId: string; name: string },
 ) {
   const id = await sql.transaction(async (tx) => {
-    const made = await insertCentre(tx, name, orgId);
+    const made = await insertCentre(tx, name, orgId, codes);
     await tx`insert into app_org_member (org_id, user_id, role_id, granted_by)
       values (${made}, ${person.id}, 'director', ${person.id})`;
     await logActivity(tx, {

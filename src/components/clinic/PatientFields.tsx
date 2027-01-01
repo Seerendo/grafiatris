@@ -2,7 +2,7 @@ import { Plus, UserSearch, X } from "lucide-react";
 import { t } from "@/app/i18n";
 import { DayInput, INPUT, Labeled, ROW, TextInput } from "@/components/modules/fields";
 import { Part, Problem } from "@/components/modules/parts";
-import { Pick } from "@/components/modules/Pick";
+import { Pick, type Choice } from "@/components/modules/Pick";
 import { PLAIN } from "@/components/modules/text";
 import { validBirth, type PatientContact, type PatientData, type Relative } from "@/domain/clinic";
 import {
@@ -163,7 +163,7 @@ function One({
     return (
       <Pick
         {...common}
-        choices={catalog.choices(field.catalog, value, parent)}
+        choices={withWritten(catalog.choices(field.catalog, value, parent), value, catalog)}
         value={value}
         onChange={say}
         none={t("Sin indicar")}
@@ -184,6 +184,10 @@ function One({
     />
   );
 }
+
+/** What was written by hand before there was a list is still said. */
+const withWritten = (choices: Choice[] | null, value: string, catalog: Catalog) =>
+  choices && value && !catalog.find(value) ? [...choices, { id: value, name: value }] : choices;
 
 const NOBODY: PatientContact = { name: "", relation: "", phone: "", address: "" };
 

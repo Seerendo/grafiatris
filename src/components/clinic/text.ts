@@ -9,6 +9,7 @@ import {
   type PatientData,
   type PatientDocument,
 } from "@/domain/clinic";
+import { PROVISIONAL } from "@/domain/clinic-papers";
 import type { AppointmentStatus } from "@/domain/clinic-agenda";
 
 export const nameOf = (patient: PatientData): string => fullName(patient) || t("Sin identificar");
@@ -45,7 +46,11 @@ export function ageText({ born, bornAbout }: PatientData): string {
 
 /** A document as it fits in a list. */
 export const shortPaper = (one: PatientDocument): string =>
-  [documentCode(one) || t(documentName(one)), one.number].join(" ");
+  [
+    documentCode(one) || t(documentName(one)),
+    // A code made by a program is told by how it starts.
+    one.type === PROVISIONAL && one.number.length > 17 ? one.number.slice(0, 8) : one.number,
+  ].join(" ");
 
 /** Their number, or that they have none: they are only a person. */
 export const numberText = ({ number }: Pick<Patient, "number">): string =>

@@ -1,6 +1,6 @@
 import { Plus, UserSearch, X } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
-import { t } from "@/app/i18n";
+import { intl, t } from "@/app/i18n";
 import { INPUT, ROW, TextInput } from "@/components/modules/fields";
 import { FormPage } from "@/components/modules/FormPage";
 import { PaneBody, PaneStrip, type Pane } from "@/components/modules/Panes";
@@ -17,6 +17,7 @@ import {
   validBirth,
   type Patient,
   type PatientData,
+  type PatientDocument,
   type Relative,
   type Sex,
 } from "@/domain/clinic";
@@ -32,6 +33,14 @@ import {
   validSaid,
   type PatientField,
 } from "@/domain/clinic-fields";
+import {
+  CARD_FAULT,
+  cardFaults,
+  isPassport,
+  paperFault,
+  PROVISIONAL,
+} from "@/domain/clinic-papers";
+import { COUNTRIES } from "@/domain/clinic-standards";
 import { uuid } from "@/lib/uuid";
 import { clinicPatient } from "@/server/clinic.functions";
 import { saveClinicPatient } from "@/server/clinic-admission.functions";
@@ -74,6 +83,9 @@ function wrongIn(
   required: readonly string[],
   /** They have to show who they are. */
   identified: boolean,
+  /** With the code its type has now. */
+  codeOf: (one: PatientDocument) => PatientDocument,
+  had?: Patient,
 ): Record<string, string> {
   const wrong: Record<string, string> = {};
   for (const key of missingIn(data, required))
@@ -88,11 +100,16 @@ function wrongIn(
   }
   if (!wrong.born && data.born && !validBirth(data.born, today()))
     wrong.born = t("La fecha de nacimiento no es válida.");
+  data.documents.forEach((one, index) => {
+    const fault = paperFault(codeOf(one), had?.documents);
+    if (fault) wrong[`${fault.field} ${index}`] = t(fault.said);
+  });
+  for (const key of cardFaults(data, had)) wrong[key] = t(CARD_FAULT);
   if (data.unidentified) return wrong;
   if (!data.given.trim()) wrong.given = t("Escribe los nombres.");
   if (!data.family.trim()) wrong.family = t("Escribe los apellidos.");
   if (identified && !data.documents.some(({ number }) => number.trim()))
-    wrong.document = t("Escribe el número, o marca «Paciente sin identificar».");
+    wrong["number 0"] = t("Escribe el número, o marca «Paciente sin identificar».");
   return wrong;
 }
 
@@ -310,7 +327,14 @@ export function PatientEditor({
     setDirty(false);
     setTurn(turn + 1);
   };
-  const found = wrongIn(data, badDays, required, identified);
+  const found = wrongIn(
+    data,
+    badDays,
+    required,
+    identified,
+    (one) => ({ ...one, code: catalog.find(one.type)?.code ?? one.code }),
+    patient,
+  );
   const wrong = tried ? found : {};
   const writing: Writing = {
     data,
@@ -482,6 +506,18 @@ export function PatientEditor({
   );
 }
 
+const countries = (): Choice[] => {
+  const names = new Intl.DisplayNames([intl()], { type: "region" });
+  return COUNTRIES.map((code) => ({ id: code, name: names.of(code) ?? code, hint: code })).sort(
+    (one, other) => one.name.localeCompare(other.name, intl()),
+  );
+};
+/** Of another type. A provisional code is made here, unless they bring one. */
+const retyped = (one: PatientDocument, type: string): PatientDocument => ({
+  type,
+  number: type === PROVISIONAL ? one.number || uuid() : one.type === PROVISIONAL ? "" : one.number,
+});
+
 /** Who they are and with what they show it: what always has to be there. */
 function Identity({
   data,
@@ -499,6 +535,7 @@ function Identity({
       documents: data.documents.map((one, index) => (index === at ? { ...one, ...change } : one)),
     });
   const required = !data.unidentified;
+  const [lands] = useState(countries);
   return (
     <>
       <Part title={t("Identificación")}>
@@ -549,6 +586,10 @@ function Identity({
       <Part title={t("Documentos")}>
         {data.documents.map((one, index) => {
           const known = papers?.some(({ id }) => id === one.type);
+          const passport = isPassport({
+            ...one,
+            code: catalog.find(one.type)?.code ?? one.code,
+          });
           const name = papers?.find(({ id }) => id === one.type)?.name ?? documentName(one);
           const removal = t("Quitar documento {0}: {1}", { 0: index + 1, 1: name });
           return (
@@ -564,10 +605,27 @@ function Identity({
                   known ? papers : [...(papers ?? []), { id: one.type, name: documentName(one) }]
                 }
                 value={one.type}
-                onChange={(type) => paper(index, { type, name: undefined, code: undefined })}
+                onChange={(type) =>
+                  set({
+                    documents: data.documents.map((other, at) =>
+                      at === index ? retyped(one, type) : other,
+                    ),
+                  })
+                }
                 onMake={catalog.make("document")}
                 disabled={locked}
               />
+              {passport ? (
+                <Pick
+                  label={t("País emisor")}
+                  required
+                  choices={lands}
+                  value={one.country ?? ""}
+                  onChange={(country) => paper(index, { country: country || undefined })}
+                  disabled={locked}
+                  error={wrong[`country ${index}`]}
+                />
+              ) : null}
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
                   <TextInput
@@ -576,7 +634,12 @@ function Identity({
                     value={one.number}
                     onChange={(number) => paper(index, { number })}
                     most={40}
-                    error={index ? undefined : wrong.document}
+                    error={wrong[`number ${index}`]}
+                    hint={
+                      one.type === PROVISIONAL && !locked
+                        ? t("Se creó aquí. Si ya tiene uno, escríbelo.")
+                        : undefined
+                    }
                   />
                 </div>
                 {data.documents.length > 1 && !locked ? (
@@ -601,7 +664,12 @@ function Identity({
             type="button"
             onClick={() => {
               const free = papers?.find(({ id }) => !data.documents.some((one) => one.type === id));
-              set({ documents: [...data.documents, { type: free?.id ?? "other", number: "" }] });
+              set({
+                documents: [
+                  ...data.documents,
+                  retyped({ type: "", number: "" }, free?.id ?? "other"),
+                ],
+              });
             }}
             className={PLAIN}
           >

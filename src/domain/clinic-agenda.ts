@@ -33,6 +33,7 @@ const LISTS = [
   ["language", "Idiomas", "Los que habla el paciente."],
   ["religion", "Religiones", "La religión del paciente."],
   ["benefit", "Tipos de bono", "La ayuda social que recibe."],
+  ["disability", "Tipos de discapacidad", "La que tiene reconocida el paciente."],
   ["advice", "Recomendaciones", "Lo que se aconseja a un paciente, sin medicación."],
   ["procedure", "Procedimientos de enfermería", "Lo que hace enfermería."],
   ["contraceptive", "Métodos anticonceptivos", "Los que entrega enfermería."],
@@ -69,6 +70,11 @@ export type CatalogDetails = {
   serviceIds?: string[];
   /** Of a service: where whoever comes goes first. */
   firstStep?: FirstStep;
+  /** Of a professional, and only for who keeps the catalogue: who they are for other systems. */
+  card?: string;
+  licence?: string;
+  /** The account they come in with. */
+  accountId?: string;
   hours?: Hours[];
   /** Where those hours are. */
   zone?: string;

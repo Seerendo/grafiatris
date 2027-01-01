@@ -4,7 +4,7 @@ import { t } from "@/app/i18n";
 import type { InTab } from "@/components/clinic/ClinicScreen";
 import { NoMatch } from "@/components/clinic/parts";
 import { DataTable } from "@/components/modules/DataTable";
-import { TextInput } from "@/components/modules/fields";
+import { ROW, TextInput } from "@/components/modules/fields";
 import { FormPage } from "@/components/modules/FormPage";
 import { Bar, ListPage } from "@/components/modules/ListPage";
 import { Part } from "@/components/modules/parts";
@@ -15,7 +15,13 @@ import { BAR, PRIMARY } from "@/components/modules/text";
 import type { Column } from "@/components/modules/use-columns";
 import { SearchField } from "@/components/ui/SearchField";
 import { foldText } from "@/domain/search-text";
-import { accountList, centreCreate, centreDirector, centreList } from "@/server/accounts.functions";
+import {
+  accountList,
+  centreCodes,
+  centreCreate,
+  centreDirector,
+  centreList,
+} from "@/server/accounts.functions";
 import { NoRows, Tag, useRead, Wrong } from "./parts";
 
 type Centre = {
@@ -24,14 +30,15 @@ type Centre = {
   parent: string | null;
   directors: string;
   directed: boolean;
-};
+} & Codes;
+type Codes = { healthCode: string; taxId: string };
 
 /** The centres of the installation, and who directs each one. What is in them is of that one. */
 export function Centres({ seen, onChanged, onTell }: InTab) {
   const { said, error } = useRead(() => centreList({ data: {} }), seen);
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState("");
-  const [open, setOpen] = useState<"new" | "director" | null>(null);
+  const [open, setOpen] = useState<"new" | "director" | "codes" | null>(null);
   const wanted = foldText(query.trim());
   const shown = said?.centres.filter((one) => foldText(one.name).includes(wanted));
   const one = shown?.find(({ id }) => id === picked);
@@ -43,6 +50,8 @@ export function Centres({ seen, onChanged, onTell }: InTab) {
       cell: (centre) => said?.centres.find(({ id }) => id === centre.parent)?.name ?? "",
       long: true,
     },
+    { id: "healthCode", name: "Unicódigo", cell: (centre) => centre.healthCode },
+    { id: "taxId", name: "RUC", cell: (centre) => centre.taxId },
     {
       id: "directors",
       name: "Dirección",
@@ -65,7 +74,19 @@ export function Centres({ seen, onChanged, onTell }: InTab) {
         <NewCentre
           title={t("Nuevo centro")}
           action={t("Crear centro")}
-          make={(name) => centreCreate({ data: { name } })}
+          make={(data) => centreCreate({ data })}
+          onBack={back}
+          onMade={done}
+          onTell={onTell}
+        />
+      ) : open === "codes" && one ? (
+        <NewCentre
+          title={t("Identificadores del centro")}
+          action={t("Guardar")}
+          had={one}
+          make={({ healthCode, taxId }) =>
+            centreCodes({ data: { orgId: one.id, healthCode, taxId } })
+          }
           onBack={back}
           onMade={done}
           onTell={onTell}
@@ -98,6 +119,11 @@ export function Centres({ seen, onChanged, onTell }: InTab) {
                     {t("Dar la dirección")}
                   </button>
                 ) : null}
+                {one ? (
+                  <button type="button" onClick={() => setOpen("codes")} className={BAR}>
+                    {t("Identificadores")}
+                  </button>
+                ) : null}
               </Bar>
             </>
           }
@@ -115,9 +141,8 @@ export function Centres({ seen, onChanged, onTell }: InTab) {
               onChoose={setPicked}
               onOpen={(centre) => {
                 setPicked(centre.id);
-                if (!centre.directed) setOpen("director");
+                setOpen(centre.directed ? "codes" : "director");
               }}
-              closed={({ directed }) => directed}
             />
           ) : wanted ? (
             <NoMatch
@@ -133,11 +158,15 @@ export function Centres({ seen, onChanged, onTell }: InTab) {
   );
 }
 
-/** A centre by its name: an institution, or one under the centre of whoever directs it. */
+/**
+ * A centre: an institution, or one under the centre of whoever directs it. Of one that is there,
+ * only what other systems know it by.
+ */
 export function NewCentre({
   title,
   about,
   action,
+  had,
   make,
   onBack,
   onMade,
@@ -146,21 +175,29 @@ export function NewCentre({
   title: string;
   about?: string;
   action: string;
-  make: (name: string) => Promise<Answer>;
+  had?: Codes & { name: string };
+  make: (data: Codes & { name: string }) => Promise<Answer>;
   onBack: () => void;
   onMade: () => void;
   onTell: (change: { dirty: boolean }) => void;
 }) {
-  const [name, setName] = useState("");
+  const [first] = useState({
+    name: had?.name ?? "",
+    healthCode: had?.healthCode ?? "",
+    taxId: had?.taxId ?? "",
+  });
+  const [data, setData] = useState(first);
+  const set = (change: Partial<typeof first>) => setData((now) => ({ ...now, ...change }));
+  const dirty = JSON.stringify(data) !== JSON.stringify(first);
   const [tried, setTried] = useState(false);
   const { busy, error, send } = useSending(onMade);
-  useUnsaved(Boolean(name), onTell);
+  useUnsaved(dirty, onTell);
   return (
     <FormPage
       name="centre-form"
       title={title}
-      about={about}
-      dirty={Boolean(name)}
+      about={about ?? had?.name}
+      dirty={dirty}
       onBack={onBack}
       error={error}
       foot={
@@ -170,19 +207,38 @@ export function NewCentre({
       }
       onSubmit={(event) => {
         setTried(true);
-        if (name.trim()) void send(event, () => make(name));
+        if (data.name.trim()) void send(event, () => make(data));
       }}
     >
       <Part title={t("Datos")}>
-        <TextInput
-          label={t("Nombre del centro")}
-          required
-          autoFocus
-          most={120}
-          value={name}
-          onChange={setName}
-          error={tried && !name.trim() ? t("Escribe el nombre.") : ""}
-        />
+        {had ? null : (
+          <TextInput
+            label={t("Nombre del centro")}
+            required
+            autoFocus
+            most={120}
+            value={data.name}
+            onChange={(name) => set({ name })}
+            error={tried && !data.name.trim() ? t("Escribe el nombre.") : ""}
+          />
+        )}
+        <div className={ROW}>
+          <TextInput
+            label={t("Unicódigo")}
+            most={20}
+            autoFocus={Boolean(had)}
+            value={data.healthCode}
+            onChange={(healthCode) => set({ healthCode })}
+            hint={t("El que le dio la autoridad de salud.")}
+          />
+          <TextInput
+            label={t("RUC")}
+            most={20}
+            inputMode="numeric"
+            value={data.taxId}
+            onChange={(taxId) => set({ taxId })}
+          />
+        </div>
       </Part>
     </FormPage>
   );

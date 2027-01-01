@@ -12,6 +12,7 @@ import {
 } from "../../src/domain/clinic-care.ts";
 import type { Take } from "../../src/domain/clinic-nursing.ts";
 import {
+  card,
   centres,
   closeDatabase,
   loadFunctions,
@@ -151,7 +152,7 @@ before(async () => {
     family: "Inventada",
     sex: "unknown",
     born: "1990-03-05",
-    documents: [{ type: "national", number: "elsa1" }],
+    documents: [{ type: "national", number: card("elsa1") }],
     sure: true,
   });
   ids.medicine = await put("service", "Medicina");
@@ -416,7 +417,7 @@ test("without an appointment or an attention, the record asks for a reason, and 
     family: "Inventado",
     sex: "unknown",
     born: "1980-01-01",
-    documents: [{ type: "national", number: "olmo1" }],
+    documents: [{ type: "national", number: card("olmo1") }],
     sure: true,
   });
   const asked = await clinic.clinicalRecord!({ as: "dora", data: { id: other } });

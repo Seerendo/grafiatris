@@ -69,7 +69,7 @@ export function Team({ orgId, centres, seen, onChanged, onTell }: InTab) {
           title={t("Abrir otro centro con los mismos pacientes")}
           about={centres.find(({ id }) => id === orgId)?.name}
           action={t("Abrir centro")}
-          make={(name) => centreBranch({ data: { orgId, name } })}
+          make={(data) => centreBranch({ data: { orgId, ...data } })}
           onBack={back}
           onMade={() => {
             back();

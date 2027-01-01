@@ -7,7 +7,7 @@
  */
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { launch, member, partsOn, query, signIn, until } from "./harness.mjs";
+import { card, launch, member, partsOn, query, signIn, until } from "./harness.mjs";
 
 describe("clinic care", { timeout: 300_000 }, () => {
   const mark = Date.now().toString(36);
@@ -66,7 +66,7 @@ describe("clinic care", { timeout: 300_000 }, () => {
     const patient = page.locator('[data-ui="clinic-patient-form"]:visible');
     await patient.getByLabel("Nombres").fill("Elsa");
     await patient.getByLabel("Apellidos").fill("Ficticia");
-    await patient.getByLabel("Número").fill("AM1");
+    await patient.getByLabel("Número").fill(card("AM1"));
     await pane("Datos de nacimiento", patient);
     await patient.getByLabel("Fecha de nacimiento").fill("05/03/1990");
     await button("Guardar", patient).click();
@@ -289,7 +289,7 @@ describe("clinic care", { timeout: 300_000 }, () => {
     await seen.getByRole("button", { name: "Nuevo paciente" }).click();
     await box.getByLabel("Nombres").fill("Nadie");
     await box.getByLabel("Apellidos").fill("Todavía");
-    await box.getByLabel("Número").fill("AM2");
+    await box.getByLabel("Número").fill(card("AM2"));
     if (process.env.E2E_SHOTS)
       await only.screenshot({ path: `${process.env.E2E_SHOTS}/medica-new-patient.png` });
     await box.getByRole("button", { name: "Guardar", exact: true }).click();
@@ -306,7 +306,7 @@ describe("clinic care", { timeout: 300_000 }, () => {
     await at("Nuevo paciente").click();
     await box.getByLabel("Nombres").fill("Alguien");
     await box.getByLabel("Apellidos").fill("Distinto");
-    await box.getByLabel("Número").fill("AM3");
+    await box.getByLabel("Número").fill(card("AM3"));
     await box.getByRole("button", { name: "Guardar", exact: true }).click();
     await only.locator('[data-ui="clinic-patient"]:visible').waitFor();
   });

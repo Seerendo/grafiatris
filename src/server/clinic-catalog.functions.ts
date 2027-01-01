@@ -44,6 +44,9 @@ const itemShape = z.object({
         .max(50)
         .optional(),
       zone: z.string().max(80).optional(),
+      card: text(20).optional(),
+      licence: text(40).optional(),
+      accountId: id.optional(),
       minutes: z.number().int().min(5).max(720).optional(),
     })
     .default({}),

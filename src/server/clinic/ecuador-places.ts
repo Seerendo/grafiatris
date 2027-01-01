@@ -55,3 +55,12 @@ export const PARISHES = [
   "230101 Abraham Calazacón|230102 Bombolí|230103 Chiguilpe|230104 Río Toachi|230105 Río Verde|230107 Zaracay|230150 Santo Domingo de los Colorados|230151 Alluriquín|230152 Puerto Limón|230153 Luz de América|230154 San Jacinto del Búa|230155 Valle Hermoso|230156 El Esfuerzo|230157 Santa María del Toachi|230250 La Concordia|230251 Monterrey|230252 La Villegas|230253 Plan Piloto",
   "240101 Ballenita|240150 Santa Elena|240151 Atahualpa|240152 Colonche|240153 Chanduy|240154 Manglaralto|240155 Simón Bolívar|240156 San José de Ancón|240250 La Libertad|240301 Carlos Espinoza Larrea|240302 General Alberto Enríquez Gallo|240303 Vicente Rocafuerte|240304 Santa Rosa|240350 Salinas|240351 Anconcito|240352 José Luis Tamayo",
 ].join("|");
+
+/** Urban parishes that are in another one than the seat of their canton. */
+const ELSEWHERE: Record<string, string> = { "071203": "071252", "170203": "170257" };
+/**
+ * INEC tells the urban parishes of a city apart (the last two digits under 50), and the list of
+ * limits of CONALI, of July 2026, only has the seat of the canton. This is the code there.
+ */
+export const parishOfLimits = (code: string): string =>
+  Number(code.slice(4)) < 50 ? (ELSEWHERE[code] ?? `${code.slice(0, 4)}50`) : code;

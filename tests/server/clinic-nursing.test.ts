@@ -15,6 +15,7 @@ import {
   type Take,
 } from "../../src/domain/clinic-nursing.ts";
 import {
+  card,
   centres,
   closeDatabase,
   loadFunctions,
@@ -125,7 +126,7 @@ before(async () => {
       family: "Inventada",
       sex: "unknown",
       born,
-      documents: [{ type: "national", number: `${name}1` }],
+      documents: [{ type: "national", number: card(`${name}1`) }],
       sure: true,
     });
   }

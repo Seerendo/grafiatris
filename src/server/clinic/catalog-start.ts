@@ -71,6 +71,7 @@ export const CATALOG_START: Partial<Record<CatalogKind, () => Start[]>> = {
     { id: "passport", code: "PPN", name: "Pasaporte" },
     { id: "visa", code: "VS", name: "Visa" },
     { id: "refugee", code: "REF", name: "Carné de refugiado" },
+    { id: "provisional", code: "PI", name: "Código provisional" },
     { id: "other", code: "U", name: "Otro documento" },
   ],
   relation: () => [
@@ -182,6 +183,7 @@ export const CATALOG_START: Partial<Record<CatalogKind, () => Start[]>> = {
       "benefit",
       "Ninguno|Desarrollo Humano|Joaquín Gallegos Lara|Bono 1000 días|Componente variable|Pensión mis mejores años|Pensión toda una vida|Femicidio",
     ),
+  disability: () => lines("disability", "Física|Intelectual|Auditiva|Visual|Psicosocial"),
   advice: () =>
     lines(
       "advice",

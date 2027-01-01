@@ -7,7 +7,7 @@
  */
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { launch, member, partsOn, query, signIn, until } from "./harness.mjs";
+import { card, launch, member, partsOn, query, signIn, until } from "./harness.mjs";
 
 describe("clinic nursing", { timeout: 300_000 }, () => {
   const mark = Date.now().toString(36);
@@ -83,7 +83,7 @@ describe("clinic nursing", { timeout: 300_000 }, () => {
     const patient = page.locator('[data-ui="clinic-patient-form"]:visible');
     await patient.getByLabel("Nombres").fill("Elsa");
     await patient.getByLabel("Apellidos").fill("Ficticia");
-    await patient.getByLabel("Número").fill("EN1");
+    await patient.getByLabel("Número").fill(card("EN1"));
     await pane("Datos de nacimiento", patient);
     await patient.getByLabel("Fecha de nacimiento").fill("05/03/1990");
     await button("Guardar", patient).click();
@@ -300,7 +300,7 @@ describe("clinic nursing", { timeout: 300_000 }, () => {
     const box = seen.locator('[data-ui="clinic-patient-form"]');
     await box.getByLabel("Nombres").fill("Nadie");
     await box.getByLabel("Apellidos").fill("Todavía");
-    await box.getByLabel("Número").fill("EN2");
+    await box.getByLabel("Número").fill(card("EN2"));
     await box.getByRole("button", { name: "Guardar", exact: true }).click();
     const nursing = only.locator('[data-ui="clinic-nursing"]:visible');
     await nursing.getByRole("heading", { name: "Nadie Todavía" }).waitFor();

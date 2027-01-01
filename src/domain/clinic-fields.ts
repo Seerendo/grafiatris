@@ -279,7 +279,13 @@ export const PATIENT_PANES: readonly PatientPane[] = [
           },
           { key: "file", label: "Número de archivo", most: 20 },
           { key: "disabled", label: "Tiene una discapacidad", kind: "yes" },
-          { key: "disability", label: "Tipo de discapacidad", most: 120, when: disabled },
+          {
+            key: "disability",
+            label: "Tipo de discapacidad",
+            kind: "catalog",
+            catalog: "disability",
+            when: disabled,
+          },
           {
             key: "disabilityPart",
             label: "Porcentaje de discapacidad",
