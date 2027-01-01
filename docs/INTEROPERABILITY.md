@@ -53,7 +53,7 @@ of `gender-identity`, which R4 keeps apart from `gender`.
 - **A passport** says the country that issued it: two countries may give the same number.
 - **Whoever shows nothing** has a provisional code made here, or the one of 17 characters they bring. Somebody unidentified is given one when they are saved, and keeps it when they are named.
 - **What was kept before** any of this was asked is left as it is, until somebody changes it.
-- **A professional** has their card, their licence, their names apart, their sex, their degree with its number of SENESCYT and the account they come in with, all optional. Only who keeps the catalogue sees them.
+- **A professional** has their card, their licence, their names apart, their sex, their degree with its number of SENESCYT and the account they come in with, all optional. Only who keeps the catalogue sees them, besides the names and card that [form 002](OUTPATIENT.md) asks of who attended.
 - **A centre** has the code of the health authority and its tax number, its network, its type, its telephone and its address, optional too. The list of types is a working one of the guide, and not official. Whoever runs the installation writes them.
 - **Urban parishes** are those of INEC. The list of limits of CONALI only has the seat of each canton: `parishOfLimits` gives it, and what was chosen stays.
 

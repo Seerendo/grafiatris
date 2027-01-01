@@ -10,6 +10,7 @@ import {
   type AllergyAnswer,
   type BackgroundKind,
   type Blood,
+  type Box,
   type CareRecord,
   type Diagnosis,
   type Every,
@@ -82,6 +83,7 @@ export type BackgroundDraft = {
   since: string;
   atc: string;
   group: PriorityGroup | "";
+  box: Box | "";
 };
 /** What is said of the patient, over what was known of them: nursing and physicians write it. */
 export type KnownDraft = {
@@ -164,6 +166,7 @@ export const newBackground = (kind: BackgroundKind): BackgroundDraft => ({
   since: "",
   atc: "",
   group: "",
+  box: "",
 });
 export const newDiagnosis = (code: string, name: string, main: boolean): DiagnosisDraft => ({
   code,
@@ -316,6 +319,7 @@ export const knownInput = ({
       since: readSince(one.since) ?? "",
       atc: one.atc.trim().toUpperCase(),
       group: one.group || undefined,
+      box: one.box || undefined,
     }),
     ...(one.kind === "family" && relativeId ? { relativeId } : {}),
   })),

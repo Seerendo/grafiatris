@@ -25,7 +25,7 @@ the sex and the degree of the professionals. Of emergency: when they came, were 
 ## What stays written
 
 - **Every look is in the log** before it is shown, lists and searches too, and **Protección de datos** reads it.
-- **Each export is written, every time**: _Exportó su historia clínica_, with who and when.
+- **Each export is written, every time**: _Exportó su historia clínica_, with who and when. So is each [form 002](OUTPATIENT.md) that is printed: _Imprimió su formulario de consulta externa_.
 - The database refuses to change or delete the log and the earlier versions of a record.
 
 ## When it goes out

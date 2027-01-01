@@ -82,6 +82,10 @@ ${css}</style></head><body>${body}</body></html>`;
 
 type PrintPage = { title: string; css?: string; head?: string; free?: () => void };
 
+/** A document with a look of its own, such as an official form. */
+export const printSheet = (html: string, title: string, css: string): void =>
+  void run(() => printHtml(html, { title, css }));
+
 const SHEET_CSS = "@page{margin:14mm}";
 
 /** The body of a message in its own frame, unfolded in the page and kept apart from its styles. */

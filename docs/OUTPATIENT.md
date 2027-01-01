@@ -1,31 +1,41 @@
 # Outpatients, and form 002
 
-What the form of outpatients of Ecuador, `SNS-MSP/HCU-form.002/2021`, asks, and what Grafiatris has of it. Looked up on 1 January 2027.
+What the form of outpatients of Ecuador, `SNS-MSP/HCU-form.002/2021` (annex 4), asks, and where Grafiatris has it. Written over the two sheets of the form itself, on 1 January 2027. Its **instructions** have not been read: what is below _as we understand it_ is to be checked against them.
 
-**The official form could not be read.** Blocks A to G are from the two pages that a [copy in Studocu][copy] lets see, with their labels out of order. Of the
-blocks from H on, an [index of its instructions][index] only says that there are eleven in all. Both the form and its instructions have to be [obtained from ACESS][acess].
+| Block                | What it asks                                                                                                                                                                                           | In Grafiatris                                                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| A Centre and patient | Institution, its code, centre; number of the record, of the file and of the sheet; both surnames, both names, sex, age in years                                                                        | Administración → Centros, and Pacientes. The sheet is numbered by hand                                                 |
+| B Reason             | The reason, and first or subsequent                                                                                                                                                                    | Motivo de consulta                                                                                                     |
+| C Personal history   | Ten boxes: heart disease, hypertension, cerebrovascular, endocrine or metabolic, cancer, tuberculosis, mental, infectious, malformation, other. And what there is of surgery, obstetrics and allergies | Antecedentes. Each problem or past illness says its box, and so does what there is in the family                       |
+| D Family history     | The same ten                                                                                                                                                                                           | The same, with of whom                                                                                                 |
+| E Present problem    | Chronology, place, character, intensity, frequency, what makes it worse                                                                                                                                | Enfermedad o problema actual, in one text                                                                              |
+| F Vital signs        | Date, time and eleven measures                                                                                                                                                                         | Signos vitales: what Enfermería measured for that visit, and what the physician did. The body mass index is worked out |
+| G Organs and systems | Ten, a cross where there is something, and what it is                                                                                                                                                  | Revisión de órganos y sistemas. Ours are twelve: genital and urinary share a box, and so do bones and muscles          |
+| H Examination        | Fifteen regions and ten systems, a cross where there is something, and what it is                                                                                                                      | Examen físico: the twenty-five, and the general condition, which is written without a number                           |
+| I Diagnosis          | Six, with the code of ICD-10, presumptive or definitive                                                                                                                                                | Diagnóstico, the main ones first. Of more than six, more rows                                                          |
+| J Plan               | Diagnostic, therapeutic and educational                                                                                                                                                                | What was asked for, prescribed, referred and advised, when to come back at once, and the next visit                    |
+| K Who did it         | Date, time, name, both surnames, number of their document, signature and stamp                                                                                                                         | Configuración → Profesionales, of the one linked to the account. It is signed and stamped by hand over their name      |
 
-| Block of 2021        | What it asks                                                                                                                                                                                                    | In Grafiatris                                                                                                                                                                      |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A Centre and patient | Institution, its code, centre; number of the record, of the file and of the sheet; both surnames, both names, sex, age                                                                                          | Yes, in the centre and in Pacientes. **Not the number of the file**; that of the sheet is of paper                                                                                 |
-| B Reason             | The reason, and first or subsequent                                                                                                                                                                             | Yes, in Atención médica                                                                                                                                                            |
-| C Personal history   | Ten boxes: heart disease, hypertension, cerebrovascular, endocrine or metabolic, cancer, tuberculosis, mental, infectious, malformation, other. And what there is of clinical, surgical, obstetric and allergic | Yes, each on its own, with its code of ICD-10 and since when. **Not sorted into those ten**                                                                                        |
-| D Family history     | The same ten                                                                                                                                                                                                    | Yes, with of whom. **Not sorted into those ten**                                                                                                                                   |
-| E Present problem    | Chronology, place, character, intensity, frequency, what makes it worse                                                                                                                                         | Yes, in one text                                                                                                                                                                   |
-| F Vital signs        | Date and time, blood pressure, pulse, breathing, temperature, oxygen, capillary glucose and haemoglobin, weight, height, body mass index, waist                                                                 | **All of them**, in Enfermería and in Atención médica. The index is worked out                                                                                                     |
-| G Organs and systems | Ten: senses, respiratory, cardiovascular, digestive, genitourinary, endocrine, blood and lymph, skin, muscles and bones, nervous; and another. A cross where there is something, and what it is                 | Yes, and finer: genital and urinary apart, bones and muscles apart. **Not "another"**                                                                                              |
-| H on                 | **Not read**                                                                                                                                                                                                    | There is examination by regions, diagnoses (ICD-10, presumptive or definitive), plan, prescription, evolution, and who and when. **Whether it is all that is asked, is not known** |
+## Printing it
 
-Who writes what: **Enfermería** has block F and part of the background; **Atención médica** has all the rest, and sees what Enfermería measured.
+In an attention that ended, **Imprimir formulario 002**. Not in a draft, nor in one of emergency, which has its own form.
 
-## What is missing
+- It has the blocks, words, numbers and colours of the official one, always in Spanish. A block that is written beyond its lines **grows**: nothing is cut, and there are more sheets. Each says at its foot whose it is.
+- It says what was known of the patient **when that attention was last written**: nothing learnt later. Their name, documents and centre are those of now.
+- If the code of the centre, the identity card of the patient or the names and card of the professional are not written, it says so, and that cell is empty.
+- Each time is in the log of who saw the patient, as `print`.
+- The box of C and D comes from the code of ICD-10, and whoever writes it may choose another. What was written before there were boxes has that of its code, or "other".
 
-1. **The form itself**: nothing prints a 002. Only the prescription and the orders are printed.
-2. The ten boxes of C and D, and "another" in G.
-3. Whatever blocks H on ask that is not here.
+## As we understand it
 
-None of it is to be guessed: a printed form that is not the official one is of no use. It is done once the official one is here.
+- **Number of the record**: the identity card, or another document if they have none, or else the number of Grafiatris. **Number of the file**: that of their sheet, or else the number of Grafiatris.
+- **"ENF. C. VASCULAR"** is cerebrovascular disease, as the heart and hypertension have their own boxes.
+- **Institution of the system**: the one the centre is under, or else its network (public or private).
 
-[copy]: https://www.studocu.com/ec/document/universidad-ute/medicina-interna/2-002-consulta-externa-anamnesis-ex-fisico-prescripciones-2/93892721
-[index]: https://pdfcoffee.com/002-consulta-externa-anamnesis-ex-fisico-prescripciones-instr-pdf-free.html
-[acess]: http://www.acess.gob.ec/wp-content/uploads/2023/01/AM-00115-2021-Reglamento-e-instructivo-de-manejo-de-la-historia-clinica-unica.pdf
+## What does not go in it
+
+The evolution, the results of tests, pain and the other measures, and who came with the patient: the form has no place for them. That somebody is a victim of violence is not printed either, as a sheet may be read by anybody. All of it stays in the record.
+
+It is not signed electronically: [the regulation][115] lets it be signed by hand or electronically (art. 4).
+
+[115]: https://derechoecuador.com/registro-oficial-no378-martes-26-de-enero-de-2021/

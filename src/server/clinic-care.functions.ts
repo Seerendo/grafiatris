@@ -20,6 +20,7 @@ import { authMiddleware } from "@/lib/auth/middleware";
 import { findCare, readCare, readCareWaiting, readRecord, saveCare } from "@/server/clinic/care";
 import { clinicDoor } from "@/server/clinic/door";
 import { exportRecord } from "@/server/clinic/export";
+import { readForm002 } from "@/server/clinic/form-002";
 import {
   atc,
   backgroundShape,
@@ -71,6 +72,12 @@ export const careRecord = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator((input: unknown) => oneShape.parse(input))
   .handler(clinicDoor(PART, oneShape, (context, ask) => readCare(context, ask.id)));
+
+/** It writes who printed it, so it is not a GET. */
+export const careForm002 = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => oneShape.parse(input))
+  .handler(clinicDoor(PART, oneShape, (context, ask) => readForm002(context, ask.id)));
 
 const chosen = z.object({ id }).nullable();
 const saveShape = z.object({

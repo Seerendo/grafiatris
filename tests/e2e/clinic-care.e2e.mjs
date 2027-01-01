@@ -6,7 +6,7 @@
  * Against the test stack: node --test tests/e2e/clinic-care.e2e.mjs
  */
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { after, before, describe, test } from "node:test";
 import { card, launch, member, partsOn, query, signIn, until } from "./harness.mjs";
 
@@ -153,6 +153,11 @@ describe("clinic care", { timeout: 300_000 }, () => {
       await added.fill("");
       await pick(form(), /^Código CIE-10/, one.name);
       assert.equal(await added.inputValue(), one.name);
+      // Its box of form 002 comes with the code.
+      assert.notEqual(
+        await form().getByRole("combobox", { name: "Casilla del formulario 002" }).inputValue(),
+        "",
+      );
       await pick(form(), "Gravedad", "Leve");
       await shot("problem");
       await page.setViewportSize({ width: 382, height: 850 });
@@ -281,6 +286,18 @@ describe("clinic care", { timeout: 300_000 }, () => {
       async () => (await page.evaluate(() => window.printed.join())).includes("Jarabe inventado"),
       "printed",
     );
+    await button("Imprimir formulario 002", form()).click();
+    await until(
+      async () =>
+        (await page.evaluate(() => window.printed.at(-1))).includes("K. DATOS DEL PROFESIONAL"),
+      "form",
+    );
+    await form().getByText("El formulario salió sin: el Unicódigo del centro").waitFor();
+    if (process.env.E2E_SHOTS)
+      await writeFile(
+        `${process.env.E2E_SHOTS}/form-002.html`,
+        await page.evaluate(() => document.querySelector('[data-ui="print-frame"]').srcdoc),
+      );
     await form().getByLabel("Enfermedad o problema actual").fill("Desde hace cuatro días.");
     await button("Guardar cambios", form()).click();
     await until(

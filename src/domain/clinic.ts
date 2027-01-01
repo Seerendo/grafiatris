@@ -139,6 +139,7 @@ export const ACCESS_NAMES: Record<string, string> = {
   reason: "Escribió un motivo para ver su historia",
   record: "Vio su historia clínica",
   export: "Exportó su historia clínica",
+  print: "Imprimió su formulario de consulta externa",
   found: "Otro sistema preguntó si es paciente",
   missed: "Otro sistema preguntó por su documento con otra fecha de nacimiento",
   sent: "Otro sistema recibió su historia clínica",

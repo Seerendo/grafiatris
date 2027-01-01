@@ -51,6 +51,36 @@ export const { ids: PRIORITY_GROUPS, names: PRIORITY_GROUP_NAMES } = pairs([
 ]);
 export type PriorityGroup = (typeof PRIORITY_GROUPS)[number];
 
+/** The ten boxes of form 002 of Ecuador for what they or their family have had. */
+export const { ids: BOXES, names: BOX_NAMES } = pairs([
+  ["heart", "Cardiopatía"],
+  ["pressure", "Hipertensión"],
+  ["brain", "Enfermedad cerebrovascular"],
+  ["glands", "Endócrino metabólico"],
+  ["cancer", "Cáncer"],
+  ["tuberculosis", "Tuberculosis"],
+  ["mind", "Enfermedad mental"],
+  ["infection", "Enfermedad infecciosa"],
+  ["malformation", "Malformación"],
+  ["other", "Otro"],
+]);
+export type Box = (typeof BOXES)[number];
+/** By the chapters and blocks of ICD-10. The first that has it. */
+const BOX_CODES: readonly (readonly [Box, RegExp])[] = [
+  ["pressure", /^I1[0-5]/],
+  ["brain", /^(I6\d|G4[56])/],
+  ["heart", /^I([034]\d|2\d|5[012])/],
+  ["glands", /^E/],
+  ["cancer", /^(C|D0)/],
+  ["tuberculosis", /^(A1[5-9]|B90)/],
+  ["mind", /^F/],
+  ["infection", /^[AB]/],
+  ["malformation", /^Q/],
+];
+/** The one a diagnosis goes in, which whoever writes it may change. */
+export const boxOf = (code: string | undefined): Box | undefined =>
+  code ? (BOX_CODES.find(([, has]) => has.test(code))?.[0] ?? "other") : undefined;
+
 /** What each kind says besides its words. What was written before any of it has none. */
 export type BackgroundDetails = {
   allergen?: Allergen;
@@ -64,16 +94,17 @@ export type BackgroundDetails = {
   /** Of ATC: what the medicine is made of. */
   atc?: string;
   group?: PriorityGroup;
+  box?: Box;
 };
 export type BackgroundDetail = keyof BackgroundDetails;
 export const DETAILS_OF: Record<BackgroundKind, readonly BackgroundDetail[]> = {
   allergy: ["allergen", "risk", "reaction", "severity", "since"],
-  problem: ["code", "severity", "since"],
-  illness: ["code", "since"],
+  problem: ["code", "box", "severity", "since"],
+  illness: ["code", "box", "since"],
   surgery: ["since"],
   medicine: ["atc", "since"],
   habit: [],
-  family: ["code"],
+  family: ["code", "box"],
   reproductive: [],
   priority: ["group", "since"],
   other: [],
@@ -202,17 +233,30 @@ export const { ids: ORGANS, names: ORGAN_NAMES } = pairs([
 export type Organ = (typeof ORGANS)[number];
 export const { ids: REGIONS, names: REGION_NAMES } = pairs([
   ["general", "Estado general"],
-  ["skin", "Piel"],
+  ["skin", "Piel y faneras"],
   ["head", "Cabeza"],
+  ["eyes", "Ojos"],
+  ["ears", "Oídos"],
+  ["nose", "Nariz"],
+  ["mouth", "Boca"],
+  ["throat", "Orofaringe"],
   ["neck", "Cuello"],
   ["chest", "Tórax"],
-  ["breasts", "Mamas"],
+  ["breasts", "Axilas y mamas"],
   ["abdomen", "Abdomen"],
-  ["pelvis", "Pelvis e ingle"],
+  ["pelvis", "Pelvis, ingle y periné"],
   ["genitals", "Genitales"],
   ["spine", "Columna"],
   ["arms", "Extremidades superiores"],
   ["legs", "Extremidades inferiores"],
+  ["senses", "Órganos de los sentidos"],
+  ["respiratory", "Sistema respiratorio"],
+  ["heart", "Sistema cardiovascular"],
+  ["digestive", "Sistema digestivo"],
+  ["urinary", "Sistema urinario"],
+  ["muscles", "Sistema músculo-esquelético"],
+  ["glands", "Sistema endócrino"],
+  ["blood", "Sistema hemolinfático"],
   ["neurological", "Neurológico"],
 ]);
 export type Region = (typeof REGIONS)[number];

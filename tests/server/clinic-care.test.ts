@@ -10,6 +10,8 @@ import {
   sameDiagnosis,
   tooMany,
 } from "../../src/domain/clinic-care.ts";
+import { boxOf } from "../../src/domain/clinic-care.ts";
+import { form002 } from "../../src/domain/clinic-form-002.ts";
 import type { Take } from "../../src/domain/clinic-nursing.ts";
 import {
   card,
@@ -511,4 +513,158 @@ test("without an appointment or an attention, the record asks for a reason, and 
   await sql`alter table clinic_reason enable trigger clinic_reason_stays`;
   await bad("dario", "clinicalRecord", { id: other }, /motivo/);
   await good("dora", "clinicalRecord", { id: other });
+});
+
+test("each diagnosis has its box in form 002", () => {
+  for (const [code, box] of [
+    ["I10", "pressure"],
+    ["I219", "heart"],
+    ["I500", "heart"],
+    ["I639", "brain"],
+    ["I839", "other"],
+    ["E119", "glands"],
+    ["D051", "cancer"],
+    ["D500", "other"],
+    ["A150", "tuberculosis"],
+    ["A09", "infection"],
+    ["F320", "mind"],
+    ["Q210", "malformation"],
+    ["", undefined],
+  ] as const)
+    assert.equal(boxOf(code), box, code);
+});
+
+test("form 002 has each thing in its block, as it was known then", async () => {
+  const patientId = randomUUID();
+  await good("ada", "saveClinicPatient", {
+    id: patientId,
+    orgId: "norte",
+    unidentified: false,
+    given: "Alba María",
+    family: "Ficticia Inventada",
+    sex: "female",
+    born: "1980-01-01",
+    bornAbout: false,
+    documents: [{ type: "national", number: card("alba") }],
+    phone: "",
+    email: "",
+    address: "",
+    contacts: [],
+    more: { family2: "Inventada", file: "F-12" },
+  });
+  await put("professional", "Dra. Dora", {
+    details: {
+      accountId: "dora",
+      given: "Dora Luz",
+      family: "Inventada",
+      family2: "Nadie",
+      card: card("dora"),
+    },
+  });
+  await good("dora", "saveAccessReason", {
+    id: randomUUID(),
+    orgId: "norte",
+    patientId,
+    kind: "walkin",
+    note: "",
+  });
+  const item = (kind: string, text: string, more: object = {}) => ({
+    id: randomUUID(),
+    kind,
+    text,
+    note: "",
+    ...more,
+  });
+  const at = Date.now() - 50_000;
+  const input = care(
+    {
+      patientId,
+      background: {
+        allergies: "none",
+        add: [
+          item("illness", "Otra cosa", { code: "B001", box: "other" }),
+          item("problem", "Algo infeccioso", { code: "B001", since: "2020-05" }),
+          item("surgery", "Cirugía inventada"),
+          item("family", "Azúcar alta", { box: "glands" }),
+        ],
+        end: [],
+      },
+    },
+    full({
+      organs: [
+        { organ: "urinary", note: "Ardor" },
+        { organ: "genital", note: "Nada más" },
+      ],
+      exam: [
+        { region: "throat", finding: "abnormal", note: "Roja" },
+        { region: "respiratory", finding: "normal", note: "" },
+        { region: "general", finding: "normal", note: "Bien" },
+      ],
+      takes: [
+        {
+          id: randomUUID(),
+          at,
+          values: { systolic: 120, diastolic: 80, weight: 60, height: 160, waist: 80 },
+        },
+      ],
+      diagnoses: [
+        diagnosis({ code: "B001", rank: "other", certainty: "definitive" }),
+        diagnosis({ code: "A00" }),
+      ],
+      instructions: "Reposo",
+      back: 7,
+    }),
+  );
+  await good("dora", "saveCareRecord", input);
+  // Learnt in another attention, so it is not of that one.
+  await new Promise((done) => setTimeout(done, 5));
+  await good(
+    "dora",
+    "saveCareRecord",
+    care(
+      { patientId, background: { add: [item("surgery", "Posterior")], end: [] } },
+      full({ diagnoses: [diagnosis({ code: "A00" })] }),
+    ),
+  );
+  const { source } = await good("dora", "careForm002", { id: input.id });
+  const clock = {
+    day: (one: number) => partsIn(one, ZONE).day,
+    time: () => "10:00",
+  };
+  const form = form002(source, clock);
+  assert.deepEqual(form.names, ["Ficticia", "Inventada", "Alba", "María"]);
+  assert.equal(form.history, card("alba"));
+  assert.equal(form.file, "F-12");
+  assert.deepEqual(form.personal.boxes, ["infection", "other"]);
+  assert.match(form.personal.lines[0]!, /^8\. Algo infeccioso \(B00\.1\) desde 05\/2020/);
+  assert.ok(form.personal.lines.includes("Alergia: no tiene alergias conocidas"));
+  assert.ok(form.personal.lines.includes("Cirugía: Cirugía inventada"));
+  assert.doesNotMatch(JSON.stringify(form), /Posterior/);
+  assert.deepEqual(form.family.boxes, ["glands"]);
+  assert.deepEqual(form.organs.marked, [6]);
+  assert.deepEqual(form.exam.marked, ["7R"]);
+  assert.deepEqual(form.exam.lines, ["Estado general: Bien", "7R: Roja", "2S: normal"]);
+  assert.deepEqual(form.signs[0]!.values.slice(1, 7), ["120/80", "", "", "60", "160", "23.44"]);
+  assert.deepEqual(
+    form.diagnoses.map((one) => one.definitive),
+    [false, true],
+  );
+  assert.deepEqual(form.plan, ["Indicaciones: Reposo", "Próximo control: en 7 días"]);
+  assert.deepEqual(form.professional, {
+    given: "Dora",
+    family: "Inventada",
+    family2: "Nadie",
+    card: card("dora"),
+    signs: "dora",
+  });
+  // The centre of these tests has no code.
+  assert.deepEqual(form.gaps, ["centre"]);
+
+  const printed = await sql<{ who: string }>`
+    select actor_id as who from clinic_access where patient_id = ${patientId} and action = 'print'`;
+  assert.deepEqual(printed, [{ who: "dora" }]);
+  await bad("nora", "careForm002", { id: input.id }, /rol|acceso|no está/);
+  const draft = care({ patientId, done: false });
+  await good("dora", "saveCareRecord", draft);
+  await bad("dora", "careForm002", { id: draft.id }, /terminada/);
 });

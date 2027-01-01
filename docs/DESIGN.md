@@ -80,4 +80,4 @@ Outside of it, and none of it is code:
 
 ## Later
 
-[The rest of emergency](EMERGENCY.md#what-is-missing), [the form of outpatients](OUTPATIENT.md#what-is-missing), admissions and beds, medicines and pharmacy, laboratory, imaging, cash desk, the family tree over Grafeno, and appointments in a calendar.
+[The rest of emergency](EMERGENCY.md#what-is-missing), admissions and beds, medicines and pharmacy, laboratory, imaging, cash desk, the family tree over Grafeno, and appointments in a calendar.

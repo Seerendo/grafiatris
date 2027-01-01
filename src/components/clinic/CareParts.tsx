@@ -14,6 +14,9 @@ import {
   ALLERGY_NAMES,
   allergiesOf,
   BACKGROUND_NAMES,
+  BOX_NAMES,
+  BOXES,
+  boxOf,
   BACKGROUNDS,
   BLOODS,
   CERTAINTIES,
@@ -284,6 +287,7 @@ const aboutOf = (one: BackgroundItem): string =>
     one.reaction && t("Reacción: {0}", { 0: one.reaction }),
     one.severity && t(SEVERITY_NAMES[one.severity]),
     one.code && shownCode("icd10", one.code),
+    one.box && t(BOX_NAMES[one.box]),
     one.atc && `ATC ${one.atc}`,
     one.since && t("Desde {0}", { 0: writeSince(one.since) }),
   ]
@@ -563,10 +567,21 @@ function BackgroundFields({
             change({
               code,
               codeName,
+              // Where that one goes, unless another was chosen.
+              ...(one.box === (boxOf(one.code) ?? "") ? { box: boxOf(code) ?? "" } : {}),
               // What the list calls it, until it is said in other words.
               ...(!one.text.trim() || one.text === one.codeName ? { text: codeName } : {}),
             })
           }
+        />
+      ) : null}
+      {asks.includes("box") ? (
+        <Pick
+          label={t("Casilla del formulario 002")}
+          choices={choicesOf(BOXES, BOX_NAMES)}
+          value={one.box}
+          onChange={(id) => change({ box: id as BackgroundDraft["box"] })}
+          none={t("Sin indicar")}
         />
       ) : null}
       {asks.includes("allergen") ? (

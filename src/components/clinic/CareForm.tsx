@@ -21,7 +21,7 @@ import type { Appointment, CatalogKind } from "@/domain/clinic-agenda";
 import { monthsOn } from "@/domain/clinic-nursing";
 import { PERMISSION } from "@/domain/permissions";
 import { uuid } from "@/lib/uuid";
-import { saveCareRecord } from "@/server/clinic-care.functions";
+import { careForm002, saveCareRecord } from "@/server/clinic-care.functions";
 import type { ClinicalRecord } from "@/server/clinic/care";
 import { AdvicePart, useTimes, WherePart } from "./attention-parts";
 import {
@@ -51,12 +51,19 @@ import type { InTab } from "./ClinicScreen";
 import { blankTake, takeOf } from "./nursing-draft";
 import { Facts } from "./parts";
 import { aboutOf, nameOf, numberText } from "./text";
+import { printForm002 } from "./print-form-002";
 import { useCatalog } from "./use-catalog";
 import { Takes, VitalsTable } from "./Vitals";
 
 const KINDS: readonly CatalogKind[] = ["care", "relation", "advice", "place"];
 const CHECK_IT = "Revisa lo que está marcado.";
 const MOST_ADVICE = 20;
+/** What form 002 may go without, in the words of where it is written. */
+const WITHOUT = {
+  centre: "el Unicódigo del centro",
+  patient: "la cédula del paciente",
+  professional: "los nombres y la cédula del profesional",
+} as const;
 const PANES = [
   ["reason", "Motivo de consulta"],
   ["background", "Antecedentes"],
@@ -122,6 +129,8 @@ export function CareForm({
   const [tried, setTried] = useState<"" | "draft" | "done">("");
   const [kept, setKept] = useState(false);
   const { busy, error, setError, send } = useSending();
+  const [without, setWithout] = useState("");
+  const [printing, setPrinting] = useState(false);
   const catalog = useCatalog(orgId, seen, KINDS);
   const ended = first?.status === "done";
   const locked = ended && !first.mine;
@@ -233,6 +242,19 @@ export function CareForm({
     void send(event, () => save(done));
   };
 
+  const printForm = async () => {
+    setPrinting(true);
+    setError("");
+    setWithout("");
+    const answer = await careForm002({ data: { id } }).catch(() => null);
+    setPrinting(false);
+    if (!answer?.ok) return setError(answer?.error ?? "No se pudo completar.");
+    setWithout(
+      printForm002(answer.source)
+        .map((one) => t(WITHOUT[one]))
+        .join(", "),
+    );
+  };
   const writing: Writing = { draft, set, tried: tried !== "", catalog };
   const shows: Record<PaneId, () => ReactNode> = {
     reason: () => <ReasonPart {...writing} had={had} error={missing("reason")} />,
@@ -395,6 +417,17 @@ export function CareForm({
       error={(error === CHECK_IT && !marked ? "" : t(error)) || catalog.error}
       aside={
         <>
+          {ended && !dirty && !first.emergencyId ? (
+            <button
+              type="button"
+              disabled={printing}
+              onClick={() => void printForm()}
+              className={PLAIN}
+            >
+              <Printer className="size-4" aria-hidden="true" />
+              {t("Imprimir formulario 002")}
+            </button>
+          ) : null}
           {papers.map(([kind, name]) => (
             <button
               key={kind}
@@ -414,6 +447,11 @@ export function CareForm({
       panes={
         <>
           <AllergyStrip of={background} />
+          {without ? (
+            <p role="status" className="px-4 py-2 text-sm text-muted">
+              {t("El formulario salió sin: {0}.", { 0: without })}
+            </p>
+          ) : null}
           <PaneStrip label={t("Atención médica")} panes={panes} current={pane} onChange={setPane} />
         </>
       }
