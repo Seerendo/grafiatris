@@ -26,6 +26,7 @@ What there is, why it is so, and what is missing. Who may see what is in [ACCESS
 | Nursing      | `server/clinic/nursing.ts`                    | Between the appointment and being seen, or skipped, as each service says. What is measured goes with the age                                                         |
 | Background   | `server/clinic/background.ts`                 | Allergies, blood type, health problems: of the patient, and not of one attention                                                                                     |
 | Medical care | `server/clinic/care.ts`                       | Drafts, diagnoses, prescriptions and orders on paper, and the clinical record. Once it ends, only who did it corrects it                                             |
+| Studies      | `server/clinic/studies.ts`                    | [Data without identity](STUDIES.md), asked for by one person and approved by another                                                                                 |
 | Lists        | `server/clinic/codes.ts`                      | ICD-10 and LOINC, loaded from their official file by a direction. **They are not in this repository**: their texts have owners                                       |
 
 A patient's page is only of who they are. What each part knows of them is in that part.

@@ -1,6 +1,7 @@
 import { Download } from "lucide-react";
 import { useState } from "react";
 import { t } from "@/app/i18n";
+import { download } from "@/components/modules/download";
 import { Part, Problem } from "@/components/modules/parts";
 import { PRIMARY } from "@/components/modules/text";
 import type { Patient } from "@/domain/clinic";
@@ -22,16 +23,6 @@ const lacksOf = ({ paper, centres, professionals, diagnoses, allergies }: FhirGa
   ...(diagnoses ? [t("Diagnósticos sin código CIE-10: {0}.", { 0: diagnoses })] : []),
 ];
 
-function download(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: "application/fhir+json" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  // The browser reads it after the click.
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
-
 /** The record of a patient as a file for another system. */
 export function ExportRecord({ patient }: { patient: Patient }) {
   const [busy, setBusy] = useState(false);
@@ -45,7 +36,11 @@ export function ExportRecord({ patient }: { patient: Patient }) {
     setBusy(false);
     if (!answer?.ok) return setError(t(answer?.error ?? "No se pudo completar."));
     // Its name says nobody's: it is seen by whoever looks at the folder.
-    download(`historia-${patient.number ?? "sin-numero"}.fhir.json`, answer.file);
+    download(
+      `historia-${patient.number ?? "sin-numero"}.fhir.json`,
+      answer.file,
+      "application/fhir+json",
+    );
     setLacks(lacksOf(answer.gaps));
   };
   return (

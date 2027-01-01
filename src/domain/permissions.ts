@@ -15,6 +15,8 @@ export const PERMISSION = {
   clinicPractise: "clinic.practise",
   clinicManage: "clinic.manage",
   clinicSupervise: "clinic.supervise",
+  /** To ask for data without identity, and to take it once somebody else approves it. */
+  clinicStudy: "clinic.study",
   /** Who works in the centre, and as what. */
   centreStaff: "centre.staff",
 } as const;
@@ -57,6 +59,11 @@ export const ROLES = {
   privacy: {
     name: "Protección de datos",
     keys: [PERMISSION.clinicUse, PERMISSION.clinicPatients, PERMISSION.clinicSupervise],
+  },
+  // They see no patient: what they are given says of nobody who it is.
+  research: {
+    name: "Investigación",
+    keys: [PERMISSION.clinicUse, PERMISSION.clinicStudy],
   },
 } as const satisfies Record<string, { name: string; keys: readonly PermissionKey[] }>;
 

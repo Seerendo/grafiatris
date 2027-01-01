@@ -5,13 +5,13 @@ What was done so another health system can understand what is written here, why 
 
 ## What there is
 
-| What                      | Where                                                          | State                      |
-| ------------------------- | -------------------------------------------------------------- | -------------------------- |
-| Codes of the catalogues   | `domain/clinic-standards.ts`, `server/clinic/catalog-start.ts` | Done                       |
-| Who is who                | `domain/clinic-papers.ts`                                      | Done                       |
-| A record as a file        | `server/clinic/fhir.ts`, `server/clinic/export.ts`             | Done: HL7 FHIR R4, one way |
-| Data for studies          |                                                                | Not yet                    |
-| Talking to another system |                                                                | Not yet                    |
+| What                      | Where                                                          | State                        |
+| ------------------------- | -------------------------------------------------------------- | ---------------------------- |
+| Codes of the catalogues   | `domain/clinic-standards.ts`, `server/clinic/catalog-start.ts` | Done                         |
+| Who is who                | `domain/clinic-papers.ts`                                      | Done                         |
+| A record as a file        | `server/clinic/fhir.ts`, `server/clinic/export.ts`             | Done: HL7 FHIR R4, one way   |
+| Data for studies          | `server/clinic/anonymous.ts`, [STUDIES.md](STUDIES.md)         | Done: a CSV without identity |
+| Talking to another system |                                                                | Not yet                      |
 
 FHIR is the way out and in, and not the way of keeping.
 
@@ -117,11 +117,10 @@ of what this note says: no text for people in each resource, and what goes with 
 
 ## What is missing
 
-1. **Data for studies, without identity**, with its risk of being recognised measured.
-2. **A door for other systems**, with its own keys and log: to send an attention, and to ask for one.
-3. **Duplicates** between systems. Joining two records is always approved by a person.
-4. **Reading** a file of another system.
-5. **The parts of the guide whose module does not exist here**: laboratory (`LaboratoryResult`, `LaboratoryReport`, `Specimen`), `Immunization`, `HealthcareService` and `Provenance`. What a physician
+1. **A door for other systems**, with its own keys and log: to send an attention, and to ask for one.
+2. **Duplicates** between systems. Joining two records is always approved by a person.
+3. **Reading** a file of another system.
+4. **The parts of the guide whose module does not exist here**: laboratory (`LaboratoryResult`, `LaboratoryReport`, `Specimen`), `Immunization`, `HealthcareService` and `Provenance`. What a physician
    copies of a result goes as an `Observation` with its words.
 
 One thing is a question for the guide and not for here: it refuses an identity card whose third digit is over 5. Such a card is still taken, so that nobody is left without being registered, and goes

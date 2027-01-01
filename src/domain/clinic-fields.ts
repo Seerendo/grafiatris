@@ -80,7 +80,7 @@ export const IDENTITIES = [
   ["other", "Otra"],
   ["unsaid", "Prefiere no decirlo"],
 ] as const;
-const ZONES = [
+export const ZONES = [
   ["U", "Urbana"],
   ["R", "Rural"],
 ] as const;

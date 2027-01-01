@@ -37,6 +37,10 @@ the sex and the degree of the professionals.
 - **A professional goes with their licence**, and with their own card only when they have none.
 - The mark asks whoever receives it to take care. It does not force them.
 
+## For studies
+
+Data without identity is asked for by who sees no patient, measured, and approved by somebody else: [STUDIES.md](STUDIES.md). What it does not protect from is there too.
+
 ## Around it
 
 - The database and Grafeno are in a network **with no way out to the internet**. Only ids go to Grafeno.
@@ -48,4 +52,4 @@ the sex and the degree of the professionals.
 ## What is missing
 
 What stops it from having real patients is in [DESIGN.md](DESIGN.md#before-the-first-real-patient). Of data, above all: a second factor, copies on another machine, a reason in
-Enfermería too, a log chained row by row, and the law of the country read by whoever knows it. Data for studies, without identity, does not exist yet.
+Enfermería too, a log chained row by row, and the law of the country read by whoever knows it.

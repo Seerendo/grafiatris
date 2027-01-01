@@ -11,6 +11,7 @@ import {
   BookMarked,
   Building2,
   ClipboardCheck,
+  ChartColumn,
   CalendarDays,
   Ticket,
   User,
@@ -31,6 +32,7 @@ export type SectionId =
   | "nursing"
   | "care"
   | "reasons"
+  | "studies"
   | "catalogs"
   | "team"
   | "centre-activity"
@@ -47,7 +49,8 @@ export type Entry = {
   icon: LucideIcon;
   /** One without it is a branch, there while something inside it is. */
   opens?: SectionId;
-  permission?: MenuKey;
+  /** Any of them opens it. */
+  permission?: MenuKey | readonly MenuKey[];
   inside?: Entry[];
 };
 
@@ -97,6 +100,13 @@ export const MENU: Entry[] = [
     icon: ClipboardCheck,
     opens: "reasons",
     permission: PERMISSION.clinicSupervise,
+  },
+  {
+    id: "studies",
+    name: "Estudios",
+    icon: ChartColumn,
+    opens: "studies",
+    permission: [PERMISSION.clinicStudy, PERMISSION.clinicSupervise],
   },
   {
     // Of a centre for its direction, and of the installation for whoever runs it: nobody is both.
@@ -165,7 +175,7 @@ export function keep(
   wanted: string,
 ): Entry[] {
   return entries.flatMap((entry) => {
-    if (entry.permission && !can(entry.permission)) return [];
+    if (entry.permission && ![entry.permission].flat().some(can)) return [];
     const named = foldText(t(entry.name)).includes(wanted);
     if (entry.opens) return named ? [entry] : [];
     const inside = keep(entry.inside ?? [], can, named ? "" : wanted);

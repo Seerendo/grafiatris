@@ -180,7 +180,11 @@ export const staffFind = createServerFn({ method: "POST" })
   .validator((input: unknown) => findShape.parse(input))
   .handler(accounts.directorDoor(accounts.findAccount));
 
-const rolesShape = z.object({ orgId: id, userId: id, roles: z.array(z.enum(ROLE_IDS)).max(5) });
+const rolesShape = z.object({
+  orgId: id,
+  userId: id,
+  roles: z.array(z.enum(ROLE_IDS)).max(ROLE_IDS.length),
+});
 export const staffRoles = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => rolesShape.parse(input))
