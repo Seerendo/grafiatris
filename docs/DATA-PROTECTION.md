@@ -1,0 +1,51 @@
+# How the data of a patient is protected
+
+What is in place, what it protects from, and what it does not. Who may see what is in [ACCESS.md](ACCESS.md); what goes out to other systems, in
+[INTEROPERABILITY.md](INTEROPERABILITY.md). It describes the program: **it is not a certificate, and nobody has said that it complies with any law**.
+
+## In the database
+
+- **Each patient has a key**, and what is written of them is sealed with it (AES-256-GCM, `server/clinic/seal.ts`): who they are, background, nursing, medical care, the notes of
+  their appointments, the reasons to open their record, and every earlier version. Each piece is tied to its patient and its place: moved elsewhere, it does not open.
+- **That key is sealed with the one of the installation**, `GRAFIATRIS_ENCRYPTION_KEY`. It can be changed: with the old one in `GRAFIATRIS_ENCRYPTION_KEY_PREVIOUS`, what it sealed is sealed again
+  when the program starts. With a key that is not that of the database, nothing of a patient is opened or written.
+- **They are found without their name being written**: by a keyed digest (HMAC-SHA-256) of each word and document, different in each institution.
+
+**What is not sealed**, and whoever has the database can read: that a patient exists and the number of their record; with which centre, service and professional they had an appointment or an
+attention, when, and how it ended; what nursing attended them for; who is family of whom, by their ids; the log of accesses; the accounts; and the catalogues, with the card and the licence
+of the professionals.
+
+## Who opens it
+
+- **Nobody sees everything**, and the database refuses it too ([ACCESS.md](ACCESS.md)). Whoever runs the installation sees nothing of a patient.
+- A physician who is not attending a patient **writes why** before opening their record, and somebody else reviews it.
+- A session lasts twelve hours. Ten tries a minute on an account.
+
+## What stays written
+
+- **Every look is in the log** before it is shown, lists and searches too, and **Protección de datos** reads it.
+- **Each export is written, every time**: _Exportó su historia clínica_, with who and when.
+- The database refuses to change or delete the log and the earlier versions of a record.
+
+## When it goes out
+
+- **Only who may read a record exports it**: Medicina, with the same reason.
+- **The file is not encrypted**, and the screen says so before. Out of here, whoever has it can read it: it is to be sent by a channel that protects it, and deleted afterwards.
+- Its name has the number of the record, and not the name of the patient.
+- **It is marked as restricted** (`R` of HL7). So are, one by one, the attentions with a diagnosis of mental health, HIV or violence, by their code of ICD-10; contraceptives; sexual and
+  reproductive background; and the gender identity. What a note says in its own words is not recognised: that is why the whole is marked.
+- **A professional goes with their licence**, and with their own card only when they have none.
+- The mark asks whoever receives it to take care. It does not force them.
+
+## Around it
+
+- The database and Grafeno are in a network **with no way out to the internet**. Only ids go to Grafeno.
+- The program listens only to its own machine unless it is told otherwise. **HTTPS is put in front of it** by a proxy or a tunnel.
+- Its answers carry headers against being framed or loading anything from elsewhere (`lib/security-headers.ts`).
+- **A copy a day**, checked, for fourteen days. The key is not in it: **without the key a copy is of no use**, so keep one of each, in different places.
+- Official lists with owners (ICD-10, LOINC) are loaded by each installation and are not in the repository.
+
+## What is missing
+
+What stops it from having real patients is in [DESIGN.md](DESIGN.md#before-the-first-real-patient). Of data, above all: a second factor, copies on another machine, a reason in
+Enfermería too, a log chained row by row, and the law of the country read by whoever knows it. Data for studies, without identity, does not exist yet.

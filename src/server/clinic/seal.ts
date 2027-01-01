@@ -5,7 +5,7 @@ import { decrypt, encrypt } from "@/server/crypto";
 /**
  * What is written of a patient is sealed with a key of that patient, itself sealed with that of the
  * installation (server/crypto.ts), so changing the latter only seals the keys again
- * (server/secret-rotation.ts). It goes tied to its patient and to what it is: moved to another
+ * (server/key-check.ts). It goes tied to its patient and to what it is: moved to another
  * place, it does not open.
  */
 export type PatientKey = { id: string; key: Buffer };

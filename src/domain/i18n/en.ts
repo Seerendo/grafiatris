@@ -668,6 +668,24 @@ export const en: Record<string, string> = {
   Revisados: "Reviewed",
   "Motivos de acceso": "Reasons for access",
   Reservado: "Reserved",
+  Exportar: "Export",
+  "Exportar la historia": "Export the record",
+  "Exportó su historia clínica": "Exported their clinical record",
+  "Descargar archivo": "Download file",
+  "Preparando…": "Preparing…",
+  "Un archivo HL7 FHIR R4 con sus datos, antecedentes y todas las atenciones terminadas, para entregarlo a otro sistema de salud.":
+    "An HL7 FHIR R4 file with their details, background and all the attentions that ended, to give to another health system.",
+  "El archivo no está cifrado: quien lo tenga puede leer toda la historia. Queda registrado que lo descargaste.":
+    "The file is not encrypted: whoever has it can read the whole record. It is logged that you downloaded it.",
+  "Archivo descargado.": "File downloaded.",
+  "Lo que le falta para que otro sistema lo reconozca:":
+    "What it lacks for another system to recognise it:",
+  "El paciente no tiene un documento que otros sistemas reconozcan.":
+    "The patient has no document that other systems recognise.",
+  "Centros sin Unicódigo ni RUC: {0}.": "Centres without a health code or a tax number: {0}.",
+  "Profesionales sin registro ni cédula válida vinculados a su cuenta: {0}.":
+    "Professionals without a licence or a valid card linked to their account: {0}.",
+  "Diagnósticos sin código CIE-10: {0}.": "Diagnoses without an ICD-10 code: {0}.",
   "Ese motivo no está.": "That reason is not there.",
   "Lo que escribiste tú lo revisa otra persona.": "What you wrote is reviewed by somebody else.",
   "Otra persona ya lo revisó.": "Somebody else has already reviewed it.",

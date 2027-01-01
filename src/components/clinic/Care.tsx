@@ -29,6 +29,7 @@ import { AllergyStrip, BackgroundList } from "./CareParts";
 import { CareTable, measuredIn } from "./CareTable";
 import type { InTab } from "./ClinicScreen";
 import { Finder } from "./Finder";
+import { ExportRecord } from "./ExportRecord";
 import { Empty, NoMatch } from "./parts";
 import { carePlace, recordPlace } from "./sections";
 import { aboutOf, nameOf, numberText, shortPaper } from "./text";
@@ -481,6 +482,7 @@ export function RecordPage({ id, orgId, seen, asked, onOpen, onTell }: InTab & {
   const [error, setError] = useState("");
   const [asks, setAsks] = useState<Asked>();
   const [told, setTold] = useState(0);
+  const [exporting, setExporting] = useState(false);
   useEffect(() => {
     let on = true;
     void clinicalRecord({ data: { id } })
@@ -506,12 +508,23 @@ export function RecordPage({ id, orgId, seen, asked, onOpen, onTell }: InTab & {
       title={nameOf(patient)}
       about={`${numberText(patient)} · ${aboutOf(patient)}`}
       aside={
-        <button type="button" onClick={() => onOpen(patient.id)} className={PLAIN}>
-          {t("Ver ficha")}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            aria-expanded={exporting}
+            onClick={() => setExporting(!exporting)}
+            className={PLAIN}
+          >
+            {t("Exportar")}
+          </button>
+          <button type="button" onClick={() => onOpen(patient.id)} className={PLAIN}>
+            {t("Ver ficha")}
+          </button>
+        </div>
       }
       panes={<AllergyStrip of={background} />}
     >
+      {exporting ? <ExportRecord patient={patient} /> : null}
       <Part title={t("Antecedentes")}>
         {background.items.length ? (
           <BackgroundList items={background.items} />

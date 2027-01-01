@@ -127,10 +127,15 @@ export async function findNursing(
 }
 
 /** What nursing did with a patient in any centre of their institution, the last ones first. */
-export async function nursingOf(sql: Sql, patientId: string): Promise<NursingRecord[]> {
+/** The last ones, or with `null` all of them. */
+export async function nursingOf(
+  sql: Sql,
+  patientId: string,
+  most: number | null = 100,
+): Promise<NursingRecord[]> {
   const rows = await sql.query<Row>(
-    `${LISTED} where n.patient_id = $1 order by n.started_at desc, n.id limit 100`,
-    [patientId],
+    `${LISTED} where n.patient_id = $1 order by n.started_at desc, n.id limit $2::int`,
+    [patientId, most],
   );
   return rows.map((row) => recordOf(row));
 }

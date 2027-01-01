@@ -1,6 +1,7 @@
 # Design
 
-What there is, why it is so, and what is missing. Who may see what is in [ACCESS.md](ACCESS.md).
+What there is, why it is so, and what is missing. Who may see what is in [ACCESS.md](ACCESS.md), how the data is protected in
+[DATA-PROTECTION.md](DATA-PROTECTION.md), and how it is exchanged with other systems in [INTEROPERABILITY.md](INTEROPERABILITY.md).
 
 ## Rules
 
@@ -29,38 +30,6 @@ What there is, why it is so, and what is missing. Who may see what is in [ACCESS
 
 A patient's page is only of who they are. What each part knows of them is in that part.
 
-## The codes of the catalogues
-
-Those that [FHIR R4](https://hl7.org/fhir/R4/terminologies-systems.html) says for each datum (`domain/clinic-standards.ts`), so two systems mean the same by them:
-
-| Catalogue              | Codes                                                                         | With a code of its own               |
-| ---------------------- | ----------------------------------------------------------------------------- | ------------------------------------ |
-| Types of document      | `v2-0203`: `NI`, `PPN`, `VS`, `PI`, `U`                                       | Refugee card                         |
-| Relations              | `v3-RoleCode`; `v3-RoleClass` for a carer and `v2-0131` for who is not family |                                      |
-| Marital status         | `v3-MaritalStatus`, and `UNK` of `v3-NullFlavor`                              |                                      |
-| Religion               | `v3-ReligiousAffiliation`                                                     | None, Deism                          |
-| Languages              | BCP 47                                                                        |                                      |
-| Countries, nationality | ISO 3166                                                                      | Arab, Korean: neither is one country |
-| Places of attention    | `v3-RoleCode` of a location, and `VR` of `v3-ActCode`                         | Shelter, foster home, street         |
-| Types of appointment   | `v2-0276`                                                                     |                                      |
-
-A line says which one it is, and a new one may take any of theirs. Two lines may be the same for a standard, as living together and doing so by law.
-What a patient has is the id of a line, so changing its code changes nothing of them, and a code that somebody had written is kept. **What has
-no equal is not given the nearest one**: education (HL7 joins the level and whether it was finished), ethnicity, occupation,
-insurance, prefixes and suffixes (plain text in FHIR), provinces, cantons and parishes (INEC). Procedures, contraceptives, reasons and
-specialties are SNOMED CT in FHIR, which needs a licence of the country. Of sex, `transfemale` and `transmale` are `transgender-female` and `transgender-male`
-of `gender-identity`, which R4 keeps apart from `gender`.
-
-## Who is who for another system
-
-- **The identity card** of Ecuador has its province and its check digit looked at. It tells a mistake in writing, and not whether the card is of who shows it.
-- **A passport** says the country that issued it: two countries may give the same number.
-- **Whoever shows nothing** has a provisional code made here, or the one of 17 characters they bring. Somebody unidentified is given one when they are saved, and keeps it when they are named.
-- **What was kept before** any of this was asked is left as it is, until somebody changes it.
-- **A professional** has their card, their licence and the account they come in with, all optional. Only who keeps the catalogue sees them.
-- **A centre** has the code of the health authority and its tax number, optional too. Whoever runs the installation writes them.
-- **Urban parishes** are those of INEC. The list of limits of CONALI only has the seat of each canton: `parishOfLimits` gives it, and what was chosen stays.
-
 ## What must be right in each part
 
 - **Patients.** Before creating one, it searches: same document, or similar name and date of birth. Whoever arrives without identification is admitted at once as unknown, and is
@@ -84,15 +53,6 @@ of `gender-identity`, which R4 keeps apart from `gender`.
 European Union, the [guidance on software](https://health.ec.europa.eu/document/download/b45335c5-1679-4c71-a91c-fc7a4d37f12b_en) counts among them what alerts of adverse interactions inside a clinical record, as
 [explained of its first revision](https://www.nsf.org/au/en/life-science-news/mdcg-2019-11-rev-1-important-updates-for-medical-device-software-mdsw-manufacturers); other countries
 draw the line elsewhere. It shows what was written, and the professional decides. The same goes for assistants: no artificial intelligence over a record. Changing it is a decision of its own, with whoever knows the rules of that country.
-
-## Other systems
-
-- **FHIR R4** as the way out and in, not as the way of keeping. First, exporting the record of a patient; then an API with its own door, keys and log. The names and statuses of the tables were chosen to map to it.
-- **Analysers and older systems** speak HL7 v2 or ASTM. A connector in its own container, later, that puts the results as not validated.
-- **Diagnoses.** ICD is loaded from the file the country uses, ICD-10 or ICD-11, and is not in the repository. WHO gives ICD-11
-  [without the right to change it](https://www.who.int/publications/m/item/icd-11-terms-of-use-and-license-agreement).
-- **SNOMED CT** needs a licence that depends on the country ([conditions](https://www.nlm.nih.gov/healthit/snomedct/snomed_licensing.html)). Nothing depends on it.
-- **LOINC** for tests is optional. Its terms are to be read before including any of it.
 
 ## Before the first real patient
 

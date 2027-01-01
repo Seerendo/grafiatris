@@ -177,24 +177,32 @@ export type ClinicalRecord = {
   /** What nursing did, which the vital signs are of. */
   nursing: NursingRecord[];
 };
-/** The clinical record of a patient. A draft is not of it. */
+/** The clinical record of a patient. A draft is not of it. To take it away, all there is. */
 export async function readRecord(
   context: ClinicContext,
   patientId: string,
+  whole = false,
 ): Promise<ClinicalRecord> {
   requireKey(context, PERMISSION.clinicPractise);
   const { sql, actor } = context;
   const { row: patient, key, orgId } = await patientIn(context, patientId, PART);
   await requireReason(context, patient);
-  await wasSeen(sql, actor, { orgId, patientId, action: "record", every: 15 });
+  await wasSeen(
+    sql,
+    actor,
+    whole
+      ? { orgId, patientId, action: "export" }
+      : { orgId, patientId, action: "record", every: 15 },
+  );
+  const most = whole ? null : 100;
   const [{ background }, rows, nursing] = await Promise.all([
     readBackground(sql, key),
     sql.query<Row>(
       `${LISTED} where n.patient_id = $1 and n.status = 'done'
-       order by n.started_at desc, n.id limit 100`,
-      [patientId],
+       order by n.started_at desc, n.id limit $2::int`,
+      [patientId, most],
     ),
-    nursingOf(sql, patientId),
+    nursingOf(sql, patientId, most),
   ]);
   return {
     patient: patientOf(patient),

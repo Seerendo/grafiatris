@@ -18,6 +18,7 @@ import {
 import { authMiddleware } from "@/lib/auth/middleware";
 import { findCare, readCare, readCareWaiting, readRecord, saveCare } from "@/server/clinic/care";
 import { clinicDoor } from "@/server/clinic/door";
+import { exportRecord } from "@/server/clinic/export";
 import {
   backgroundShape,
   id,
@@ -56,6 +57,12 @@ export const clinicalRecord = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator((input: unknown) => oneShape.parse(input))
   .handler(clinicDoor(PART, oneShape, (context, ask) => readRecord(context, ask.id)));
+
+/** It writes who took it away, so it is not a GET. */
+export const exportClinicalRecord = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => oneShape.parse(input))
+  .handler(clinicDoor(PART, oneShape, (context, ask) => exportRecord(context, ask.id)));
 
 export const careRecord = createServerFn({ method: "GET" })
   .middleware([authMiddleware])

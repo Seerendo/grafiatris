@@ -6,6 +6,7 @@
  * Against the test stack: node --test tests/e2e/clinic-care.e2e.mjs
  */
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { after, before, describe, test } from "node:test";
 import { card, launch, member, partsOn, query, signIn, until } from "./harness.mjs";
 
@@ -206,6 +207,28 @@ describe("clinic care", { timeout: 300_000 }, () => {
     await record.getByRole("heading", { name: "Elsa Ficticia" }).waitFor();
     await record.getByText("Polen inventado").first().waitFor();
     await shot("record");
+    // It goes out as a file, and it stays written who took it.
+    await button("Exportar", record).click();
+    const [file] = await Promise.all([
+      page.waitForEvent("download"),
+      button("Descargar archivo", record).click(),
+    ]);
+    assert.match(file.suggestedFilename(), /^historia-\d+\.fhir\.json$/);
+    const bundle = JSON.parse(await readFile(await file.path(), "utf8"));
+    assert.equal(bundle.resourceType, "Bundle");
+    assert.ok(JSON.stringify(bundle).includes("Jarabe inventado"));
+    await record.getByText("Archivo descargado.").waitFor();
+    await record.getByText(`Centros sin Unicódigo ni RUC: ${org}.`).waitFor();
+    const taken = await query(
+      "select 1 from clinic_access where org_id = $1 and action = 'export'",
+      [org],
+    );
+    assert.equal(taken.length, 1);
+    await shot("export");
+    await page.setViewportSize({ width: 382, height: 800 });
+    await shot("export-382");
+    await page.setViewportSize({ width: 1536, height: 816 });
+    await button("Exportar", record).click();
     await record.locator('[data-ui="clinic-patient-care"] tbody tr').first().dblclick();
     await button("Imprimir pedidos", form()).waitFor();
     await page.evaluate(() => {

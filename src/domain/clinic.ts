@@ -136,6 +136,7 @@ export const ACCESS_NAMES: Record<string, string> = {
   renurse: "Corrigió una atención de enfermería",
   reason: "Escribió un motivo para ver su historia",
   record: "Vio su historia clínica",
+  export: "Exportó su historia clínica",
   draft: "Escribió en una atención médica sin terminar",
   practise: "Terminó una atención médica",
   repractise: "Corrigió una atención médica",
