@@ -17,8 +17,8 @@ docker compose up -d --build --wait
 docker compose exec app cat /app/.data/secrets/first-admin-password
 ```
 
-Open <http://127.0.0.1:8090> and come in as `admin` with that password, which is good for once. Then, in **Instalación**, make an
-account for whoever directs, create the centre and give them its direction. They make the team in **Equipo**. `admin` sees no patient.
+Open <http://127.0.0.1:8090> and come in as `admin` with that password, which is good for once. Then, in **Administración**, make an
+account for whoever directs (**Cuentas**), create the centre and give them its direction (**Centros**). They make the team in **Equipo**. `admin` sees no patient.
 
 The key that opens the records is in the volume `grafiatris_secrets`. **Keep a copy of it apart from the database**: without it
 nobody can read them, and there is no other way in.

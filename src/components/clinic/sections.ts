@@ -2,12 +2,17 @@ import {
   Contact,
   ContactRound,
   FileHeart,
+  History,
+  Puzzle,
+  ShieldCheck,
   Settings,
   Stethoscope,
   BookMarked,
+  Building2,
   CalendarDays,
   Ticket,
   User,
+  UserCog,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -16,14 +21,29 @@ import { PERMISSION, type PermissionKey } from "@/domain/permissions";
 import { foldText } from "@/domain/search-text";
 import { NurseCap } from "./NurseCap";
 
-export type SectionId = "patients" | "persons" | "appointments" | "nursing" | "care" | "catalogs";
+export type SectionId =
+  | "patients"
+  | "persons"
+  | "appointments"
+  | "nursing"
+  | "care"
+  | "catalogs"
+  | "team"
+  | "centre-activity"
+  | "accounts"
+  | "centres"
+  | "parts"
+  | "activity";
+/** Whoever runs the installation has no key of a centre: what is theirs asks for this one. */
+export const INSTALLATION = "installation";
+export type MenuKey = PermissionKey | typeof INSTALLATION;
 export type Entry = {
   id: string;
   name: string;
   icon: LucideIcon;
   /** One without it is a branch, there while something inside it is. */
   opens?: SectionId;
-  permission?: PermissionKey;
+  permission?: MenuKey;
   inside?: Entry[];
 };
 
@@ -68,6 +88,50 @@ export const MENU: Entry[] = [
     permission: PERMISSION.clinicPractise,
   },
   {
+    // Of a centre for its direction, and of the installation for whoever runs it: nobody is both.
+    id: "administration",
+    name: "Administración",
+    icon: ShieldCheck,
+    inside: [
+      {
+        id: "accounts",
+        name: "Cuentas",
+        icon: UserCog,
+        opens: "accounts",
+        permission: INSTALLATION,
+      },
+      {
+        id: "centres",
+        name: "Centros",
+        icon: Building2,
+        opens: "centres",
+        permission: INSTALLATION,
+      },
+      { id: "parts", name: "Partes", icon: Puzzle, opens: "parts", permission: INSTALLATION },
+      {
+        id: "activity",
+        name: "Actividad",
+        icon: History,
+        opens: "activity",
+        permission: INSTALLATION,
+      },
+      {
+        id: "team",
+        name: "Equipo",
+        icon: UserCog,
+        opens: "team",
+        permission: PERMISSION.centreStaff,
+      },
+      {
+        id: "centre-activity",
+        name: "Actividad",
+        icon: History,
+        opens: "centre-activity",
+        permission: PERMISSION.centreStaff,
+      },
+    ],
+  },
+  {
     id: "setup",
     name: "Configuración",
     icon: Settings,
@@ -86,7 +150,7 @@ export const MENU: Entry[] = [
 /** What is left of the menu for somebody, and for what is written to find in it. */
 export function keep(
   entries: readonly Entry[],
-  can: (key: PermissionKey) => boolean,
+  can: (key: MenuKey) => boolean,
   wanted: string,
 ): Entry[] {
   return entries.flatMap((entry) => {
@@ -101,7 +165,7 @@ export const leaves = (entries: readonly Entry[]): Entry[] =>
   entries.flatMap((entry) => (entry.opens ? [entry] : leaves(entry.inside ?? [])));
 
 /** What somebody may open, in the order of the menu. */
-export const sectionsFor = (can: (key: PermissionKey) => boolean): SectionId[] =>
+export const sectionsFor = (can: (key: MenuKey) => boolean): SectionId[] =>
   leaves(keep(MENU, can, "")).map((entry) => entry.opens!);
 
 /** What a tab shows, by the place of the window: a section, or one of what the sections list. */

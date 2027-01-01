@@ -96,9 +96,15 @@ describe("clinic", { timeout: 300_000 }, () => {
     await partsOn("admission");
     await pages.ada.goto(`${base}/`);
     await tab(pages.ada).getByRole("button", { name: "Nuevo paciente" }).first().waitFor();
-    assert.deepEqual(await names(pages.ada), ["Pacientes", "Personas", "Catálogos"]);
+    assert.deepEqual(await names(pages.ada), [
+      "Pacientes",
+      "Personas",
+      "Equipo",
+      "Actividad",
+      "Catálogos",
+    ]);
     await tree(pages.boss).waitFor();
-    assert.deepEqual(await names(pages.boss), ["Catálogos"]);
+    assert.deepEqual(await names(pages.boss), ["Equipo", "Actividad", "Catálogos"]);
   });
 
   /** Picks a row of a list, and does something with it in the bar outside. */
@@ -514,7 +520,7 @@ describe("clinic", { timeout: 300_000 }, () => {
     await menu.getByText("No hay ninguno.").waitFor();
     await menu.getByPlaceholder("Buscar en el menú").fill("");
     await section(page, "Configuración");
-    assert.deepEqual(await names(page), ["Pacientes", "Personas"]);
+    assert.deepEqual(await names(page), ["Pacientes", "Personas", "Equipo", "Actividad"]);
     await section(page, "Configuración");
     await tree(page).getByRole("button", { name: "Favorito: Pacientes" }).click();
     await page.goto(`${base}/`);

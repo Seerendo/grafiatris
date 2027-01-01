@@ -33,15 +33,25 @@ describe("accounts", { timeout: 300_000 }, () => {
     await page.goto(`${base}/`);
     return page;
   };
-  const place = (page, name) =>
-    page.getByRole("navigation", { name: "Lugares" }).getByRole("button", { name }).click();
+  const tree = (page) => page.locator('[data-ui="clinic-tree"]');
+  const names = async (page) =>
+    (await tree(page).locator("li > div > button:first-child").allInnerTexts()).map((name) =>
+      name.trim(),
+    );
+  const section = (page, name) => tree(page).getByRole("button", { name, exact: true }).click();
+  /** The tab in sight. */
+  const tab = (page) => page.locator('[data-ui="module-tab"]:visible');
+  const row = (page, text) => tab(page).locator("tbody tr").filter({ hasText: text });
   const create = async (name, login) => {
-    const box = boss.getByRole("region", { name: "Cuentas" });
+    await section(boss, "Cuentas");
+    await tab(boss).getByRole("button", { name: "Nueva cuenta" }).click();
+    const box = tab(boss).locator('[data-ui="account-form"]');
     await box.getByLabel("Nombre y apellido").fill(name);
     await box.getByLabel("Usuario").fill(login);
     await box.getByRole("button", { name: "Crear cuenta" }).click();
-    await box.locator('[data-ui="given-password"]', { hasText: login }).waitFor();
-    return box.locator('[data-ui="given-password"] code').innerText();
+    const told = tab(boss).locator('[data-ui="given-password"]', { hasText: login });
+    await told.waitFor();
+    return told.locator("code").innerText();
   };
   const own = async (page, login, password, next) => {
     await enter(page, login, password);
@@ -67,44 +77,60 @@ describe("accounts", { timeout: 300_000 }, () => {
   after(() => browser?.close());
 
   test("who runs the installation makes accounts and centres, and has no patients", async () => {
-    await boss.getByRole("heading", { name: "Cuentas" }).waitFor();
-    assert.equal(await boss.locator('[data-ui="clinic-tree"]').count(), 0);
+    await tree(boss).waitFor();
+    // Their part of the tree, and nothing of care in it.
+    assert.deepEqual(await names(boss), ["Cuentas", "Centros", "Partes", "Actividad"]);
     given = [await create("Rosa Inventada", `rosa-${mark}`)];
     given.push(await create("Nora Inventada", `nora-${mark}`));
-    const box = boss.getByRole("region", { name: "Centros" });
+    await shot(boss, "accounts");
+    await section(boss, "Centros");
+    await tab(boss).getByRole("button", { name: "Nuevo centro" }).click();
+    const box = tab(boss).locator('[data-ui="centre-form"]');
     await box.getByLabel("Nombre del centro").fill(centre);
     await box.getByRole("button", { name: "Crear centro" }).click();
-    const row = box.getByRole("listitem").filter({ hasText: centre });
-    await row.getByRole("combobox").selectOption({ label: `Rosa Inventada (rosa-${mark})` });
-    await row.getByText("Dirección: Rosa Inventada").waitFor();
+    await row(boss, centre).click();
+    await tab(boss).getByRole("button", { name: "Dar la dirección" }).click();
+    const form = tab(boss).locator('[data-ui="director-form"]');
+    await form.getByLabel("Cuenta").click();
+    await boss.getByRole("option", { name: `Rosa Inventada (rosa-${mark})` }).click();
+    await form.getByRole("button", { name: "Dar la dirección" }).click();
+    await row(boss, centre).filter({ hasText: "Rosa Inventada" }).waitFor();
+    // It has one: from now on it names the others.
+    await row(boss, centre).click();
+    assert.equal(await tab(boss).getByRole("button", { name: "Dar la dirección" }).count(), 0);
     await shot(boss, "admin");
+    await section(boss, "Partes");
+    await tab(boss).getByRole("switch", { name: "Citas" }).waitFor();
+    await shot(boss, "parts");
+    await section(boss, "Actividad");
+    await row(boss, `Dio la dirección a rosa-${mark}`).waitFor();
+    await shot(boss, "activity");
   });
 
   test("the direction chooses its password and gives the roles, and none to itself", async () => {
     rosa = await open();
     await own(rosa, `rosa-${mark}`, given[0], OWN);
-    await place(rosa, "Equipo");
-    const box = rosa.getByRole("region", { name: "Equipo" });
-    const mine = box.getByRole("group", { name: `Roles de rosa-${mark}` });
-    assert.equal(await mine.getByLabel("Medicina").isDisabled(), true);
-    await box.getByLabel("Usuario").fill(`nora-${mark}`);
-    await box.getByRole("button", { name: "Agregar al equipo" }).click();
-    const hers = box.getByRole("group", { name: `Roles de nora-${mark}` });
-    await hers.getByLabel("Admisión").click();
-    await until(() => hers.getByLabel("Admisión").isChecked(), "given");
-    await until(() => hers.getByLabel("Enfermería").isEnabled(), "saved");
-    await hers.getByLabel("Enfermería").click();
-    await until(() => hers.getByLabel("Enfermería").isChecked(), "given too");
+    await tree(rosa).waitFor();
+    assert.deepEqual(await names(rosa), ["Equipo", "Actividad", "Catálogos"]);
+    await row(rosa, `rosa-${mark}`).click();
+    assert.equal(await tab(rosa).getByRole("button", { name: "Cambiar roles" }).count(), 0);
+    await tab(rosa).getByRole("button", { name: "Agregar al equipo" }).click();
+    const form = tab(rosa).locator('[data-ui="staff-form"]');
+    await form.getByLabel("Usuario").fill(`nora-${mark}`);
+    await form.getByRole("button", { name: "Buscar" }).click();
+    await form.getByLabel("Admisión").check();
+    await form.getByLabel("Enfermería").check();
+    await shot(rosa, "roles");
+    await form.getByRole("button", { name: "Guardar" }).click();
+    await row(rosa, `nora-${mark}`).filter({ hasText: "Admisión, Enfermería" }).waitFor();
     await shot(rosa, "team");
   });
 
   test("what is being written waits for its owner when the session ends", async () => {
     nora = await open();
     await own(nora, `nora-${mark}`, given[1], OWN);
-    assert.equal(
-      await nora.getByRole("navigation", { name: "Lugares" }).getByRole("button").count(),
-      0,
-    );
+    await tree(nora).waitFor();
+    assert.equal((await names(nora)).includes("Equipo"), false);
     await nora.getByRole("button", { name: "Nuevo paciente" }).first().click();
     await nora.getByLabel("Nombres").first().fill("Elsa Ficticia");
     await query(
@@ -121,12 +147,9 @@ describe("accounts", { timeout: 300_000 }, () => {
   });
 
   test("a password set by somebody else leaves the roles waiting for the direction", async () => {
-    const row = boss
-      .getByRole("region", { name: "Cuentas" })
-      .getByRole("listitem")
-      .filter({ hasText: `nora-${mark}` });
-    await row.getByRole("button", { name: `Acciones de nora-${mark}` }).click();
-    await boss.getByRole("menuitem", { name: "Restablecer la contraseña" }).click();
+    await section(boss, "Cuentas");
+    await row(boss, `nora-${mark}`).click();
+    await tab(boss).getByRole("button", { name: "Restablecer la contraseña" }).click();
     await boss.getByRole("dialog").getByRole("button", { name: "Restablecer" }).click();
     const box = boss.locator('[data-ui="given-password"]', { hasText: `nora-${mark}` });
     await box.waitFor();
@@ -134,7 +157,8 @@ describe("accounts", { timeout: 300_000 }, () => {
     await own(page, `nora-${mark}`, await box.locator("code").innerText(), PASSWORD);
     await page.getByText("Todavía no tienes un rol en ningún centro.").waitFor();
     await rosa.getByRole("button", { name: "Actualizar", exact: true }).click();
-    await rosa.getByRole("button", { name: "Confirmar" }).click();
+    await row(rosa, `nora-${mark}`).filter({ hasText: "Espera confirmación" }).click();
+    await tab(rosa).getByRole("button", { name: "Confirmar" }).click();
     await rosa.getByText("Espera confirmación").waitFor({ state: "detached" });
     await page.reload();
     await page.locator('[data-ui="clinic-tree"]').waitFor();

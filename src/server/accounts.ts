@@ -59,14 +59,7 @@ export const directorDoor = <Input extends { orgId: string }, Output extends obj
 
 const by = ({ id, name, login }: Person) => ({ actorId: id, actorName: name || login });
 
-export async function meOf(sql: Sql, person: Person): Promise<Me> {
-  const mine = [...person.roles].filter(([, roles]) => roles.includes("director"));
-  const names = mine.length
-    ? await sql<{ id: string; name: string }>`
-        select id, name from app_org
-        where id = any(string_to_array(${mine.map(([id]) => id).join("\n")}, E'\\n'))
-        order by lower(name)`
-    : [];
+export function meOf(person: Person): Me {
   return {
     id: person.id,
     name: person.name,
@@ -74,7 +67,6 @@ export async function meOf(sql: Sql, person: Person): Promise<Me> {
     admin: person.admin,
     mustChange: person.mustChange,
     works: person.roles.size > 0,
-    directs: names,
   };
 }
 

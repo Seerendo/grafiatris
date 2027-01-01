@@ -18,6 +18,4 @@ export type Me = {
   mustChange: boolean;
   /** Whether they have a role in any centre. */
   works: boolean;
-  /** The centres they direct. */
-  directs: { id: string; name: string }[];
 };

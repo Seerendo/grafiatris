@@ -1,9 +1,8 @@
 import { ChevronRight, Search, Star } from "lucide-react";
 import { useState } from "react";
 import { t } from "@/app/i18n";
-import type { PermissionKey } from "@/domain/permissions";
 import { foldText } from "@/domain/search-text";
-import { keep, leaves, MENU, type Entry, type SectionId } from "./sections";
+import { keep, leaves, MENU, type Entry, type MenuKey, type SectionId } from "./sections";
 
 const STORE = "grafiatris-clinic-starred";
 const readStarred = (): string[] => {
@@ -25,7 +24,7 @@ export function Menu({
   onPick,
 }: {
   section: SectionId | null;
-  can: (key: PermissionKey) => boolean;
+  can: (key: MenuKey) => boolean;
   onPick: (id: SectionId, keep: boolean) => void;
 }) {
   const [query, setQuery] = useState("");

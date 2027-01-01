@@ -1,9 +1,13 @@
 import { PanelLeft } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { t } from "@/app/i18n";
-import { useMe } from "@/app/me";
 import { setPermissions } from "@/app/permissions";
 import { useHoldScreen, useScreenRefresh } from "@/app/screen";
+import { Accounts } from "@/components/admin/Accounts";
+import { Activity } from "@/components/admin/Activity";
+import { Centres } from "@/components/admin/Centres";
+import { PartsOn } from "@/components/admin/PartsOn";
+import { Team } from "@/components/admin/Team";
 import { WindowScreen } from "@/components/chrome/WindowScreen";
 import { Problem } from "@/components/modules/parts";
 import { useTabs, useWhenSeen, type Tab } from "@/components/modules/tabs";
@@ -11,6 +15,7 @@ import { useRowMenu } from "@/components/modules/use-row-menu";
 import { TabStrip } from "@/components/modules/TabStrip";
 import { Sure } from "@/components/ui/Sure";
 import { Select } from "@/components/ui/Select";
+import type { Me } from "@/domain/accounts";
 import type { ClinicCentre } from "@/domain/clinic";
 import type { PermissionKey } from "@/domain/permissions";
 import { clinicReach } from "@/server/clinic.functions";
@@ -23,7 +28,14 @@ import { Empty } from "./parts";
 import { Nursing, NursingPage } from "./Nursing";
 import { PatientPage } from "./PatientPage";
 import { Patients } from "./Patients";
-import { lookOf, placeOf, sectionsFor, type SectionId } from "./sections";
+import {
+  INSTALLATION,
+  lookOf,
+  placeOf,
+  sectionsFor,
+  type MenuKey,
+  type SectionId,
+} from "./sections";
 
 type Centre = ClinicCentre & { keys: readonly PermissionKey[] };
 const FOLDED = "grafiatris-clinic-menu";
@@ -45,15 +57,17 @@ const readShown = (userId: string): string | undefined => {
   }
 };
 
-/** The patients of a centre at a time (docs/DESIGN.md). */
-export function ClinicScreen() {
+/**
+ * All there is, in one tree and its tabs, a centre at a time (docs/DESIGN.md). Whoever runs the
+ * installation is in no centre: they have their part of the tree and nothing of a patient.
+ */
+export function ClinicScreen({ me: { id: userId, admin } }: { me: Me }) {
   /** Not in the address: those stay written in the browser and on the way. */
-  const userId = useMe()?.id ?? "";
   const [wanted, setWanted] = useState(() => readShown(userId));
   /** On a narrow window the menu is over the rest, and only when it is asked for. */
   const [over, setOver] = useState(false);
   const [folded, setFolded] = useState(readFolded);
-  const [centres, setCentres] = useState<Centre[] | null>(null);
+  const [centres, setCentres] = useState<Centre[] | null>(admin ? [] : null);
   const [orgId, setOrgId] = useState("");
   const [error, setError] = useState("");
   /** What was changed or asked again: every list reads itself. */
@@ -69,6 +83,7 @@ export function ClinicScreen() {
   });
 
   useEffect(() => {
+    if (admin) return;
     let on = true;
     void clinicReach({ data: {} })
       .catch(() => null)
@@ -84,16 +99,16 @@ export function ClinicScreen() {
     return () => {
       on = false;
     };
-  }, [asked]);
+  }, [admin, asked]);
 
   // What is drawn is what they do in this centre, and not in another.
   const keys = centres?.find((one) => one.id === orgId)?.keys;
   useEffect(() => setPermissions(keys ?? []), [keys]);
-  const can = (key: PermissionKey) => keys?.includes(key) === true;
+  const can = (key: MenuKey) => (key === INSTALLATION ? admin : keys?.includes(key) === true);
   const sections = sectionsFor(can);
   const first = sections[0];
 
-  if (!centres || !orgId || !first)
+  if (!centres || (!orgId && !admin) || !first)
     return (
       <WindowScreen>
         <div className="p-4">
@@ -150,6 +165,10 @@ export function ClinicScreen() {
                 </option>
               ))}
             </Select>
+          ) : centres[0] ? (
+            <p className="truncate border-b border-line px-3 py-2 text-sm font-medium">
+              {centres[0].name}
+            </p>
           ) : null}
           <div className="min-h-0 flex-1">
             <Menu section={section} can={can} onPick={onPick} />
@@ -320,6 +339,12 @@ function TabBody({
         <RecordPage id={place.id} {...inside} />
       );
     if (!sections.includes(place.id)) return <Empty text={t("No tienes permiso para verlo.")} />;
+    if (place.id === "accounts") return <Accounts {...inside} />;
+    if (place.id === "centres") return <Centres {...inside} />;
+    if (place.id === "parts") return <PartsOn {...inside} />;
+    if (place.id === "activity") return <Activity all {...inside} />;
+    if (place.id === "team") return <Team key={rest.orgId} {...inside} />;
+    if (place.id === "centre-activity") return <Activity key={rest.orgId} {...inside} />;
     if (place.id === "catalogs") return <Catalogs key={rest.orgId} {...inside} />;
     if (place.id === "appointments") return <Appointments key={rest.orgId} {...inside} />;
     if (place.id === "nursing") return <Nursing key={rest.orgId} {...inside} />;

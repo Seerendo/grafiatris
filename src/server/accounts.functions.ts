@@ -22,7 +22,7 @@ export const whoAmI = createServerFn({ method: "GET" }).handler(
     const { readPerson } = await import("@/server/session");
     const sql = await getSql();
     try {
-      return { me: await accounts.meOf(sql, await readPerson(sql, user.id)) };
+      return { me: accounts.meOf(await readPerson(sql, user.id)) };
     } catch (error) {
       if (error instanceof Error && error.name === "UnauthorizedError") return { me: null };
       throw error;

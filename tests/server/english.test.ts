@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { translate } from "../../src/domain/i18n.ts";
 
 /** What is the same in both languages, or is a name. */
-const SAME = new Set(["Total", "Color", "No", "Hospital", "Rectal", "General", "{0} min"]);
+const SAME = new Set(["Total", "Color", "No", "Hospital", "Rectal", "General", "Roles", "{0} min"]);
 
 test("everything the interface says is there in English", () => {
   const missing = new Set<string>();

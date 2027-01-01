@@ -16,6 +16,8 @@ There is no role for everything, and it is the database that refuses it, not onl
 A role is **of a person in one centre**. Two roles in the same centre add up; one in a centre says nothing in another. The centres of
 one institution share the patients, since the patient is one.
 
+Everybody comes in to the same tree, with only the lines that are theirs: whoever runs the installation has **Administración** and nothing of care.
+
 The keys of each role are in [`src/domain/permissions.ts`](../src/domain/permissions.ts). Everything of a patient goes through one
 door, [`src/server/clinic/door.ts`](../src/server/clinic/door.ts): is the part on, does this person have the key **in that centre**.
 
