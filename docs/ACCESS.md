@@ -4,15 +4,15 @@ There is no role for everything, and it is the database that refuses it, not onl
 
 ## Who there is
 
-| Who                       | Does                                                                                            | Sees of a patient                                        |
-| ------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| Runs the installation     | Accounts, centres, which parts are on, and the first direction                                  | **Nothing**, and cannot have a role in a centre          |
-| **Dirección** of a centre | Its team, its catalogues, its other centres, the log of what they do, the keys of other systems | Nothing, unless somebody else gives them another role    |
-| **Admisión**              | Persons, patients and appointments; says who is there twice, and whose is what others sent      | Who they are, and their appointments with the reason     |
-| **Enfermería**            | What is measured and handed out; a record for whoever comes without one                         | Who they are, the background and nursing                 |
-| **Medicina**              | Attentions, prescriptions, orders; a record for whoever comes without one                       | All of the clinical record                               |
-| **Protección de datos**   | Looks at who opened a patient; approves studies, joined records and the keys of other systems   | Who they are, and who looked at them; not what they have |
-| **Investigación**         | Asks for [data without identity](STUDIES.md), and takes it once Protección de datos approves it | Nothing                                                  |
+| Who                       | Does                                                                                                                 | Sees of a patient                                        |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Runs the installation     | Accounts, centres, which parts are on, and the first direction                                                       | **Nothing**, and cannot have a role in a centre          |
+| **Dirección** of a centre | Its team, its catalogues, its times of triage, its other centres, the log of what they do, the keys of other systems | Nothing, unless somebody else gives them another role    |
+| **Admisión**              | Persons, patients and appointments; says who is there twice, and whose is what others sent                           | Who they are, and their appointments with the reason     |
+| **Enfermería**            | What is measured and handed out; a record for whoever comes without one                                              | Who they are, the background and nursing                 |
+| **Medicina**              | Attentions, prescriptions, orders; a record for whoever comes without one                                            | All of the clinical record                               |
+| **Protección de datos**   | Looks at who opened a patient; approves studies, joined records and the keys of other systems                        | Who they are, and who looked at them; not what they have |
+| **Investigación**         | Asks for [data without identity](STUDIES.md), and takes it once Protección de datos approves it                      | Nothing                                                  |
 
 A role is **of a person in one centre**. Two roles in the same centre add up; one in a centre says nothing in another. The centres of
 one institution share the patients, since the patient is one.
@@ -39,12 +39,15 @@ door, [`src/server/clinic/door.ts`](../src/server/clinic/door.ts): is the part o
 **Medicina** opens a clinical record without being asked anything when the reason can be seen:
 
 - an appointment of that patient in a centre where they practise, from the day before to three days ahead;
+- that the patient is in emergency where they practise, or left it in the last day, **if it was somebody else who said that it is them**;
 - an attention they wrote themself, at any time;
 - that they have just registered the patient.
 
 Otherwise they write why, and it opens for twenty-four hours, to them only. In the lists of the centre, what those patients came for
 says _Reservado_. **Protección de datos** has the reasons in **Motivos de acceso**, with whether the patient was attended, and says
 once whether each was justified; nobody reviews their own.
+
+What each one sees in emergency [is there](EMERGENCY.md#what-there-is). Whoever left it over a day ago is part of their history: **Medicina** needs one of those reasons for it too.
 
 ## Other systems
 

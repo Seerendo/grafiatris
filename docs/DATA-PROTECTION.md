@@ -7,13 +7,14 @@ What is in place, what it protects from, and what it does not. Who may see what 
 
 - **Each patient has a key**, and what is written of them is sealed with it (AES-256-GCM, `server/clinic/seal.ts`): who they are, background, nursing, medical care, the notes of
   their appointments, the reasons to open their record, and every earlier version. Each piece is tied to its patient and its place: moved elsewhere, it does not open.
+- **Each arrival at emergency has one of its own**, since it may not be known who they are.
 - **That key is sealed with the one of the installation**, `GRAFIATRIS_ENCRYPTION_KEY`. It can be changed: with the old one in `GRAFIATRIS_ENCRYPTION_KEY_PREVIOUS`, what it sealed is sealed again
   when the program starts. With a key that is not that of the database, nothing of a patient is opened or written.
 - **They are found without their name being written**: by a keyed digest (HMAC-SHA-256) of each word and document, different in each institution.
 
 **What is not sealed**, and whoever has the database can read: that a patient exists and the number of their record; with which centre, service and professional they had an appointment or an
 attention, when, and how it ended; what nursing attended them for; who is family of whom, by their ids; the log of accesses; the accounts; and the catalogues, with the card, the licence,
-the sex and the degree of the professionals.
+the sex and the degree of the professionals. Of emergency: when they came, were triaged, seen and left, their number and level, and by whom.
 
 ## Who opens it
 

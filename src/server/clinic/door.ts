@@ -31,7 +31,8 @@ export type ClinicActor = {
   can: (key: PermissionKey) => boolean;
 };
 export type ClinicContext = { sql: Sql; actor: ClinicActor };
-export type Part = "clinic" | "admission" | "appointments" | "nursing" | "care" | "exchange";
+export type Part =
+  "clinic" | "admission" | "appointments" | "nursing" | "care" | "emergency" | "exchange";
 
 /** What a part asks of whoever comes in through it, in the centre they come to. */
 export const KEY_OF: Record<Part, PermissionKey> = {
@@ -40,6 +41,7 @@ export const KEY_OF: Record<Part, PermissionKey> = {
   appointments: PERMISSION.clinicAppoint,
   nursing: PERMISSION.clinicNurse,
   care: PERMISSION.clinicPractise,
+  emergency: PERMISSION.clinicEmergency,
   exchange: PERMISSION.clinicReceive,
 };
 

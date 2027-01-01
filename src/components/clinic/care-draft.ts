@@ -180,7 +180,7 @@ export const newDiagnosis = (code: string, name: string, main: boolean): Diagnos
 export function careDraftOf(
   record: CareRecord | undefined,
   start: number,
-  appointment?: Appointment,
+  asked?: Pick<Appointment, "reason">,
 ): CareDraft {
   const data = record?.data;
   const from = record?.start ?? start;
@@ -194,7 +194,7 @@ export function careDraftOf(
       kind: data?.reason.kind?.id ?? "",
       turn: data?.reason.turn ?? "first",
       // What was said when the appointment was made is a beginning.
-      text: data?.reason.text ?? appointment?.reason ?? "",
+      text: data?.reason.text ?? asked?.reason ?? "",
       illness: data?.reason.illness ?? "",
       companion: data?.reason.companion ?? "",
       relation: data?.reason.relation?.id ?? "",

@@ -1042,7 +1042,9 @@ export function recordToFhir(source: FhirSource): { bundle: Json; gaps: FhirGaps
 
   /* Each attention, with what was measured, found, decided and done in it. */
   const begin = (
-    record: Pick<CareRecord, "id" | "orgId" | "centre" | "actor" | "start" | "end">,
+    record: Pick<CareRecord, "id" | "orgId" | "centre" | "actor" | "start" | "end"> & {
+      emergencyId?: string | null;
+    },
     where: NursingPlace,
     hidden: boolean,
     body: Json,
@@ -1052,13 +1054,15 @@ export function recordToFhir(source: FhirSource): { bundle: Json; gaps: FhirGaps
     const centre = centres.get(record.orgId) ?? { display: record.centre };
     const outside = where.outside ? where.place : null;
     const seen = source.visits.get(record.id);
-    const kind = !where.outside
-      ? "AMB"
-      : outside?.id === "place-01"
-        ? "HH"
-        : outside?.id === "place-08"
-          ? "VR"
-          : "FLD";
+    const kind = record.emergencyId
+      ? "EMER"
+      : !where.outside
+        ? "AMB"
+        : outside?.id === "place-01"
+          ? "HH"
+          : outside?.id === "place-08"
+            ? "VR"
+            : "FLD";
     const encounter = add(
       "Encounter",
       id,

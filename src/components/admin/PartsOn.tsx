@@ -10,6 +10,7 @@ const NAMES: Record<string, string> = {
   appointments: "Citas",
   nursing: "Enfermería",
   care: "Atención médica",
+  emergency: "Emergencia",
   exchange: "Otros sistemas",
 };
 

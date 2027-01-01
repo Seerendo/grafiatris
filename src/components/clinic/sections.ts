@@ -10,6 +10,8 @@ import {
   UsersRound,
   ShieldCheck,
   Settings,
+  Siren,
+  Timer,
   Stethoscope,
   BookMarked,
   Building2,
@@ -34,6 +36,8 @@ export type SectionId =
   | "appointments"
   | "nursing"
   | "care"
+  | "emergency"
+  | "triage"
   | "reasons"
   | "studies"
   | "duplicates"
@@ -99,6 +103,13 @@ export const MENU: Entry[] = [
     icon: Stethoscope,
     opens: "care",
     permission: PERMISSION.clinicPractise,
+  },
+  {
+    id: "emergency",
+    name: "Emergencia",
+    icon: Siren,
+    opens: "emergency",
+    permission: PERMISSION.clinicEmergency,
   },
   {
     id: "reasons",
@@ -191,6 +202,13 @@ export const MENU: Entry[] = [
         opens: "catalogs",
         permission: PERMISSION.clinicManage,
       },
+      {
+        id: "triage",
+        name: "Tiempos de triaje",
+        icon: Timer,
+        opens: "triage",
+        permission: PERMISSION.clinicTriage,
+      },
     ],
   },
 ];
@@ -225,6 +243,7 @@ export type Place =
   | { kind: "appointment"; id: string }
   | { kind: "nursing"; id: string }
   | { kind: "care"; id: string }
+  | { kind: "emergency"; id: string }
   | { kind: "record"; id: string }
   | { kind: "accesses"; id: string };
 
@@ -234,12 +253,14 @@ const PERSON = "person-";
 const APPOINTMENT = "appointment-";
 const NURSING = "nursing-";
 const CARE = "care-";
+const EMERGENCY = "emergency-";
 const RECORD = "record-";
 const ACCESSES = "accesses-";
 export const personPlace = (id: string): string => `${PERSON}${id}`;
 export const appointmentPlace = (id: string): string => `${APPOINTMENT}${id}`;
 export const nursingPlace = (id: string): string => `${NURSING}${id}`;
 export const carePlace = (id: string): string => `${CARE}${id}`;
+export const emergencyPlace = (id: string): string => `${EMERGENCY}${id}`;
 export const accessesPlace = (id: string): string => `${ACCESSES}${id}`;
 export const recordPlace = (id: string): string => `${RECORD}${id}`;
 
@@ -252,6 +273,7 @@ export function placeOf(key: string): Place {
     return { kind: "appointment", id: key.slice(APPOINTMENT.length) };
   if (key.startsWith(NURSING)) return { kind: "nursing", id: key.slice(NURSING.length) };
   if (key.startsWith(CARE)) return { kind: "care", id: key.slice(CARE.length) };
+  if (key.startsWith(EMERGENCY)) return { kind: "emergency", id: key.slice(EMERGENCY.length) };
   if (key.startsWith(RECORD)) return { kind: "record", id: key.slice(RECORD.length) };
   if (key.startsWith(ACCESSES)) return { kind: "accesses", id: key.slice(ACCESSES.length) };
   return { kind: "patient", id: key };
@@ -266,6 +288,7 @@ export function lookOf(key: string): { name: string; icon: LucideIcon } {
   if (place.kind === "appointment") return { name: t("Cita médica"), icon: Ticket };
   if (place.kind === "nursing") return { name: t("Enfermería"), icon: NurseCap };
   if (place.kind === "care") return { name: t("Atención médica"), icon: Stethoscope };
+  if (place.kind === "emergency") return { name: t("Emergencia"), icon: Siren };
   if (place.kind === "record") return { name: t("Historia clínica"), icon: FileHeart };
   if (place.kind === "accesses") return { name: t("Accesos"), icon: Eye };
   const { name, icon } = leaves(MENU).find((entry) => entry.opens === place.id)!;

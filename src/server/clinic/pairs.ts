@@ -270,9 +270,12 @@ const SEALED = [
     ],
   ],
   ["foreign", "clinic_foreign", [["file", "foreign"]]],
+  // With a key of its own.
+  ["emergencies", "clinic_emergency", []],
 ] as const;
 type Kind = (typeof SEALED)[number][0];
-type Moved = Record<Kind, string[]> & {
+/** One that was joined before there was a kind of them has none of it. */
+type Moved = Partial<Record<Kind, string[]>> & {
   /** What they had by then, by the ids of its lines. */
   items: string[];
   /** What the one that stays had answered before. */
@@ -287,13 +290,13 @@ async function give(tx: Sql, from: PatientKey, to: PatientKey, only?: Moved) {
   for (const [kind, table, columns] of SEALED) {
     const names = columns.map(([column]) => column);
     const rows = await tx.query<Record<string, string>>(
-      `select id, ${names.join(", ")} from ${table} where patient_id = $1
+      `select ${["id", ...names].join(", ")} from ${table} where patient_id = $1
          ${only ? "and id = any(string_to_array($2, E'\\n'))" : ""} order by id for update`,
-      only ? [from.id, lines(only[kind])] : [from.id],
+      only ? [from.id, lines(only[kind] ?? [])] : [from.id],
     );
     for (const row of rows)
       await tx.query(
-        `update ${table} set patient_id = $1, ${names.map((one, at) => `${one} = $${at + 3}`).join(", ")}
+        `update ${table} set ${["patient_id = $1", ...names.map((one, at) => `${one} = $${at + 3}`)].join(", ")}
          where id = $2`,
         [
           to.id,

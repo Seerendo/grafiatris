@@ -492,6 +492,7 @@ test("of what is not known it says so, and nothing is made up", () => {
       orgId: "sur",
       centre: "Sur",
       appointmentId: null,
+      emergencyId: null,
       status: "done",
       start: NOW - 60_000,
       end: NOW,

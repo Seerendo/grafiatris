@@ -14,6 +14,10 @@ export const PERMISSION = {
   clinicNurse: "clinic.nurse",
   clinicPractise: "clinic.practise",
   clinicManage: "clinic.manage",
+  /** Who is in emergency: to write that they came, and who waits. */
+  clinicEmergency: "clinic.emergency",
+  /** Within how long each level of triage is to be seen. */
+  clinicTriage: "clinic.triage",
   /** To say whose is what another system sent: who they are, and not what it says. */
   clinicReceive: "clinic.receive",
   /** Which other systems come in. One makes it, and another lets it in. */
@@ -32,6 +36,7 @@ export const ROLES = {
     keys: [
       PERMISSION.clinicUse,
       PERMISSION.clinicManage,
+      PERMISSION.clinicTriage,
       PERMISSION.centreStaff,
       PERMISSION.clinicConnect,
     ],
@@ -45,6 +50,7 @@ export const ROLES = {
       PERMISSION.clinicRegister,
       PERMISSION.clinicAppoint,
       PERMISSION.clinicReceive,
+      PERMISSION.clinicEmergency,
     ],
   },
   nursing: {
@@ -55,6 +61,7 @@ export const ROLES = {
       PERMISSION.clinicPatients,
       PERMISSION.clinicEnrol,
       PERMISSION.clinicNurse,
+      PERMISSION.clinicEmergency,
     ],
   },
   medicine: {
@@ -64,6 +71,7 @@ export const ROLES = {
       PERMISSION.clinicPatients,
       PERMISSION.clinicEnrol,
       PERMISSION.clinicPractise,
+      PERMISSION.clinicEmergency,
     ],
   },
   privacy: {

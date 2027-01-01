@@ -368,6 +368,8 @@ export type CareRecord = {
   orgId: string;
   centre: string;
   appointmentId: string | null;
+  /** The time they came to emergency it is of. */
+  emergencyId: string | null;
   status: CareStatus;
   start: number;
   end: number;

@@ -68,7 +68,7 @@ the hundred that the screen shows. A draft is not in it.
 | Insurance                               | `Coverage`, with the membership number                                                                                                                                                                 |
 | Centre, professional                    | `Organization` (network, type, telephone, address); `Practitioner` (surnames, sex, degree), and `PractitionerRole` with the specialty                                                                  |
 | Room of the appointment                 | `Location`                                                                                                                                                                                             |
-| Attention, medical or of nursing        | `Encounter`, and a `Composition` with the note as it is read                                                                                                                                           |
+| Attention, medical or of nursing        | `Encounter` (of class `EMER` if it was in emergency), and a `Composition` with the note as it is read                                                                                                  |
 | Diagnosis                               | `Condition`, with its code of ICD-10, how bad it is and since when                                                                                                                                     |
 | What was measured                       | `Observation`, with LOINC and UCUM                                                                                                                                                                     |
 | Prescription; orders and referrals      | `MedicationRequest`, with its code of ATC when it is written; `ServiceRequest`                                                                                                                         |
@@ -180,8 +180,9 @@ of what this note says: no text for people in each resource, and what goes with 
 
 1. **Another system, for real.** All of this was tried with invented patients and with calls made for the tests: no other system has used the door yet.
 2. **Calling others** from here, and being told when something new is there. It would need a way out that there is not.
-3. **Signing** what goes out, and certificates for each system besides its key.
-4. **The parts of the guide whose module does not exist here**: laboratory (`LaboratoryResult`, `LaboratoryReport`, `Specimen`), `Immunization`, `HealthcareService` and `Provenance`. What a physician
+3. **The triage**, and how they left emergency: [they are not in the file yet](EMERGENCY.md#what-is-missing).
+4. **Signing** what goes out, and certificates for each system besides its key.
+5. **The parts of the guide whose module does not exist here**: laboratory (`LaboratoryResult`, `LaboratoryReport`, `Specimen`), `Immunization`, `HealthcareService` and `Provenance`. What a physician
    copies of a result goes as an `Observation` with its words.
 
 One thing is a question for the guide and not for here: it refuses an identity card whose third digit is over 5. Such a card is still taken, so that nobody is left without being registered, and goes

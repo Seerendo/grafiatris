@@ -23,6 +23,7 @@ export const clinicReach = createServerFn({ method: "GET" })
             KEYS_OF[id as keyof typeof KEYS_OF] ?? [],
             // Nobody is given a record without Admisión.
             id === "admission" ? PERMISSION.clinicEnrol : [],
+            id === "emergency" ? PERMISSION.clinicTriage : [],
             id === "exchange" ? PERMISSION.clinicConnect : [],
           ].flat(),
       );

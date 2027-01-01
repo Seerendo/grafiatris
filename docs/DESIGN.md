@@ -10,7 +10,7 @@ What there is, why it is so, and what is missing. Who may see what is in [ACCESS
 - **Sealed by patient.** What is written of somebody is sealed with a key of theirs, itself sealed with that of the installation. Names and
   documents are found by a keyed digest of each word, so the search is by whole words or their beginning. Those digests tell which patients
   share a name to whoever has the database, though not which name.
-- **What is off costs nothing.** Admission, appointments, nursing, care and other systems are turned on one by one.
+- **What is off costs nothing.** Admission, appointments, nursing, care, emergency and other systems are turned on one by one.
 - **It suggests nothing.** No diagnosis, dose nor warning: it shows what was written, and the professional decides.
 
 ## What there is
@@ -26,6 +26,7 @@ What there is, why it is so, and what is missing. Who may see what is in [ACCESS
 | Nursing      | `server/clinic/nursing.ts`                    | Between the appointment and being seen, or skipped, as each service says. What is measured goes with the age                                                         |
 | Background   | `server/clinic/background.ts`                 | Allergies, blood type, health problems: of the patient, and not of one attention                                                                                     |
 | Medical care | `server/clinic/care.ts`                       | Drafts, diagnoses, prescriptions and orders on paper, and the clinical record. Once it ends, only who did it corrects it                                             |
+| Emergency    | `server/clinic/emergency.ts`                  | [Who came, how urgent they are and how they left](EMERGENCY.md#what-there-is), known or not. A person chooses the level                                              |
 | Studies      | `server/clinic/studies.ts`                    | [Data without identity](STUDIES.md), asked for by one person and approved by another                                                                                 |
 | Duplicates   | `server/clinic/pairs.ts`                      | [Two records of one person](INTEROPERABILITY.md#patients-that-are-there-twice), joined by two people, and separated if it was wrong                                  |
 | Others       | `server/clinic/gate.ts`, `foreign.ts`         | [Other systems](INTEROPERABILITY.md#the-door) that ask for a record or send one, which is kept apart                                                                 |
@@ -37,7 +38,8 @@ A patient's page is only of who they are. What each part knows of them is in tha
 
 - **Patients.** Before creating one, it searches: same document, or similar name and date of birth. Whoever arrives without identification is admitted at once as unknown, and is
   identified later. A newborn is linked to their mother.
-- **Triage.** The scale is configured (five levels at first). It orders the list; it does not decide.
+- **Triage.** Five levels, with the times of each centre. It orders the list; it does not decide. What Ecuador and Manchester ask, with its sources, is in
+  [EMERGENCY.md](EMERGENCY.md).
 - **Appointments.** Two people cannot take the same slot: one after another for each agenda, as the stock does. Overbooking is a permission, and is seen.
 - **Prescriptions.** Medicine, dose, unit, route, how often, how long: each its own field. The allergies are in sight while prescribing. A prescription is not changed: it is
   stopped, and another one is made.
@@ -78,4 +80,4 @@ Outside of it, and none of it is code:
 
 ## Later
 
-Admissions and beds, medicines and pharmacy, laboratory, imaging, cash desk, the family tree over Grafeno, and appointments in a calendar.
+[The rest of emergency](EMERGENCY.md#what-is-missing), [the form of outpatients](OUTPATIENT.md#what-is-missing), admissions and beds, medicines and pharmacy, laboratory, imaging, cash desk, the family tree over Grafeno, and appointments in a calendar.

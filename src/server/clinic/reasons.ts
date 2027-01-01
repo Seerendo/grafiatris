@@ -24,7 +24,8 @@ import { openKey, seal, unseal } from "./seal";
 
 /**
  * Why a physician is with a patient (docs/ACCESS.md). Nothing is asked when it can be seen: an
- * appointment of these days where they practise, an attention of theirs, or that they have just
+ * appointment of these days where they practise, being in emergency there (if it was somebody else
+ * who said that it is them), an attention of theirs, or that they have just
  * registered them. Otherwise they write it, which always opens the record, and somebody else
  * reviews it.
  */
@@ -55,6 +56,11 @@ export async function withReason(
           and a.org_id = any(string_to_array(${centres.join("\n")}, E'\\n'))
           and a.status in ('booked', 'arrived', 'fulfilled')
           and a.starts_at between ${now - DAY_MS}::bigint and ${now + AHEAD_MS}::bigint)
+      or exists (
+        select 1 from clinic_emergency e where e.patient_id = p.id
+          and e.org_id = any(string_to_array(${centres.join("\n")}, E'\\n'))
+          and not e.mistaken and e.linked_by <> ${actor.id} and part_open('emergency')
+          and (e.left_at is null or e.left_at > ${now - DAY_MS}::bigint))
       or exists (
         select 1 from clinic_reason r where r.patient_id = p.id and r.actor_id = ${actor.id}
           and r.until > ${now}::bigint)

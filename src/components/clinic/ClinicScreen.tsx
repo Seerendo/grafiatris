@@ -24,6 +24,7 @@ import { AppointmentPage } from "./AppointmentPage";
 import { Appointments } from "./Appointments";
 import { Care, CarePage, RecordPage } from "./Care";
 import { Catalogs } from "./Catalogs";
+import { Emergency, EmergencyPage } from "./Emergency";
 import { Menu } from "./Menu";
 import { Empty } from "./parts";
 import { Nursing, NursingPage } from "./Nursing";
@@ -34,6 +35,7 @@ import { Reasons } from "./Reasons";
 import { Studies } from "./Studies";
 import { Connections } from "./Connections";
 import { Duplicates } from "./Duplicates";
+import { TriageTimes } from "./TriageTimes";
 import { Received } from "./Received";
 import {
   INSTALLATION,
@@ -382,6 +384,12 @@ function TabBody({
       ) : (
         <Empty text={t("No tienes permiso para verlo.")} />
       );
+    if (place.kind === "emergency")
+      return sections.includes("emergency") ? (
+        <EmergencyPage id={place.id} {...inside} />
+      ) : (
+        <Empty text={t("No tienes permiso para verlo.")} />
+      );
     if (place.kind === "care" || place.kind === "record")
       return !sections.includes("care") ? (
         <Empty text={t("No tienes permiso para verlo.")} />
@@ -401,6 +409,8 @@ function TabBody({
     if (place.id === "appointments") return <Appointments key={rest.orgId} {...inside} />;
     if (place.id === "nursing") return <Nursing key={rest.orgId} {...inside} />;
     if (place.id === "care") return <Care key={rest.orgId} {...inside} />;
+    if (place.id === "emergency") return <Emergency key={rest.orgId} {...inside} />;
+    if (place.id === "triage") return <TriageTimes key={rest.orgId} {...inside} />;
     if (place.id === "reasons") return <Reasons key={rest.orgId} {...inside} />;
     if (place.id === "studies") return <Studies key={rest.orgId} {...inside} />;
     if (place.id === "duplicates") return <Duplicates key={rest.orgId} {...inside} />;

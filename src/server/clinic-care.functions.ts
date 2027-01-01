@@ -79,6 +79,7 @@ const saveShape = z.object({
   orgId: id,
   patientId: id,
   appointmentId: id.optional(),
+  emergencyId: id.optional(),
   done: z.boolean(),
   start: moment,
   end: moment.optional(),

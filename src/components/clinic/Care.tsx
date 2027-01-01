@@ -24,9 +24,9 @@ import {
 } from "@/server/clinic-care.functions";
 import type { CareDone, ClinicalRecord } from "@/server/clinic/care";
 import { APPOINTMENT_COLUMNS } from "./appointment-columns";
-import { CareForm } from "./CareForm";
+import { CareForm, type FromEmergency } from "./CareForm";
 import { AllergyStrip, BackgroundList } from "./CareParts";
-import { CareTable, measuredIn } from "./CareTable";
+import { CareTable, EmergencyTable, measuredIn } from "./CareTable";
 import type { InTab } from "./ClinicScreen";
 import { Finder } from "./Finder";
 import { ExportRecord } from "./ExportRecord";
@@ -42,7 +42,12 @@ const EVERY_MS = 30_000;
 type Waiting = Appointment & { draft: { id: string; actor: string } | null };
 type View = "waiting" | "draft" | "done";
 /** Whom it is for; with an id, one that is there already. */
-type Attending = { patient: Patient; appointment?: Appointment; id?: string };
+type Attending = {
+  patient: Patient;
+  appointment?: Appointment;
+  emergency?: FromEmergency;
+  id?: string;
+};
 
 const WAITING: Column<Waiting>[] = [
   ...APPOINTMENT_COLUMNS.filter(({ id }) => id !== "status").map(
@@ -373,9 +378,9 @@ function Choose({
 }
 
 type Read = ClinicalRecord & { record?: CareRecord };
-function Attention({
+export function Attention({
   tab,
-  of: { patient, appointment, id },
+  of: { patient, appointment, emergency, id },
   onBack,
   onSaved,
 }: {
@@ -424,6 +429,7 @@ function Attention({
       read={read}
       {...(read.record ? { record: read.record } : {})}
       {...(appointment ? { appointment } : {})}
+      {...(emergency ? { emergency } : {})}
       onBack={onBack}
       onSaved={onSaved}
       onDraft={tab.onChanged}
@@ -502,7 +508,7 @@ export function RecordPage({ id, orgId, seen, asked, onOpen, onTell }: InTab & {
   }, [id, seen, asked, told, onTell]);
   if (!read && asks) return <Why orgId={orgId} of={asks} onDone={() => setTold(told + 1)} />;
   if (!read) return <NotYet error={error} />;
-  const { patient, background, records } = read;
+  const { patient, background, records, emergencies } = read;
   return (
     <FormPage
       name="clinic-record"
@@ -536,6 +542,11 @@ export function RecordPage({ id, orgId, seen, asked, onOpen, onTell }: InTab & {
       <Part title={t("Atenciones médicas")}>
         <CareTable records={records} onOpen={onOpen} />
       </Part>
+      {emergencies.length ? (
+        <Part title={t("Emergencia")}>
+          <EmergencyTable records={emergencies} onOpen={onOpen} />
+        </Part>
+      ) : null}
       <Part title={t("Signos vitales")}>
         <VitalsTable
           records={measuredIn({ ...read, nurses })}

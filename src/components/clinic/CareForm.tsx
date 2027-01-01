@@ -78,6 +78,8 @@ const PANE_OF: Record<CareNeed, PaneId> = {
   where: "where",
 };
 
+/** The time they came to emergency it is of, and what for. */
+export type FromEmergency = { id: string; reason: string };
 /**
  * What a physician writes of a patient, a part in each tab: of an appointment, of somebody who
  * came without one, a draft that goes on, or one that ended and is corrected by who did it. It may
@@ -89,6 +91,7 @@ export function CareForm({
   read,
   record: first,
   appointment,
+  emergency,
   onBack,
   onSaved,
   onDraft,
@@ -100,6 +103,7 @@ export function CareForm({
   read: ClinicalRecord;
   record?: CareRecord;
   appointment?: Appointment;
+  emergency?: FromEmergency;
   onBack?: () => void;
   onSaved: () => void;
   /** A draft was kept, and it goes on. */
@@ -107,13 +111,13 @@ export function CareForm({
   onOpen: InTab["onOpen"];
   onTell: InTab["onTell"];
 }) {
-  const { patient, records, nursing } = read;
+  const { patient, records, nursing, emergencies } = read;
   const box = useRef<HTMLFieldSetElement>(null);
   const nurses = useCan(PERMISSION.clinicNurse);
   const [id] = useState(() => first?.id ?? uuid());
   const [version, setVersion] = useState(first?.version);
   const [background, setBackground] = useState(read.background);
-  const [had, setHad] = useState(() => careDraftOf(first, Date.now(), appointment));
+  const [had, setHad] = useState(() => careDraftOf(first, Date.now(), appointment ?? emergency));
   const [draft, setDraft] = useState(had);
   const [tried, setTried] = useState<"" | "draft" | "done">("");
   const [kept, setKept] = useState(false);
@@ -181,6 +185,9 @@ export function CareForm({
         ...((first?.appointmentId ?? appointment?.id)
           ? { appointmentId: first?.appointmentId ?? appointment!.id }
           : {}),
+        ...((first?.emergencyId ?? emergency?.id)
+          ? { emergencyId: first?.emergencyId ?? emergency!.id }
+          : {}),
         done,
         start: times.start!,
         ...(times.end === null ? {} : { end: times.end }),
@@ -243,6 +250,7 @@ export function CareForm({
           <VitalsTable
             records={measuredIn({
               nursing,
+              emergencies,
               records: records.filter((one) => one.id !== id),
               nurses,
             })}

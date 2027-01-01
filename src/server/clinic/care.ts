@@ -25,6 +25,7 @@ import { keepBackground, readBackground, requireBackground } from "./background"
 import { catalogOf } from "./catalog";
 import { ClinicError, ReasonNeeded, requireCentre, requireKey, wasSeen, wereSeen } from "./door";
 import type { ClinicContext } from "./door";
+import { emergenciesOf, requireEmergency, type EmergencyRecord } from "./emergency";
 import { nursingOf } from "./nursing";
 import {
   matches,
@@ -48,6 +49,7 @@ type Row = Omit<PatientRow, "id" | "data" | "version"> & {
   orgId: string;
   centre: string;
   appointmentId: string | null;
+  emergencyId: string | null;
   status: CareStatus;
   start: unknown;
   end: unknown;
@@ -60,7 +62,7 @@ type Row = Omit<PatientRow, "id" | "data" | "version"> & {
   version: unknown;
 };
 const LISTED = `select n.id, n.org_id as "orgId", o.name as centre,
-    n.appointment_id as "appointmentId", n.status, n.started_at as start, n.ended_at as end,
+    n.appointment_id as "appointmentId", n.emergency_id as "emergencyId", n.status, n.started_at as start, n.ended_at as end,
     n.actor_id as "actorId", n.actor_name as actor, n.version as written, n.data as sealed,
     p.id as "patientId", p.org_id as org, p.key, p.data, p.number, p.version,
     p.created_at as created, p.updated_at as updated
@@ -72,6 +74,7 @@ const recordOf = (row: Row, { actor }: { actor: { id: string } }, key: PatientKe
   orgId: row.orgId,
   centre: row.centre,
   appointmentId: row.appointmentId,
+  emergencyId: row.emergencyId,
   status: row.status,
   start: Number(row.start),
   end: Number(row.end),
@@ -178,6 +181,8 @@ export type ClinicalRecord = {
   records: CareRecord[];
   /** What nursing did, which the vital signs are of. */
   nursing: NursingRecord[];
+  /** The times they came to emergency. */
+  emergencies: EmergencyRecord[];
 };
 /** The clinical record of a patient. A draft is not of it. To take it away, all there is. */
 export async function readRecord(
@@ -209,7 +214,7 @@ export async function recordFor(
   const { id: patientId } = patient;
   const key = openKey(patientId, patient.key);
   const most = whole ? null : 100;
-  const [{ background }, rows, nursing] = await Promise.all([
+  const [{ background }, rows, nursing, emergencies] = await Promise.all([
     readBackground(sql, key),
     sql.query<Row>(
       `${LISTED} where n.patient_id = $1 and n.status = 'done'
@@ -217,12 +222,14 @@ export async function recordFor(
       [patientId, most],
     ),
     nursingOf(sql, patientId, most),
+    emergenciesOf(sql, patientId, most),
   ]);
   return {
     patient: patientOf(patient),
     background,
     records: rows.map((row) => recordOf(row, { actor: { id: actorId } }, key)),
     nursing,
+    emergencies,
   };
 }
 
@@ -252,6 +259,7 @@ export type CareInput = {
   orgId: string;
   patientId: string;
   appointmentId?: string;
+  emergencyId?: string;
   /** Without it, it stays as a draft. */
   done: boolean;
   start: number;
@@ -309,7 +317,18 @@ export async function saveCare(
 ): Promise<{ id: string; version: number; background: Background }> {
   requireKey(context, PERMISSION.clinicPractise);
   const { sql, actor } = context;
-  const { id, version, orgId, patientId, appointmentId, done, start, data: given } = input;
+  const {
+    id,
+    version,
+    orgId,
+    patientId,
+    appointmentId,
+    emergencyId,
+    done,
+    start,
+    data: given,
+  } = input;
+  if (appointmentId && emergencyId) throw new ClinicError("No se pudo completar.");
   const centre = await requireCentre(context, orgId, PART);
   const { row: patient, key } = await patientFor(context, patientId);
   if (patient.org !== centre.institution)
@@ -337,6 +356,7 @@ export async function saveCare(
       org_id: string;
       patient_id: string;
       appointment_id: string | null;
+      emergency_id: string | null;
       status: CareStatus;
       started_at: unknown;
       actor_id: string;
@@ -347,7 +367,8 @@ export async function saveCare(
       had &&
       (had.org_id !== orgId ||
         had.patient_id !== patientId ||
-        had.appointment_id !== (appointmentId ?? null))
+        had.appointment_id !== (appointmentId ?? null) ||
+        had.emergency_id !== (emergencyId ?? null))
     )
       throw new ClinicError(GONE);
     if (!had && version) throw new ClinicError(GONE);
@@ -415,6 +436,7 @@ export async function saveCare(
         await happened(tx, context, appointmentId, "fulfilled");
       }
     }
+    if (emergencyId && !had) await requireEmergency(tx, { id: emergencyId, orgId, patientId });
     const text = JSON.stringify(data);
     const status: CareStatus = done ? "done" : "draft";
     const next = had ? Number(had.version) + 1 : 1;
@@ -424,9 +446,10 @@ export async function saveCare(
         status = ${status}, started_at = ${start}::bigint, ended_at = ${end}::bigint,
         actor_id = ${actor.id}, actor_name = ${actor.name} where id = ${id}`;
     else
-      await tx`insert into clinic_care (id, org_id, patient_id, appointment_id, status,
-          started_at, ended_at, data, actor_id, actor_name, created_at)
-        values (${id}, ${orgId}, ${patientId}, ${appointmentId ?? null}, ${status},
+      await tx`insert into clinic_care (id, org_id, patient_id, appointment_id, emergency_id,
+          status, started_at, ended_at, data, actor_id, actor_name, created_at)
+        values (${id}, ${orgId}, ${patientId}, ${appointmentId ?? null},
+          ${emergencyId ?? null}, ${status},
           ${start}::bigint, ${end}::bigint, ${seal(key, partOf(id), text)}, ${actor.id},
           ${actor.name}, ${now}::bigint)`;
     // With its times, which may be corrected too.
