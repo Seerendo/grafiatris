@@ -67,7 +67,7 @@ const LISTED = `select n.id, n.org_id as "orgId", o.name as centre,
   from clinic_care n join app_org o on o.id = n.org_id
     join clinic_patient p on p.id = n.patient_id`;
 const partOf = (id: string) => `care:${id}`;
-const recordOf = (row: Row, { actor }: ClinicContext, key: PatientKey): CareRecord => ({
+const recordOf = (row: Row, { actor }: { actor: { id: string } }, key: PatientKey): CareRecord => ({
   id: row.id,
   orgId: row.orgId,
   centre: row.centre,
@@ -187,7 +187,7 @@ export async function readRecord(
 ): Promise<ClinicalRecord> {
   requireKey(context, PERMISSION.clinicPractise);
   const { sql, actor } = context;
-  const { row: patient, key, orgId } = await patientIn(context, patientId, PART);
+  const { row: patient, orgId } = await patientIn(context, patientId, PART);
   await requireReason(context, patient);
   await wasSeen(
     sql,
@@ -196,6 +196,18 @@ export async function readRecord(
       ? { orgId, patientId, action: "export" }
       : { orgId, patientId, action: "record", every: 15 },
   );
+  return recordFor(sql, actor.id, patient, whole);
+}
+
+/** The same, for whoever was let in by another door (gate.ts). */
+export async function recordFor(
+  sql: Sql,
+  actorId: string,
+  patient: PatientRow,
+  whole: boolean,
+): Promise<ClinicalRecord> {
+  const { id: patientId } = patient;
+  const key = openKey(patientId, patient.key);
   const most = whole ? null : 100;
   const [{ background }, rows, nursing] = await Promise.all([
     readBackground(sql, key),
@@ -209,7 +221,7 @@ export async function readRecord(
   return {
     patient: patientOf(patient),
     background,
-    records: rows.map((row) => recordOf(row, context, key)),
+    records: rows.map((row) => recordOf(row, { actor: { id: actorId } }, key)),
     nursing,
   };
 }

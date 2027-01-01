@@ -14,6 +14,10 @@ export const PERMISSION = {
   clinicNurse: "clinic.nurse",
   clinicPractise: "clinic.practise",
   clinicManage: "clinic.manage",
+  /** To say whose is what another system sent: who they are, and not what it says. */
+  clinicReceive: "clinic.receive",
+  /** Which other systems come in. One makes it, and another lets it in. */
+  clinicConnect: "clinic.connect",
   clinicSupervise: "clinic.supervise",
   /** To ask for data without identity, and to take it once somebody else approves it. */
   clinicStudy: "clinic.study",
@@ -25,7 +29,12 @@ export type PermissionKey = (typeof PERMISSION)[keyof typeof PERMISSION];
 export const ROLES = {
   director: {
     name: "Dirección",
-    keys: [PERMISSION.clinicUse, PERMISSION.clinicManage, PERMISSION.centreStaff],
+    keys: [
+      PERMISSION.clinicUse,
+      PERMISSION.clinicManage,
+      PERMISSION.centreStaff,
+      PERMISSION.clinicConnect,
+    ],
   },
   registration: {
     name: "Admisión",
@@ -35,6 +44,7 @@ export const ROLES = {
       PERMISSION.clinicEnrol,
       PERMISSION.clinicRegister,
       PERMISSION.clinicAppoint,
+      PERMISSION.clinicReceive,
     ],
   },
   nursing: {
@@ -58,7 +68,12 @@ export const ROLES = {
   },
   privacy: {
     name: "Protección de datos",
-    keys: [PERMISSION.clinicUse, PERMISSION.clinicPatients, PERMISSION.clinicSupervise],
+    keys: [
+      PERMISSION.clinicUse,
+      PERMISSION.clinicPatients,
+      PERMISSION.clinicSupervise,
+      PERMISSION.clinicConnect,
+    ],
   },
   // They see no patient: what they are given says of nobody who it is.
   research: {

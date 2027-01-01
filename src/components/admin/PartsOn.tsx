@@ -10,6 +10,7 @@ const NAMES: Record<string, string> = {
   appointments: "Citas",
   nursing: "Enfermería",
   care: "Atención médica",
+  exchange: "Otros sistemas",
 };
 
 /** Which parts are on, for every centre. */

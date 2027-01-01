@@ -32,6 +32,9 @@ import { PatientPage } from "./PatientPage";
 import { Patients } from "./Patients";
 import { Reasons } from "./Reasons";
 import { Studies } from "./Studies";
+import { Connections } from "./Connections";
+import { Duplicates } from "./Duplicates";
+import { Received } from "./Received";
 import {
   INSTALLATION,
   lookOf,
@@ -400,6 +403,9 @@ function TabBody({
     if (place.id === "care") return <Care key={rest.orgId} {...inside} />;
     if (place.id === "reasons") return <Reasons key={rest.orgId} {...inside} />;
     if (place.id === "studies") return <Studies key={rest.orgId} {...inside} />;
+    if (place.id === "duplicates") return <Duplicates key={rest.orgId} {...inside} />;
+    if (place.id === "received") return <Received key={rest.orgId} {...inside} />;
+    if (place.id === "connections") return <Connections key={rest.orgId} {...inside} />;
     if (place.id === "persons") return <Patients key={rest.orgId} people {...inside} />;
     // Another centre is another list, from its start.
     return <Patients key={rest.orgId} {...inside} />;

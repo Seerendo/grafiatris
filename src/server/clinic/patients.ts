@@ -41,6 +41,7 @@ import { digester, newKey, openKey, seal, sealKey, unseal, type PatientKey } fro
 
 const PAGE = 50;
 const GONE = "Ese paciente no está.";
+const JOINED = "Esa historia se unió a otra: busca de nuevo al paciente.";
 
 export type PatientRow = {
   id: string;
@@ -78,15 +79,21 @@ const shortOf = (patient: Patient): Patient => ({
 export const lines = (values: readonly string[]) => values.join("\n");
 
 /** Of an institution, those that have every term. */
-async function having(sql: Sql, org: string, digests: string[], most: number): Promise<Row[]> {
+export async function having(
+  sql: Sql,
+  org: string,
+  digests: string[],
+  most: number,
+): Promise<Row[]> {
   return sql<Row>`
     select p.id, p.org_id as org, p.number, p.version, p.key, p.data,
       p.created_at as created, p.updated_at as updated
     from clinic_patient p
-    where p.org_id = ${org} and p.id in (
-      select t.patient_id from clinic_patient_term t
+    where p.org_id = ${org} and p.joined_to is null and p.id in (
+      select coalesce(j.joined_to, j.id) from clinic_patient_term t
+        join clinic_patient j on j.id = t.patient_id
       where t.digest = any(string_to_array(${lines(digests)}, E'\\n'))
-      group by t.patient_id having count(*) = ${digests.length})
+      group by j.id having count(*) = ${digests.length})
     order by p.updated_at desc, p.id limit ${most}`;
 }
 
@@ -100,12 +107,16 @@ export async function searchFor(sql: Sql, institution: string, text: string) {
   };
 }
 
-/** Of `p`, the ones that match; what it is given are the places of its values in the query. */
+/** Of `p`, the ones that match, also by what a record joined to them says; what it is given are the places of its values in the query. */
 export const matches = (number: string, count: string, digests: string) =>
-  `(p.number = ${number}::bigint or (${count}::int > 0 and p.id in (
-     select t.patient_id from clinic_patient_term t
+  `(p.number = ${number}::bigint
+     or exists (select 1 from clinic_patient j
+       where j.joined_to = p.id and j.number = ${number}::bigint)
+     or (${count}::int > 0 and p.id in (
+     select coalesce(j.joined_to, j.id) from clinic_patient_term t
+       join clinic_patient j on j.id = t.patient_id
      where t.digest = any(string_to_array(${digests}, E'\\n'))
-     group by t.patient_id having count(*) = ${count}::int)))`;
+     group by j.id having count(*) = ${count}::int)))`;
 
 const ORDERS: Record<PatientOrder, string> = {
   "-updated": "p.updated_at desc",
@@ -141,7 +152,7 @@ export async function findPatients(
   const rows = await sql.query<Row>(
     `select p.id, p.org_id as org, p.number, p.version, p.key, p.data,
        p.created_at as created, p.updated_at as updated
-     from clinic_patient p where p.org_id = $1 ${people ? "" : "and p.number is not null"} ${
+     from clinic_patient p where p.org_id = $1 and p.joined_to is null ${people ? "" : "and p.number is not null"} ${
        text ? `and ${matches("$4", "$5", "$6")}` : ""
      }
      order by ${text ? "(p.number = $4::bigint) is true desc, " : ""}${ORDERS[order]}, p.id
@@ -165,17 +176,26 @@ export async function patientFor(
   tx: Sql = context.sql,
   keys?: readonly PermissionKey[],
 ): Promise<{ row: Row; key: PatientKey; orgId: string }> {
-  const [row] = await tx<Row>`
+  const [row] = await tx<Row & { joined: string | null }>`
     select id, org_id as org, number, version, key, data, created_at as created,
-      updated_at as updated
+      updated_at as updated, joined_to as joined
     from clinic_patient where id = ${id}`;
   const centre =
     row && (await centresOf(context, "clinic", keys)).find((one) => one.institution === row.org);
   if (!row || !centre) throw new ClinicError(GONE);
+  if (row.joined) throw new ClinicError(JOINED);
   return { row, key: openKey(row.id, row.key), orgId: centre.id };
 }
 
-export async function readPatient(context: ClinicContext, id: string) {
+/** One that was joined to another is that other. */
+async function followed(sql: Sql, id: string): Promise<string> {
+  const [at] = await sql<{ id: string }>`
+    select coalesce(joined_to, id) as id from clinic_patient where id = ${id}`;
+  return at?.id ?? id;
+}
+
+export async function readPatient(context: ClinicContext, asked: string) {
+  const id = await followed(context.sql, asked);
   const { row, orgId } = await patientFor(context, id);
   await wasSeen(context.sql, context.actor, { orgId, patientId: id, action: "open" });
   const patient = patientOf(row);
@@ -201,16 +221,18 @@ const ACCESSES = 100;
  */
 export async function readAccesses(
   context: ClinicContext,
-  { id, listed = false, before }: { id: string; listed?: boolean; before?: number },
+  { id: asked, listed = false, before }: { id: string; listed?: boolean; before?: number },
 ) {
   const { sql, actor } = context;
+  const id = await followed(sql, asked);
   requireKey(context, PERMISSION.clinicSupervise);
   const { row, orgId } = await patientFor(context, id, sql, [PERMISSION.clinicSupervise]);
   await wasSeen(sql, actor, { orgId, patientId: id, action: "accesses", every: 60 });
   const rows = await sql<ClinicAccess>`
     select a.seq, a.action, a.actor_name as actor, a.at, coalesce(o.name, '') as centre
     from clinic_access a left join app_org o on o.id = a.org_id
-    where a.patient_id = ${id} and (a.action in ('list', 'search')) = ${listed}
+    where a.patient_id in (select id from clinic_patient where id = ${id} or joined_to = ${id})
+      and (a.action in ('list', 'search')) = ${listed}
       and (${before ?? null}::bigint is null or a.seq < ${before ?? null}::bigint)
     order by a.seq desc limit ${ACCESSES + 1}`;
   return {
@@ -233,6 +255,14 @@ export type PatientInput = PatientData & {
   /** By the form of a person: nobody is made a patient with it. */
   person: boolean;
 };
+
+/** What a document is found by, before the digest. */
+export const paperTerm = ({
+  type,
+  number,
+  country,
+}: Pick<PatientDocument, "type" | "number" | "country">): string =>
+  [`d:${type}:${documentKey(number)}`, ...(country ? [country] : [])].join(":");
 
 const taken = (error: unknown) => (error as { code?: string }).code === "23505";
 
@@ -295,16 +325,13 @@ export async function savePatient(
   )
     throw new ClinicError("Faltan datos obligatorios.");
   await requireChoices(sql, { id: orgId, institution }, more, before?.more);
-  const paper = (one: PatientDocument) => `d:${one.type}:${documentKey(one.number)}`;
-  const papers = documents.map((one) =>
-    digest(one.country ? `${paper(one)}:${one.country}` : paper(one)),
-  );
+  const papers = documents.map(paperTerm).map(digest);
   // A passport of before its country was asked for may be that one.
   const known = [
     ...papers,
     ...documents
       .filter(({ country }) => country)
-      .map(paper)
+      .map(({ type, number }) => paperTerm({ type, number }))
       .map(digest),
   ];
   const text = JSON.stringify(data);
@@ -315,11 +342,12 @@ export async function savePatient(
       // One after another in an institution: numbers follow, and two do not register the same.
       const [book] = await tx<{ last: unknown }>`
         select last_number as last from clinic_institution where org_id = ${institution} for update`;
-      const [had] = await tx<Row>`
+      const [had] = await tx<Row & { joined: string | null }>`
         select id, org_id as org, number, version, key, data, created_at as created,
-      updated_at as updated
+      updated_at as updated, joined_to as joined
     from clinic_patient where id = ${id}`;
       if (had && had.org !== institution) throw new ClinicError(GONE);
+      if (had?.joined) throw new ClinicError(JOINED);
       if (!version && had) return { id, similar: [] as Patient[], taken: false };
       if (version && !had) throw new ClinicError(GONE);
       // Whoever only enrols gives a record to who has none: what is said of the others stays.
@@ -331,8 +359,9 @@ export async function savePatient(
         ? await tx<Row>`
             select p.id, p.org_id as org, p.number, p.version, p.key, p.data,
               p.created_at as created, p.updated_at as updated
-            from clinic_patient_document d join clinic_patient p on p.id = d.patient_id
-            where d.org_id = ${institution} and d.patient_id <> ${id}
+            from clinic_patient_document d join clinic_patient j on j.id = d.patient_id
+              join clinic_patient p on p.id = coalesce(j.joined_to, j.id)
+            where d.org_id = ${institution} and p.id <> ${id}
               and d.digest = any(string_to_array(${lines(known)}, E'\\n')) limit 1`
         : [];
       if (other) {
@@ -376,6 +405,10 @@ export async function savePatient(
           ${now}::bigint)`;
       await tx`delete from clinic_patient_document where patient_id = ${id}`;
       await tx`delete from clinic_patient_term where patient_id = ${id}`;
+      // Those of a record that was joined to this one are theirs.
+      await tx`delete from clinic_patient_document where org_id = ${institution}
+        and digest = any(string_to_array(${lines(papers)}, E'\\n'))
+        and patient_id in (select id from clinic_patient where joined_to = ${id})`;
       if (papers.length)
         await tx`insert into clinic_patient_document (org_id, digest, patient_id)
           select ${institution}, digest, ${id}
@@ -466,7 +499,7 @@ async function keepKin(tx: Sql, id: string, kin: readonly Kin[]): Promise<void> 
 }
 
 /** Who may be the same person: the same name, or part of it and the same day of birth. */
-async function alike(
+export async function alike(
   tx: Sql,
   institution: string,
   data: PatientData,

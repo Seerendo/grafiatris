@@ -5,13 +5,15 @@ What was done so another health system can understand what is written here, why 
 
 ## What there is
 
-| What                      | Where                                                          | State                        |
-| ------------------------- | -------------------------------------------------------------- | ---------------------------- |
-| Codes of the catalogues   | `domain/clinic-standards.ts`, `server/clinic/catalog-start.ts` | Done                         |
-| Who is who                | `domain/clinic-papers.ts`                                      | Done                         |
-| A record as a file        | `server/clinic/fhir.ts`, `server/clinic/export.ts`             | Done: HL7 FHIR R4, one way   |
-| Data for studies          | `server/clinic/anonymous.ts`, [STUDIES.md](STUDIES.md)         | Done: a CSV without identity |
-| Talking to another system |                                                                | Not yet                      |
+| What                     | Where                                                          | State                        |
+| ------------------------ | -------------------------------------------------------------- | ---------------------------- |
+| Codes of the catalogues  | `domain/clinic-standards.ts`, `server/clinic/catalog-start.ts` | Done                         |
+| Who is who               | `domain/clinic-papers.ts`                                      | Done                         |
+| A record as a file       | `server/clinic/fhir.ts`, `server/clinic/export.ts`             | Done: HL7 FHIR R4            |
+| Data for studies         | `server/clinic/anonymous.ts`, [STUDIES.md](STUDIES.md)         | Done: a CSV without identity |
+| Patients that are twice  | `domain/pairs.ts`, `server/clinic/pairs.ts`                    | Done: joined by two people   |
+| Reading another system   | `server/clinic/fhir-read.ts`, `server/clinic/foreign.ts`       | Done: FHIR R4, kept apart    |
+| A door for other systems | `server/clinic/gate.ts`, `server/clinic/systems.ts`            | Done: others call, we do not |
 
 FHIR is the way out and in, and not the way of keeping.
 
@@ -92,6 +94,65 @@ How it decides:
 What does not go out: the persons of the family (father, mother, spouse), who are other people with a record of their own; occupation, education and religion; the appointments;
 what each thing said before it was corrected; and who looked at the patient.
 
+## Patients that are there twice
+
+**Duplicados → Buscar duplicados** compares everybody of the institution, when somebody of **Admisión** or **Protección de datos** asks for it, and shows up to a hundred pairs: the same number of document, or a name that is the same or nearly and a date of
+birth that is the same, looks like it (one digit, or the day and the month swapped) or is not known. It says what is alike and what is not. **It joins nothing by itself.**
+
+1. **Admisión** says that they are one, and which record stays; or that they are two, and that pair is not shown again.
+2. **Protección de datos**, somebody else, approves it. The database refuses the same person.
+
+What was done with them (attentions, nursing, appointments, records of other systems) goes to the record that stays, sealed again with its key, and the background of the other is added to its own. The
+other record is closed, and not deleted: its number, its names and its documents lead to the one that stays, and who looked at it is seen from there. **Who they are is not mixed**: what is missing in the one that stays is
+written by hand.
+
+It is refused when they are of the same family, when their blood types contradict each other, or when the one that is closed already has another joined to it.
+**Protección de datos can separate them**: what came from the other goes back to it, and what was written since then stays where it was written. Earlier versions of each
+attention stay sealed with the key of the patient they were written under.
+
+## The records of other systems
+
+A file of HL7 FHIR R4 in JSON, a `Bundle` of one patient, up to 5 MB. Two ways in:
+
+- **A physician brings it**: Historia clínica → De otros sistemas → Añadir un archivo.
+- **Another system sends it** by the door. It waits in **Recibidos**, where Admisión sees whose it says it is, and nothing of their health, and says whose it is or that it is nobody's here. Of one that is refused only that it came is kept.
+
+If the document is not the same, or something contradicts it, what differs is said and it has to be confirmed.
+
+It is shown to who may read the clinical record, in it and while attending, **apart and as of others**: it does not enter the background, the allergies on top, the prescriptions nor what is exported from here. What a physician takes for true they write
+themself. How it is read:
+
+- Allergies, problems, medicines, vaccines, procedures, results, family, attentions and notes, as plain words. Nothing of it is run as a page.
+- **What changes the meaning is said first**: ruled out, not confirmed, stopped, not to be given, a preliminary result, or something marked by its system as changing what it says (`modifierExtension`) that is not understood here.
+- **What is not shown is counted**, by its name in FHIR, and so is what its own system says was written by mistake.
+- A file that speaks of two patients is not taken.
+
+## The door
+
+The part **Otros sistemas** is **off** until whoever runs the installation turns it on. Then, in **Administración → Conexiones**:
+
+1. **Dirección** creates a connection, says what it may do (ask, send, or both) and is shown its key, once. Only its digest is kept.
+2. **Protección de datos**, somebody else, approves it. Before that the key opens nothing.
+3. It lasts 365 days, and either of the two closes it at once.
+
+The address is `https://<the installation>/api/fhir`, with the key in `Authorization: Bearer`. It is always used over HTTPS.
+
+| Call                             | Body                                                                        | Gives                                                                      |
+| -------------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `GET /metadata`                  |                                                                             | What it does (`CapabilityStatement`), without a key                        |
+| `POST /Patient/_search`          | Form: `identifier=system\|value` and `birthdate=YYYY-MM-DD`, both and exact | Whether they are a patient here, and an id. Nothing else                   |
+| `POST /Patient/<id>/$everything` | `Parameters` with `requester` and `reason`, as `valueString`                | The same file as Exportar, of who that system found in the last day        |
+| `POST /Bundle`                   | The record of a patient                                                     | `201`, and it waits in Recibidos; `200` if that same file is there already |
+
+The identifier is a card (`https://hl7ecuador.org/fhir/ig/core/sid/cedula`), a passport (`http://hl7.org/fhir/sid/passport-COL`) or a refugee card (`…/sid/documento-refugiado`).
+
+- **It never lists anybody**, and who a patient is never goes in the address, which stays written in logs on the way.
+- **After five wrong dates of birth for one patient in a day**, that system is told that they are not there. Sixty calls a minute for each system.
+- **Each question is in the log of the patient**, with the name of the system, also when the date was wrong. Each record that goes out is besides in **Motivos de acceso**, with who asked and why, for Protección de datos to review.
+- **Who asks is what the other system says**: its key is checked, and not the person behind it. Nor is their reason read before it is answered, so an emergency does not wait.
+- What goes out is **the whole record of the institution**, and not only that of the centre that made the connection. Who approves it approves that.
+- **Grafiatris calls nobody**: it has no way out to the internet. The other system asks and sends.
+
 ## Checking it
 
 `tests/server/clinic-fhir.test.ts` checks it with invented patients, and leaves the files for the
@@ -117,9 +178,9 @@ of what this note says: no text for people in each resource, and what goes with 
 
 ## What is missing
 
-1. **A door for other systems**, with its own keys and log: to send an attention, and to ask for one.
-2. **Duplicates** between systems. Joining two records is always approved by a person.
-3. **Reading** a file of another system.
+1. **Another system, for real.** All of this was tried with invented patients and with calls made for the tests: no other system has used the door yet.
+2. **Calling others** from here, and being told when something new is there. It would need a way out that there is not.
+3. **Signing** what goes out, and certificates for each system besides its key.
 4. **The parts of the guide whose module does not exist here**: laboratory (`LaboratoryResult`, `LaboratoryReport`, `Specimen`), `Immunization`, `HealthcareService` and `Provenance`. What a physician
    copies of a result goes as an `Observation` with its words.
 

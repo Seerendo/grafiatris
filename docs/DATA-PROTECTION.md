@@ -32,10 +32,21 @@ the sex and the degree of the professionals.
 - **Only who may read a record exports it**: Medicina, with the same reason.
 - **The file is not encrypted**, and the screen says so before. Out of here, whoever has it can read it: it is to be sent by a channel that protects it, and deleted afterwards.
 - Its name has the number of the record, and not the name of the patient.
+- **By [the door of other systems](INTEROPERABILITY.md#the-door) the same file goes out**, to who has an approved key and knows the document and the date of birth. The door is off at first. The key is kept as its digest.
 - **It is marked as restricted** (`R` of HL7). So are, one by one, the attentions with a diagnosis of mental health, HIV or violence, by their code of ICD-10, and the same in the background; contraceptives; sexual and
   reproductive background; and who the patient is, when it says a gender identity or that they are a victim of violence, have a catastrophic illness, are deprived of liberty or are migrants. What a note says in its own words is not recognised: that is why the whole is marked.
 - **A professional goes with their licence**, and with their own card only when they have none.
 - The mark asks whoever receives it to take care. It does not force them.
+
+## When it comes in
+
+- **What another system wrote is sealed too**: with the key of the installation while nobody has said whose it is, and with that of the patient from then on. What it says of somebody's health is not shown to Admisión. That it came, from whom, when and its digest are not sealed.
+- What is refused is deleted, and that it came stays. What was given to a patient by mistake is taken out of sight, and stays sealed.
+- It is read as words, and nothing in it is run.
+
+## When two records are one
+
+What is of one is sealed again with the key of the other, in one transaction. Which two were joined, who asked and who approved are not sealed; what went from one to the other is.
 
 ## For studies
 

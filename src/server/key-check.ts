@@ -33,6 +33,9 @@ export async function checkKey(sql: Sql): Promise<"ok" | "rotated" | "missing" |
     for (const one of await tx<{ id: string; file: string }>`
       select id, file from clinic_study where file <> '' for update`)
       await tx`update clinic_study set file = ${again(one.file)} where id = ${one.id}`;
+    for (const one of await tx<{ id: string; file: string }>`
+      select id, file from clinic_foreign where status = 'waiting' for update`)
+      await tx`update clinic_foreign set file = ${again(one.file)} where id = ${one.id}`;
     await tx`update app_setting set value = ${current} where key = ${KEY_ID}`;
   });
   return "rotated";

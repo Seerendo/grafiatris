@@ -7,11 +7,11 @@ There is no role for everything, and it is the database that refuses it, not onl
 | Who                       | Does                                                                                            | Sees of a patient                                        |
 | ------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
 | Runs the installation     | Accounts, centres, which parts are on, and the first direction                                  | **Nothing**, and cannot have a role in a centre          |
-| **Dirección** of a centre | Its team, its catalogues, its other centres, the log of what they do                            | Nothing, unless somebody else gives them another role    |
-| **Admisión**              | Persons, patients and appointments                                                              | Who they are, and their appointments with the reason     |
+| **Dirección** of a centre | Its team, its catalogues, its other centres, the log of what they do, the keys of other systems | Nothing, unless somebody else gives them another role    |
+| **Admisión**              | Persons, patients and appointments; says who is there twice, and whose is what others sent      | Who they are, and their appointments with the reason     |
 | **Enfermería**            | What is measured and handed out; a record for whoever comes without one                         | Who they are, the background and nursing                 |
 | **Medicina**              | Attentions, prescriptions, orders; a record for whoever comes without one                       | All of the clinical record                               |
-| **Protección de datos**   | Looks at who opened a patient, and says whether data for a study goes out                       | Who they are, and who looked at them; not what they have |
+| **Protección de datos**   | Looks at who opened a patient; approves studies, joined records and the keys of other systems   | Who they are, and who looked at them; not what they have |
 | **Investigación**         | Asks for [data without identity](STUDIES.md), and takes it once Protección de datos approves it | Nothing                                                  |
 
 A role is **of a person in one centre**. Two roles in the same centre add up; one in a centre says nothing in another. The centres of
@@ -46,6 +46,11 @@ Otherwise they write why, and it opens for twenty-four hours, to them only. In t
 says _Reservado_. **Protección de datos** has the reasons in **Motivos de acceso**, with whether the patient was attended, and says
 once whether each was justified; nobody reviews their own.
 
+## Other systems
+
+[They come in by another door](INTEROPERABILITY.md#the-door), `server/clinic/gate.ts`, with a key that one person makes and another approves. They see only who they can name by document and date of birth, one at a time, and it is written in the log of
+that patient. Each record they take goes to **Motivos de acceso** as if a physician had opened it.
+
 ## What it does not stop
 
 - **Whoever has the server.** With the database and the file of the key, a record opens. Keep the key where whoever keeps the
@@ -54,6 +59,7 @@ once whether each was justified; nobody reviews their own.
   only while the centre has none, and it stays in the log.
 - **A reason that is not true.** What is written opens the record at once, so an emergency never waits; it is the review that finds
   it. With nobody in **Protección de datos**, nobody reviews.
+- **Another system that says what is not so.** Who asks and why is what it writes. Its key can be closed at once, and what it took is in the log.
 - **Curiosity in Enfermería.** They see the background and nursing of any patient of the institution. It is written down, and
   nothing asks why.
 

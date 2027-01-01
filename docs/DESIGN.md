@@ -10,7 +10,7 @@ What there is, why it is so, and what is missing. Who may see what is in [ACCESS
 - **Sealed by patient.** What is written of somebody is sealed with a key of theirs, itself sealed with that of the installation. Names and
   documents are found by a keyed digest of each word, so the search is by whole words or their beginning. Those digests tell which patients
   share a name to whoever has the database, though not which name.
-- **What is off costs nothing.** Admission, appointments, nursing and care are turned on one by one.
+- **What is off costs nothing.** Admission, appointments, nursing, care and other systems are turned on one by one.
 - **It suggests nothing.** No diagnosis, dose nor warning: it shows what was written, and the professional decides.
 
 ## What there is
@@ -27,6 +27,8 @@ What there is, why it is so, and what is missing. Who may see what is in [ACCESS
 | Background   | `server/clinic/background.ts`                 | Allergies, blood type, health problems: of the patient, and not of one attention                                                                                     |
 | Medical care | `server/clinic/care.ts`                       | Drafts, diagnoses, prescriptions and orders on paper, and the clinical record. Once it ends, only who did it corrects it                                             |
 | Studies      | `server/clinic/studies.ts`                    | [Data without identity](STUDIES.md), asked for by one person and approved by another                                                                                 |
+| Duplicates   | `server/clinic/pairs.ts`                      | [Two records of one person](INTEROPERABILITY.md#patients-that-are-there-twice), joined by two people, and separated if it was wrong                                  |
+| Others       | `server/clinic/gate.ts`, `foreign.ts`         | [Other systems](INTEROPERABILITY.md#the-door) that ask for a record or send one, which is kept apart                                                                 |
 | Lists        | `server/clinic/codes.ts`                      | ICD-10 and LOINC, loaded from their official file by a direction. **They are not in this repository**: their texts have owners                                       |
 
 A patient's page is only of who they are. What each part knows of them is in that part.
@@ -63,7 +65,7 @@ In the program:
 - A **second factor**, and a lock when nobody is at the screen.
 - **Copies on another machine**, by themselves. There is one a day, and a way to check that it restores, but on the same disk.
 - The log chained row by row, so taking one out by hand is seen.
-- Joining two records of one person. Of somebody who has died it is only written, and no appointment is given to them: those they had are cancelled by hand.
+- Of somebody who has died it is only written, and no appointment is given to them: those they had are cancelled by hand.
 
 Outside of it, and none of it is code:
 

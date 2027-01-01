@@ -30,6 +30,7 @@ import { CareTable, measuredIn } from "./CareTable";
 import type { InTab } from "./ClinicScreen";
 import { Finder } from "./Finder";
 import { ExportRecord } from "./ExportRecord";
+import { Foreigns } from "./Foreigns";
 import { Empty, NoMatch } from "./parts";
 import { carePlace, recordPlace } from "./sections";
 import { aboutOf, nameOf, numberText, shortPaper } from "./text";
@@ -542,6 +543,7 @@ export function RecordPage({ id, orgId, seen, asked, onOpen, onTell }: InTab & {
           onOpen={(place) => place && onOpen(place)}
         />
       </Part>
+      <Foreigns patient={patient} seen={seen} onTell={onTell} />
     </FormPage>
   );
 }

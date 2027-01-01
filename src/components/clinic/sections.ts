@@ -1,10 +1,13 @@
 import {
+  Cable,
   Contact,
   ContactRound,
   Eye,
   FileHeart,
   History,
+  Inbox,
   Puzzle,
+  UsersRound,
   ShieldCheck,
   Settings,
   Stethoscope,
@@ -33,6 +36,9 @@ export type SectionId =
   | "care"
   | "reasons"
   | "studies"
+  | "duplicates"
+  | "received"
+  | "connections"
   | "catalogs"
   | "team"
   | "centre-activity"
@@ -109,6 +115,20 @@ export const MENU: Entry[] = [
     permission: [PERMISSION.clinicStudy, PERMISSION.clinicSupervise],
   },
   {
+    id: "duplicates",
+    name: "Duplicados",
+    icon: UsersRound,
+    opens: "duplicates",
+    permission: [PERMISSION.clinicRegister, PERMISSION.clinicSupervise],
+  },
+  {
+    id: "received",
+    name: "Recibidos",
+    icon: Inbox,
+    opens: "received",
+    permission: PERMISSION.clinicReceive,
+  },
+  {
     // Of a centre for its direction, and of the installation for whoever runs it: nobody is both.
     id: "administration",
     name: "Administración",
@@ -149,6 +169,13 @@ export const MENU: Entry[] = [
         icon: History,
         opens: "centre-activity",
         permission: PERMISSION.centreStaff,
+      },
+      {
+        id: "connections",
+        name: "Conexiones",
+        icon: Cable,
+        opens: "connections",
+        permission: PERMISSION.clinicConnect,
       },
     ],
   },

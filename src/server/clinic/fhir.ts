@@ -53,7 +53,7 @@ import { parishOfLimits, placeName } from "./ecuador-places";
  * the nearest code; what is not known is said not to be (docs/DESIGN.md).
  */
 
-const EC = "https://hl7ecuador.org/fhir/ig/core";
+export const EC = "https://hl7ecuador.org/fhir/ig/core";
 const HL7 = "http://terminology.hl7.org/CodeSystem";
 const CORE = "http://hl7.org/fhir/StructureDefinition";
 const UCUM = "http://unitsofmeasure.org";
@@ -100,7 +100,7 @@ export type FhirGaps = {
 };
 
 /** The same for the same thing each time, so whoever receives it twice knows it is one. */
-function uuidOf(...parts: readonly string[]): string {
+export function uuidOf(...parts: readonly string[]): string {
   const hash = createHash("sha1")
     .update(`grafiatris:${parts.join(":")}`)
     .digest();

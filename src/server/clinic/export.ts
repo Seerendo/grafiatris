@@ -1,7 +1,8 @@
 import { centreDetails } from "@/domain/centres";
 import type { CatalogDetails, CatalogKind } from "@/domain/clinic-agenda";
 import { PATIENT_FIELDS, saidOf } from "@/domain/clinic-fields";
-import { readRecord } from "./care";
+import type { Sql } from "@/lib/db";
+import { readRecord, type ClinicalRecord } from "./care";
 import { catalogOf } from "./catalog";
 import type { ClinicContext } from "./door";
 import {
@@ -23,8 +24,14 @@ export async function exportRecord(
   context: ClinicContext,
   patientId: string,
 ): Promise<{ file: string; gaps: FhirGaps }> {
-  const { sql } = context;
-  const { patient, background, records, nursing } = await readRecord(context, patientId, true);
+  return recordFile(context.sql, await readRecord(context, patientId, true));
+}
+
+export async function recordFile(
+  sql: Sql,
+  { patient, background, records, nursing }: ClinicalRecord,
+): Promise<{ file: string; gaps: FhirGaps }> {
+  const { id: patientId } = patient;
   const [institution] = await sql<{ id: string; name: string }>`
     select o.id, o.name from clinic_patient p join app_org o on o.id = p.org_id
     where p.id = ${patientId}`;

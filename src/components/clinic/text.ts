@@ -11,6 +11,7 @@ import {
 } from "@/domain/clinic";
 import { PROVISIONAL } from "@/domain/clinic-papers";
 import type { AppointmentStatus } from "@/domain/clinic-agenda";
+import { DIFFERENCES, type Difference } from "@/domain/pairs";
 
 export const nameOf = (patient: PatientData): string => fullName(patient) || t("Sin identificar");
 
@@ -75,3 +76,12 @@ export const APPOINTMENT_LOOKS: Record<AppointmentStatus, string> = {
   noshow: "border-danger/60 bg-surface text-danger",
   cancelled: "border-line bg-surface text-faint line-through",
 };
+
+/** What differs, as it is asked about before it is done anyway. */
+export const doubtText = (differences: readonly Difference[]): string =>
+  [
+    ...(differences.length
+      ? differences.map((one) => `${t(DIFFERENCES[one])}.`)
+      : [t("Ningún documento confirma que sea la misma persona.")]),
+    t("Si no es esta persona, su médico leerá la historia de otra."),
+  ].join(" ");

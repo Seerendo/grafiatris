@@ -46,6 +46,7 @@ import {
 } from "./CareParts";
 import { printPaper, type PaperKind } from "./CarePaper";
 import { CareTable, measuredIn } from "./CareTable";
+import { Foreigns } from "./Foreigns";
 import type { InTab } from "./ClinicScreen";
 import { blankTake, takeOf } from "./nursing-draft";
 import { Facts } from "./parts";
@@ -360,6 +361,7 @@ export function CareForm({
           <Part title={t("Atenciones anteriores")}>
             <CareTable records={others} onOpen={onOpen} />
           </Part>
+          <Foreigns patient={patient} seen={0} />
         </>
       ),
     },

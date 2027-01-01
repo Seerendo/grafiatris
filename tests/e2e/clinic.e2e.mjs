@@ -99,6 +99,7 @@ describe("clinic", { timeout: 300_000 }, () => {
     assert.deepEqual(await names(pages.ada), [
       "Pacientes",
       "Personas",
+      "Duplicados",
       "Equipo",
       "Actividad",
       "Catálogos",
@@ -561,7 +562,13 @@ describe("clinic", { timeout: 300_000 }, () => {
     await menu.getByText("No hay ninguno.").waitFor();
     await menu.getByPlaceholder("Buscar en el menú").fill("");
     await section(page, "Configuración");
-    assert.deepEqual(await names(page), ["Pacientes", "Personas", "Equipo", "Actividad"]);
+    assert.deepEqual(await names(page), [
+      "Pacientes",
+      "Personas",
+      "Duplicados",
+      "Equipo",
+      "Actividad",
+    ]);
     await section(page, "Configuración");
     await tree(page).getByRole("button", { name: "Favorito: Pacientes" }).click();
     await page.goto(`${base}/`);
