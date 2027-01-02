@@ -56,6 +56,23 @@ export function SideStrip({
   }, []);
   // Also when the page chooses it, to show what is missing.
   useEffect(reveal, [selected]);
+  /** To the next one that is not whole, so that none is passed over without being seen. */
+  const go = (way: -1 | 1) => {
+    const seen = strip.current;
+    if (!seen) return;
+    const box = seen.getBoundingClientRect();
+    const all = [...seen.querySelectorAll("button, a, [role=tab]")]
+      .map((one) => one.getBoundingClientRect())
+      .filter(({ width }) => width > 0);
+    const cut =
+      way > 0
+        ? all.find(({ right }) => right > box.right + 1)
+        : all.filter(({ left }) => left < box.left - 1).at(-1);
+    const wanted = cut ? (way > 0 ? cut.left - box.left - 8 : box.right - cut.right - 8) : 0;
+    // None, or one wider than the strip.
+    const far = wanted > 1 ? wanted : seen.clientWidth * 0.75;
+    seen.scrollBy({ left: way * far, behavior: "smooth" });
+  };
   const side = (way: -1 | 1, done: boolean) => {
     const Icon = way < 0 ? ChevronLeft : ChevronRight;
     const text = way < 0 ? back : on;
@@ -69,12 +86,7 @@ export function SideStrip({
         title={text}
         disabled={done}
         onMouseDown={(event) => event.preventDefault()}
-        onClick={() =>
-          strip.current?.scrollBy({
-            left: way * strip.current.clientWidth * 0.75,
-            behavior: "smooth",
-          })
-        }
+        onClick={() => go(way)}
         className={`grid min-h-11 w-11 shrink-0 place-items-center rounded-none! border-line text-accent hover:bg-elevated disabled:text-faint disabled:opacity-40 ${way < 0 ? "border-r" : "border-l"}`}
       >
         <Icon className="size-5" aria-hidden="true" />

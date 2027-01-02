@@ -64,7 +64,24 @@ export async function member(prefix, org, roles = []) {
   return { userId, login };
 }
 
-/** The parts that are on, and no other. */
+/** Until nothing slides: how long that takes is for the machine to say. */
+export const still = (page) =>
+  page.evaluate(async () => {
+    const places = () =>
+      [...document.querySelectorAll("*")]
+        .filter((one) => one.scrollWidth > one.clientWidth)
+        .map((one) => one.scrollLeft)
+        .join();
+    const frame = () => new Promise((next) => requestAnimationFrame(next));
+    await new Promise((next) => setTimeout(next, 100));
+    for (let last = "", same = 0, at = 0; same < 10 && at < 600; at += 1) {
+      await frame();
+      const now = places();
+      same = now === last ? same + 1 : 0;
+      last = now;
+    }
+  });
+
 /** Somebody found in the window of a page that looks for them, and taken. */
 export async function findIn(page, name) {
   const found = page.getByRole("dialog").locator('[data-ui="clinic-finder"] tbody tr');
@@ -72,6 +89,7 @@ export async function findIn(page, name) {
   await page.getByRole("dialog").waitFor({ state: "detached" });
 }
 
+/** The parts that are on, and no other. */
 export const partsOn = (...parts) => query("update app_part set enabled = id = any($1)", [parts]);
 
 export async function enter(page, login, password = PASSWORD) {

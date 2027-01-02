@@ -7,7 +7,7 @@
  */
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { card, findIn, launch, member, partsOn, query, signIn, until } from "./harness.mjs";
+import { card, findIn, launch, member, partsOn, query, signIn, until, still } from "./harness.mjs";
 
 const SIZES = [
   [1536, 730],
@@ -143,10 +143,11 @@ describe("strips and menu", { timeout: 300_000 }, () => {
       );
       await shot(`start-${width}`);
       if (!wide) continue;
+      await still(page);
       assert.equal(await less().isDisabled(), true);
       for (let at = 0; at < 20 && !(await more().isDisabled()); at += 1) {
         await more().click();
-        await page.waitForTimeout(400);
+        await still(page);
       }
       assert.equal(await inSight(tabs().last()), true, `last ${width}`);
       assert.equal(await less().isDisabled(), false);
@@ -203,9 +204,10 @@ describe("strips and menu", { timeout: 300_000 }, () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await tabs().first().click();
     const toEnd = async () => {
+      await still(page);
       for (let at = 0; at < 20 && !(await more().isDisabled()); at += 1) {
         await more().click();
-        await page.waitForTimeout(400);
+        await still(page);
       }
       assert.equal(await inSight(chosen()), false, "left out of sight");
     };

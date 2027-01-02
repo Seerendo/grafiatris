@@ -7,7 +7,7 @@
  */
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { launch, member, query, signIn, until } from "./harness.mjs";
+import { launch, member, query, signIn, until, still } from "./harness.mjs";
 
 const LOW = [
   [512, 243],
@@ -84,9 +84,10 @@ describe("accounts in little height, and the keyboard", { timeout: 300_000 }, ()
       // Every action, with its button wholly in the window.
       const more = button("Ver más acciones", bar());
       const less = button("Ver acciones anteriores", bar());
+      await still(page);
       while ((await less.count()) && !(await less.isDisabled())) {
         await less.click();
-        await page.waitForTimeout(400);
+        await still(page);
       }
       for (const name of ["Restablecer la contraseña", "Dar la administración", "Desactivar"]) {
         const whole = () =>
@@ -102,7 +103,7 @@ describe("accounts in little height, and the keyboard", { timeout: 300_000 }, ()
           });
         for (let at = 0; at < 5 && !(await whole()); at += 1) {
           await more.click();
-          await page.waitForTimeout(400);
+          await still(page);
         }
         assert.ok(await whole(), `${name} ${width}`);
       }
