@@ -104,15 +104,31 @@ describe("clinic", { timeout: 300_000 }, () => {
       "Pacientes",
       "Personas",
       "Duplicados",
+      "Panel general",
       "Equipo",
       "Roles",
       "Actividad",
       "Catálogos",
     ]);
-    assert.deepEqual(await branches(pages.ada), ["Salud", "Administración", "Configuración"]);
+    assert.deepEqual(await branches(pages.ada), [
+      "Salud",
+      "Estadísticas",
+      "Administración",
+      "Configuración",
+    ]);
     await tree(pages.boss).waitFor();
-    assert.deepEqual(await branches(pages.boss), ["Administración", "Configuración"]);
-    assert.deepEqual(await names(pages.boss), ["Equipo", "Roles", "Actividad", "Catálogos"]);
+    assert.deepEqual(await branches(pages.boss), [
+      "Estadísticas",
+      "Administración",
+      "Configuración",
+    ]);
+    assert.deepEqual(await names(pages.boss), [
+      "Panel general",
+      "Equipo",
+      "Roles",
+      "Actividad",
+      "Catálogos",
+    ]);
   });
 
   /** Picks a row of a list, and does something with it in the bar outside. */
@@ -575,6 +591,7 @@ describe("clinic", { timeout: 300_000 }, () => {
       "Pacientes",
       "Personas",
       "Duplicados",
+      "Panel general",
       "Equipo",
       "Roles",
       "Actividad",

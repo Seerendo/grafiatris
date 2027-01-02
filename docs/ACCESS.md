@@ -6,15 +6,15 @@ There is no role for everything, and it is the database that refuses it, not onl
 
 This is how the roles come. [Each centre may change what they do](#the-roles-of-a-centre), all but **Dirección**, and make others.
 
-| Who                       | Does                                                                                                                     | Sees of a patient                                        |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
-| Runs the installation     | Accounts, centres, which parts are on, and the first direction                                                           | **Nothing**, and cannot have a role in a centre          |
-| **Dirección** of a centre | Its team, its catalogues, how its emergency works, its other centres, the log of what they do, the keys of other systems | Nothing, unless somebody else gives them another role    |
-| **Admisión**              | Persons, patients and appointments; says who is there twice, and whose is what others sent                               | Who they are, and their appointments with the reason     |
-| **Enfermería**            | What is measured and handed out; a record for whoever comes without one                                                  | Who they are, the background and nursing                 |
-| **Medicina**              | Attentions, prescriptions, orders; a record for whoever comes without one                                                | All of the clinical record                               |
-| **Protección de datos**   | Looks at who opened a patient; approves studies, joined records and the keys of other systems                            | Who they are, and who looked at them; not what they have |
-| **Investigación**         | Asks for [data without identity](STUDIES.md), and takes it once Protección de datos approves it                          | Nothing                                                  |
+| Who                       | Does                                                                                                                                             | Sees of a patient                                        |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| Runs the installation     | Accounts, centres, which parts are on, and the first direction                                                                                   | **Nothing**, and cannot have a role in a centre          |
+| **Dirección** of a centre | Its team, its catalogues, how it goes in numbers, how its emergency works, its other centres, the log of what they do, the keys of other systems | Nothing, unless somebody else gives them another role    |
+| **Admisión**              | Persons, patients and appointments; says who is there twice, and whose is what others sent                                                       | Who they are, and their appointments with the reason     |
+| **Enfermería**            | What is measured and handed out; a record for whoever comes without one                                                                          | Who they are, the background and nursing                 |
+| **Medicina**              | Attentions, prescriptions, orders; a record for whoever comes without one                                                                        | All of the clinical record                               |
+| **Protección de datos**   | Looks at who opened a patient; approves studies, joined records and the keys of other systems                                                    | Who they are, and who looked at them; not what they have |
+| **Investigación**         | Asks for [data without identity](STUDIES.md), and takes it once Protección de datos approves it                                                  | Nothing                                                  |
 
 A role is **of a person in one centre**. Two roles in the same centre add up; one in a centre says nothing in another. The centres of
 one institution share the patients, since the patient is one.

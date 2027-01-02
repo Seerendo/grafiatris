@@ -134,7 +134,16 @@ describe("accounts", { timeout: 300_000 }, () => {
     rosa = await open();
     await own(rosa, `rosa-${mark}`, given[0], OWN);
     await tree(rosa).waitFor();
-    assert.deepEqual(await names(rosa), ["Equipo", "Roles", "Actividad", "Catálogos"]);
+    assert.deepEqual(await names(rosa), [
+      "Panel general",
+      "Equipo",
+      "Roles",
+      "Actividad",
+      "Catálogos",
+    ]);
+    // It is what the direction begins with.
+    await tab(rosa).locator('[data-ui="clinic-overview"]').waitFor();
+    await section(rosa, "Equipo");
     await row(rosa, `rosa-${mark}`).click();
     assert.equal(await tab(rosa).getByRole("button", { name: "Cambiar roles" }).count(), 0);
     await tab(rosa).getByRole("button", { name: "Agregar al equipo" }).click();

@@ -39,12 +39,27 @@ A patient's page is only of who they are. What each part knows of them is in tha
 One tree, in four branches. Each person sees only the lines their roles open, and a branch only while it has one of them
 ([sections.ts](../src/components/clinic/sections.ts)).
 
-| Branch             | Has                                                                                                                                                       |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Salud**          | What is done with patients: Pacientes, Personas, Citas, Enfermería, Atención médica, Emergencia, Motivos de acceso, Duplicados, Recibidos                 |
-| **Estadísticas**   | What is counted, without saying who anybody is: Calidad de emergencia, Estudios. **A new figure, report or dashboard goes here**, and not in its own part |
-| **Administración** | Who works and what they did: Equipo, Roles, Actividad, Conexiones; and for whoever runs the installation, Cuentas, Centros, Partes, Actividad             |
-| **Configuración**  | How the centre works: Catálogos, Ajustes de emergencia                                                                                                    |
+| Branch             | Has                                                                                                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Salud**          | What is done with patients: Pacientes, Personas, Citas, Enfermería, Atención médica, Emergencia, Motivos de acceso, Duplicados, Recibidos                                |
+| **Estadísticas**   | What is counted, without saying who anybody is: Panel general, Calidad de emergencia, Estudios. **A new figure, report or dashboard goes here**, and not in its own part |
+| **Administración** | Who works and what they did: Equipo, Roles, Actividad, Conexiones; and for whoever runs the installation, Cuentas, Centros, Partes, Actividad                            |
+| **Configuración**  | How the centre works: Catálogos, Ajustes de emergencia                                                                                                                   |
+
+### How a centre goes
+
+**Estadísticas → Panel general** ([overview.ts](../src/server/clinic/overview.ts)) is the first thing the direction sees. It counts, in one
+centre and by period, and says what there was in the same part of the period before:
+
+- **Appointments** by the day they are for, all of them; what became of them; and by service. Who did not come is said of those known to have
+  come or not, without the cancelled ones nor those nobody closed, which have their own line.
+- **Medical attentions** that ended, by the day they began, and how many people they were of. Drafts are not counted.
+- **New patients** by where and when they were registered, though they are of all the institution. Two records joined are one.
+- **Arrivals at emergency**, without the mistaken ones, and the attentions of nursing.
+
+It opens nothing that is sealed, and no name, number nor professional goes out of the server. Small numbers are shown as they are: it is for
+whoever answers for the centre, and not to be published. What is of a part that is off is not there. Today is counted until now and compared
+with all of yesterday. The direction has it, and may give it to another role: **Ver cómo va el centro**.
 
 ## What must be right in each part
 

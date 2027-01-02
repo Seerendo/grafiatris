@@ -28,6 +28,8 @@ export const PERMISSION = {
   clinicSupervise: "clinic.supervise",
   /** To ask for data without identity, and to take it once somebody else approves it. */
   clinicStudy: "clinic.study",
+  /** How the centre goes, in numbers: how many, and never who. */
+  clinicOverview: "clinic.overview",
   /** Who works in the centre, and as what. */
   centreStaff: "centre.staff",
 } as const;
@@ -43,6 +45,7 @@ export const ROLES = {
       PERMISSION.clinicTriage,
       PERMISSION.centreStaff,
       PERMISSION.clinicConnect,
+      PERMISSION.clinicOverview,
     ],
   },
   registration: {
@@ -238,6 +241,17 @@ export const MODULES: readonly { id: string; name: string; abilities: readonly A
         name: "Revisar accesos y aprobar",
         about: "Quién vio a cada paciente y por qué; aprueba estudios, uniones y conexiones.",
         needs: PATIENTS,
+      },
+    ],
+  },
+  {
+    id: "overview",
+    name: "Panel general",
+    abilities: [
+      {
+        key: PERMISSION.clinicOverview,
+        name: "Ver cómo va el centro",
+        about: "Cuántas citas, atenciones, pacientes nuevos y llegadas, sin decir de quién.",
       },
     ],
   },

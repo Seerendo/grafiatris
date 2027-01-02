@@ -9,6 +9,7 @@ import {
   HeartPulse,
   History,
   IdCard,
+  LayoutDashboard,
   Inbox,
   Puzzle,
   UsersRound,
@@ -42,6 +43,7 @@ export type SectionId =
   | "care"
   | "emergency"
   | "triage"
+  | "overview"
   | "quality"
   | "reasons"
   | "studies"
@@ -152,6 +154,13 @@ export const MENU: Entry[] = [
     name: "Estadísticas",
     icon: ChartColumn,
     inside: [
+      {
+        id: "overview",
+        name: "Panel general",
+        icon: LayoutDashboard,
+        opens: "overview",
+        permission: PERMISSION.clinicOverview,
+      },
       {
         id: "quality",
         name: "Calidad de emergencia",
