@@ -14,6 +14,7 @@ import { useUnsaved } from "@/components/modules/tabs";
 import { BAR, PRIMARY } from "@/components/modules/text";
 import type { Column } from "@/components/modules/use-columns";
 import { SearchField } from "@/components/ui/SearchField";
+import { Sure } from "@/components/ui/Sure";
 import { ENTITIES, TYPES, type CentreDetails } from "@/domain/centres";
 import { foldText } from "@/domain/search-text";
 import {
@@ -23,8 +24,10 @@ import {
   centreDirector,
   centreList,
   centrePlaces,
+  handoverWithdraw,
 } from "@/server/accounts.functions";
-import { NoRows, Tag, useRead, Wrong } from "./parts";
+import { AskHandover } from "./Handover";
+import { NoRows, Tag, useDoing, useRead, Wrong } from "./parts";
 
 type Centre = {
   id: string;
@@ -32,18 +35,32 @@ type Centre = {
   parent: string | null;
   directors: string;
   directed: boolean;
+  /** Whether it has any, and not who nor how many. */
+  patients: boolean;
+  leads: { id: string; name: string; login: string; active: boolean; held: boolean }[];
+  /** Another direction that was asked for, and waits for somebody of the centre. */
+  handover: { id: string; to: string } | null;
 } & Codes;
+/** Given from outside: only to one that nobody directs, and that has no patients yet. */
+const fresh = (one: Centre) => !one.directed && !one.patients;
 type Codes = { healthCode: string; taxId: string } & CentreDetails;
 
 /** The centres of the installation, and who directs each one. What is in them is of that one. */
 export function Centres({ seen, onChanged, onTell }: InTab) {
-  const { said, error } = useRead(() => centreList({ data: {} }), seen);
+  const { said, error, again } = useRead(() => centreList({ data: {} }), seen);
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState("");
-  const [open, setOpen] = useState<"new" | "director" | "codes" | null>(null);
+  const [open, setOpen] = useState<"new" | "director" | "handover" | "codes" | null>(null);
+  const [withdrawing, setWithdrawing] = useState(false);
+  const doing = useDoing(again);
   const wanted = foldText(query.trim());
   const shown = said?.centres.filter((one) => foldText(one.name).includes(wanted));
   const one = shown?.find(({ id }) => id === picked);
+  // Out of what is shown it is let go, and what was open of it: it does not come back alone.
+  if (shown && picked && !one) {
+    setPicked("");
+    if (open !== "new") setOpen(null);
+  }
   const columns: Column<Centre>[] = [
     { id: "name", name: "Nombre", cell: (centre) => centre.name, long: true },
     {
@@ -61,6 +78,7 @@ export function Centres({ seen, onChanged, onTell }: InTab) {
         <span className="flex items-center gap-2">
           {centre.directors}
           {centre.directed ? null : <Tag bad>{t("Sin dirección")}</Tag>}
+          {centre.handover ? <Tag>{t("Relevo por aprobar")}</Tag> : null}
         </span>
       ),
     },
@@ -93,6 +111,23 @@ export function Centres({ seen, onChanged, onTell }: InTab) {
         />
       ) : open === "director" && one ? (
         <Director centre={one} seen={seen} onBack={back} onSaved={done} onTell={onTell} />
+      ) : open === "handover" && one ? (
+        <AskHandover centre={one} seen={seen} onBack={back} onSaved={done} onTell={onTell} />
+      ) : null}
+      {withdrawing && one?.handover ? (
+        <Sure
+          title={t("¿Retirar el relevo de {0}?", { 0: one.name })}
+          text={t("{0} no recibirá la dirección. Se puede volver a pedir.", {
+            0: one.handover.to,
+          })}
+          action={t("Retirar el relevo")}
+          onClose={() => setWithdrawing(false)}
+          onYes={async () => {
+            const { id } = one.handover!;
+            await doing.run(() => handoverWithdraw({ data: { id } }));
+            setWithdrawing(false);
+          }}
+        />
       ) : null}
       <div className={open ? "hidden" : "h-full"}>
         <ListPage
@@ -112,13 +147,21 @@ export function Centres({ seen, onChanged, onTell }: InTab) {
           }
           bar={
             <>
-              <Wrong>{error}</Wrong>
+              <Wrong>{doing.error || error}</Wrong>
               <Bar chosen={one?.name}>
-                {one && !one.directed ? (
+                {!one ? null : one.handover ? (
+                  <button type="button" onClick={() => setWithdrawing(true)} className={BAR}>
+                    {t("Retirar el relevo")}
+                  </button>
+                ) : fresh(one) ? (
                   <button type="button" onClick={() => setOpen("director")} className={BAR}>
                     {t("Dar la dirección")}
                   </button>
-                ) : null}
+                ) : (
+                  <button type="button" onClick={() => setOpen("handover")} className={BAR}>
+                    {t("Pedir el relevo")}
+                  </button>
+                )}
                 {one ? (
                   <button type="button" onClick={() => setOpen("codes")} className={BAR}>
                     {t("Datos del centro")}
@@ -141,7 +184,7 @@ export function Centres({ seen, onChanged, onTell }: InTab) {
               onChoose={setPicked}
               onOpen={(centre) => {
                 setPicked(centre.id);
-                setOpen(centre.directed ? "codes" : "director");
+                setOpen(fresh(centre) && !centre.handover ? "director" : "codes");
               }}
             />
           ) : wanted ? (

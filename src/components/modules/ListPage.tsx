@@ -13,6 +13,7 @@ export function ListPage({
   children,
   foot,
 }: {
+  /** None for whoever may do nothing there: then there is no strip. */
   tools: ReactNode;
   /** What is done with the one that is chosen. */
   bar?: ReactNode;
@@ -21,12 +22,14 @@ export function ListPage({
 }) {
   return (
     <div data-finds className="flex h-full flex-col low:scroll-pb-16 low:overflow-y-auto">
-      <div
-        data-list-tools
-        className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line p-3"
-      >
-        {tools}
-      </div>
+      {tools ? (
+        <div
+          data-list-tools
+          className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line p-3"
+        >
+          {tools}
+        </div>
+      ) : null}
       {bar}
       <div className="min-h-0 flex-1 low:flex-none">{children}</div>
       {foot}
@@ -37,6 +40,24 @@ export function ListPage({
 /** What a list says instead of its rows. */
 export const Said = ({ children }: { children: ReactNode }) => (
   <div className="p-4">{children}</div>
+);
+
+/** What a list says while it has nothing: that, and what will be there. */
+export const Nothing = ({
+  name,
+  title,
+  children,
+}: {
+  name: string;
+  title: string;
+  children: ReactNode;
+}) => (
+  <Said>
+    <div role="status" data-ui={name} className="max-w-3xl space-y-1 text-sm">
+      <p className="font-medium">{title}</p>
+      <p className="text-muted">{children}</p>
+    </div>
+  </Said>
 );
 
 /**
@@ -78,7 +99,8 @@ export function Bar({
       role="toolbar"
       aria-label={t("Con lo seleccionado")}
       data-ui="module-bar"
-      className={`flex shrink-0 border-b border-line bg-surface low:sticky low:bottom-0 low:z-20 low:order-last low:border-t low:border-b-0 @max-3xl:order-last @max-3xl:border-t @max-3xl:border-b-0 ${chosen ? "" : "low:hidden @max-3xl:hidden"}`}
+      // Without rows there is nothing to choose. With them it is always there, as is their place.
+      className={`flex shrink-0 border-b border-line bg-surface [[data-finds]:not(:has([data-row]))_&]:hidden low:sticky low:bottom-0 low:z-20 low:order-last low:border-t low:border-b-0 @max-3xl:order-last @max-3xl:border-t @max-3xl:border-b-0 ${chosen ? "" : "low:hidden @max-3xl:hidden"}`}
     >
       <SideStrip
         back={t("Ver acciones anteriores")}

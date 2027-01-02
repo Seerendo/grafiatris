@@ -2,7 +2,7 @@ import { useState } from "react";
 import { t } from "@/app/i18n";
 import { NoRows, Tag, useDoing, useLog, Wrong } from "@/components/admin/parts";
 import { DataTable } from "@/components/modules/DataTable";
-import { Bar, ListPage } from "@/components/modules/ListPage";
+import { Bar, ListPage, Nothing } from "@/components/modules/ListPage";
 import { BAR, moment, PLAIN } from "@/components/modules/text";
 import type { Column } from "@/components/modules/use-columns";
 import { Select } from "@/components/ui/Select";
@@ -123,8 +123,18 @@ function List({
           onOpen={({ id }) => setPicked(id)}
           closed={() => true}
         />
+      ) : !said ? (
+        <NoRows>{error ? "" : t("Cargando…")}</NoRows>
+      ) : reviewed ? (
+        <Nothing name="clinic-no-reasons" title={t("Todavía no se ha revisado ningún acceso.")}>
+          {t("Aquí quedan los que se marcan como justificados o no justificados, y quién lo hizo.")}
+        </Nothing>
       ) : (
-        <NoRows>{said ? t("No hay ninguno.") : error ? "" : t("Cargando…")}</NoRows>
+        <Nothing name="clinic-no-reasons" title={t("No hay accesos por revisar.")}>
+          {t(
+            "Cuando alguien abra sin cita la historia de un paciente, aparecerá aquí con el motivo que escribió.",
+          )}
+        </Nothing>
       )}
     </ListPage>
   );

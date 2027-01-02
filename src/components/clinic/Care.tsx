@@ -106,6 +106,10 @@ export function Care(tab: InTab) {
   const [failed, setFailed] = useState(false);
   const waitingColumns = useColumns("clinic-care-waiting", WAITING);
   const listColumns = useColumns("clinic-care-list", LISTED);
+  const asking = JSON.stringify(view === "waiting" ? [orgId, view] : [orgId, view, query, page]);
+  /** What the rows in sight were asked for with. */
+  const [readOf, setReadOf] = useState("");
+  const late = readOf !== asking;
   const turn = useRef(0);
   const load = useCallback(async () => {
     const mine = ++turn.current;
@@ -113,7 +117,10 @@ export function Care(tab: InTab) {
       const answer = await careWaiting({ data: { orgId } }).catch(() => null);
       if (mine !== turn.current) return;
       setFailed(!answer?.ok);
-      if (answer?.ok) setWaiting(answer.appointments);
+      if (answer?.ok) {
+        setWaiting(answer.appointments);
+        setReadOf(asking);
+      }
       return;
     }
     const answer = await careRecords({ data: { orgId, query, status: view, page } }).catch(
@@ -121,9 +128,14 @@ export function Care(tab: InTab) {
     );
     if (mine !== turn.current) return;
     setFailed(!answer?.ok);
-    if (answer?.ok) setList({ of: view, records: answer.records, more: answer.more });
-  }, [view, orgId, query, page]);
+    if (answer?.ok) {
+      setList({ of: view, records: answer.records, more: answer.more });
+      setReadOf(asking);
+    }
+  }, [view, orgId, query, page, asking]);
   useEffect(() => {
+    // What is on its way is of what was asked before, also while this one waits.
+    turn.current += 1;
     const wait = setTimeout(() => void load(), query ? 300 : 0);
     return () => clearTimeout(wait);
   }, [load, query, seen]);
@@ -142,8 +154,11 @@ export function Care(tab: InTab) {
   ];
   const rows = waiting?.filter((one) => !whose || one.professionalId === whose);
   const shown = list?.of === view ? list : null;
-  const one = rows?.find(({ id }) => id === picked);
-  const record = shown?.records.find(({ id }) => id === picked);
+  const there = !late && !failed;
+  const one = there && view === "waiting" ? rows?.find(({ id }) => id === picked) : undefined;
+  const record = there ? shown?.records.find(({ id }) => id === picked) : undefined;
+  // Of other rows, or of some that could not be read: it is chosen again, and does not come back.
+  if (picked && !one && !record) setPicked("");
   const attend = (appointment: Waiting) =>
     setAttending({
       patient: appointment.patient,
@@ -278,7 +293,14 @@ export function Care(tab: InTab) {
           foot={
             view !== "waiting" && shown && (page > 0 || shown.more) ? (
               <div className="shrink-0 border-t border-line px-3 py-1">
-                <Pager page={page} more={shown.more} onPage={setPage} />
+                <Pager
+                  page={page}
+                  more={shown.more}
+                  onPage={(next) => {
+                    // Another one only from one that is there, or that could not be read.
+                    if (!late || failed) setPage(next);
+                  }}
+                />
               </div>
             ) : null
           }
@@ -286,7 +308,7 @@ export function Care(tab: InTab) {
           {failed ? (
             <NotRead onRetry={() => void load()} />
           ) : view === "waiting" ? (
-            !waiting || !rows ? (
+            !waiting || !rows || (late && !rows.length) ? (
               <Loading />
             ) : rows.length ? (
               <DataTable
@@ -294,6 +316,7 @@ export function Care(tab: InTab) {
                 label={t("En espera")}
                 columns={waitingColumns.shown}
                 rows={rows}
+                late={late}
                 keyOf={({ id }) => id}
                 chosen={picked}
                 onChoose={setPicked}
@@ -304,7 +327,7 @@ export function Care(tab: InTab) {
             ) : (
               <Empty text={t("Nadie espera a que lo atiendan.")}>{choose(PLAIN)}</Empty>
             )
-          ) : !shown ? (
+          ) : !shown || (late && !shown.records.length) ? (
             <Loading />
           ) : shown.records.length ? (
             <DataTable
@@ -312,6 +335,7 @@ export function Care(tab: InTab) {
               label={view === "draft" ? t("Sin terminar") : t("Atendidos")}
               columns={listColumns.shown}
               rows={shown.records}
+              late={late}
               keyOf={({ id }) => id}
               chosen={picked}
               onChoose={setPicked}

@@ -7,7 +7,7 @@ import { DataTable } from "@/components/modules/DataTable";
 import { download } from "@/components/modules/download";
 import { ROW, TextArea, TextInput } from "@/components/modules/fields";
 import { FormPage } from "@/components/modules/FormPage";
-import { Bar, ListPage } from "@/components/modules/ListPage";
+import { Bar, ListPage, Nothing } from "@/components/modules/ListPage";
 import { Part, Problem } from "@/components/modules/parts";
 import { Pick } from "@/components/modules/Pick";
 import { toFirstWrong, useSending } from "@/components/modules/sending";
@@ -70,6 +70,7 @@ const COLUMNS: Column<Study>[] = [
 /** Data for studies, without identity: asked for by some, and reviewed by others. */
 export function Studies({ orgId, seen, onChanged, onTell }: InTab) {
   const asks = useCan(PERMISSION.clinicStudy);
+  const supervises = useCan(PERMISSION.clinicSupervise);
   const { said, rows, error, more } = useLog(
     (before) => studyList({ data: { orgId, before } }),
     (answer) => answer.studies,
@@ -141,8 +142,18 @@ export function Studies({ orgId, seen, onChanged, onTell }: InTab) {
                 setOpen("one");
               }}
             />
+          ) : said ? (
+            <Nothing name="clinic-no-studies" title={t("Todavía no hay estudios.")}>
+              {asks && !supervises
+                ? t(
+                    "Aquí verás los que pidas: de qué meses son, en qué estado están y, cuando se aprueben, sus datos sin identidad.",
+                  )
+                : t(
+                    "Cuando alguien del centro pida datos sin identidad para un estudio, verás aquí quién lo pidió, de qué meses y en qué estado está.",
+                  )}
+            </Nothing>
           ) : (
-            <NoRows>{said ? t("Todavía no hay estudios.") : error ? "" : t("Cargando…")}</NoRows>
+            <NoRows>{error ? "" : t("Cargando…")}</NoRows>
           )}
         </ListPage>
       </div>

@@ -7,6 +7,7 @@ import { partsIn, validZone } from "@/domain/clinic-agenda";
 import type { Sql } from "@/lib/db";
 import { AccountError } from "@/server/account-error";
 import { logActivity } from "@/server/audit";
+import { holdCentre, stillDirects } from "@/server/handover";
 import { rolesIn } from "@/server/roles";
 import { placeName, placesIn } from "@/server/clinic/ecuador-places";
 import { endSessions, requirePerson, type Person } from "@/server/session";
@@ -14,7 +15,7 @@ import { endSessions, requirePerson, type Person } from "@/server/session";
 /**
  * Accounts, centres and who does what in each one (docs/ACCESS.md). Two powers that nobody holds
  * together: whoever runs the installation makes accounts and centres and names the first director
- * of each; the direction says who works there and as what. Neither sees a patient, and nobody
+ * of each, before it has patients; the direction says who works there and as what. Neither sees a patient, and nobody
  * gives a role to themselves.
  */
 
@@ -61,6 +62,10 @@ export const directorDoor = <Input extends { orgId: string }, Output extends obj
     (person, { orgId }) => person.roles.get(orgId)?.includes("director") === true,
     run,
   ) as Door<Input, Output>;
+
+/** For whoever works in a centre: what each one may do in it is looked at inside. */
+export const staffDoor = <Input, Output extends object>(run: Run<Input, Output>) =>
+  door<Input>((person) => !person.admin && person.roles.size > 0, run) as Door<Input, Output>;
 
 /** For whoever gives a centre its data: the installation, or a direction. */
 export const centreDoor = <Input, Output extends object>(run: Run<Input, Output>) =>
@@ -228,14 +233,37 @@ export async function listCentres({ sql }: { sql: Sql }) {
     healthCode: string;
     taxId: string;
     details: string;
-  }>(`select o.id, o.name, o.parent_id as parent, coalesce(o.health_code, '') as "healthCode",
+    patients: boolean;
+  }>(`select centre_has_patients(o.id) as patients, o.id, o.name, o.parent_id as parent, coalesce(o.health_code, '') as "healthCode",
       coalesce(o.tax_id, '') as "taxId", o.details, ${DIRECTS} as directed,
       coalesce((select string_agg(u.name, ', ' order by lower(u.name)) from app_org_member m
         join "user" u on u.id = m.user_id
         where m.org_id = o.id and m.role_id = 'director'), '') as directors
     from app_org o order by lower(o.name)`);
+  const leads = await sql<{
+    org: string;
+    id: string;
+    name: string;
+    login: string;
+    active: boolean;
+    held: boolean;
+  }>`
+    select m.org_id as org, m.user_id as id, u.name, p.login, p.active,
+      m.held_at is not null as held
+    from app_org_member m join "user" u on u.id = m.user_id join app_person p on p.user_id = u.id
+    where m.role_id = 'director' order by lower(u.name)`;
+  const asked = await sql<{ org: string; id: string; to: string }>`
+    select h.org_id as org, h.id, u.name as to from app_handover h join "user" u on u.id = h.to_id
+    where h.review is null`;
   return {
-    centres: centres.map(({ details, ...one }) => ({ ...one, ...centreDetails(details) })),
+    centres: centres.map(({ details, ...one }) => ({
+      ...one,
+      ...centreDetails(details),
+      /** Each one who has the direction, even if it does not open anything now. */
+      leads: leads.filter(({ org }) => org === one.id).map(({ org: _, ...lead }) => lead),
+      /** The change of direction that waits for somebody of the centre. */
+      handover: asked.find(({ org }) => org === one.id) ?? null,
+    })),
   };
 }
 /** The provinces of the country, or what is in one or in a canton. */
@@ -332,7 +360,10 @@ export async function openBranch(
   return { id };
 }
 
-/** Only while nobody directs it: from then on, its direction names the others. */
+/**
+ * Only while nobody directs it and it has no patients: from then on, its direction names the others,
+ * or somebody of the centre approves who takes it (server/handover.ts).
+ */
 export async function nameDirector(
   { sql, person }: { sql: Sql; person: Person },
   { orgId, userId }: { orgId: string; userId: string },
@@ -341,13 +372,20 @@ export async function nameDirector(
   const { login, active } = await accountOf(sql, userId);
   if (!active) throw new AccountError("Esa cuenta está desactivada.");
   await sql.transaction(async (tx) => {
-    const [org] = await tx`select id from app_org where id = ${orgId} for update`;
-    if (!org) throw new AccountError("Ese centro no está.");
-    const [{ directed }] = (await tx.query(
-      `select ${DIRECTS} as directed from app_org o where o.id = $1`,
+    await holdCentre(tx, orgId);
+    const [{ directed, patients }] = (await tx.query(
+      `select ${DIRECTS} as directed, centre_has_patients(o.id) as patients
+       from app_org o where o.id = $1`,
       [orgId],
-    )) as [{ directed: boolean }];
+    )) as [{ directed: boolean; patients: boolean }];
     if (directed) throw new AccountError("Ese centro ya tiene dirección: ella nombra a las demás.");
+    if (patients)
+      throw new AccountError(
+        "Ese centro ya tiene pacientes: pide el relevo de la dirección, y alguien del centro lo aprueba.",
+      );
+    // Whoever had it, and could not use it, does not have it back with their account.
+    await tx`delete from app_org_member
+      where org_id = ${orgId} and role_id = 'director' and user_id <> ${userId}`;
     await tx`insert into app_org_member (org_id, user_id, role_id, granted_by)
       values (${orgId}, ${userId}, 'director', ${person.id})
       on conflict (org_id, user_id, role_id)
@@ -448,6 +486,8 @@ export async function setRoles(
     throw new AccountError("La fecha de fin ya pasó.");
   const { login } = await accountOf(sql, userId);
   await sql.transaction(async (tx) => {
+    await holdCentre(tx, orgId);
+    await stillDirects(tx, orgId, person.id);
     // None of them is removed meanwhile.
     await tx`select 1 from app_role where org_id = ${orgId} for key share`;
     const given = (await rolesIn(tx, orgId)).filter(({ id }) => roles.includes(id));

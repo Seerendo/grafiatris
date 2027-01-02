@@ -2,6 +2,7 @@ import { en } from "./i18n/en.ts";
 import { enCare } from "./i18n/en-care.ts";
 import { enEmergency } from "./i18n/en-emergency.ts";
 import { enEmergencyMore } from "./i18n/en-emergency-more.ts";
+import { enHandover } from "./i18n/en-handover.ts";
 import { enOverview } from "./i18n/en-overview.ts";
 import { enRoles } from "./i18n/en-roles.ts";
 import { enUrgent } from "./i18n/en-urgent.ts";
@@ -29,6 +30,7 @@ const catalogs: Record<Exclude<Locale, "es">, Record<string, string>> = {
     ...en,
     ...enEmergency,
     ...enEmergencyMore,
+    ...enHandover,
     ...enRoles,
     ...enOverview,
     ...enUrgent,

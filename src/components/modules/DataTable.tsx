@@ -31,7 +31,21 @@ export function ColumnsButton<Row>({
         <span className="@max-3xl:sr-only">{t("Columnas")}</span>
       </button>
       {open ? (
-        <Modal title={t("Columnas")} onClose={() => setOpen(false)}>
+        <Modal
+          title={t("Columnas")}
+          closable
+          onClose={() => setOpen(false)}
+          footer={
+            <div className="flex justify-between gap-2">
+              <button type="button" onClick={reset} className={PLAIN}>
+                {t("Restablecer")}
+              </button>
+              <button type="button" onClick={() => setOpen(false)} className={PLAIN}>
+                {t("Listo")}
+              </button>
+            </div>
+          }
+        >
           <ul data-ui="table-columns">
             {[...ids, ...rest].map((id, at) => {
               const name = t(columns.find((one) => one.id === id)!.name);
@@ -72,14 +86,6 @@ export function ColumnsButton<Row>({
               );
             })}
           </ul>
-          <div className="mt-4 flex justify-between gap-2">
-            <button type="button" onClick={reset} className={PLAIN}>
-              {t("Restablecer")}
-            </button>
-            <button type="button" onClick={() => setOpen(false)} className={PLAIN}>
-              {t("Listo")}
-            </button>
-          </div>
         </Modal>
       ) : null}
     </>
@@ -89,7 +95,8 @@ export function ColumnsButton<Row>({
 /**
  * Rows of a module. A click chooses one, and what is done with it is in a bar outside: there are no
  * buttons in the table. A double click or Enter opens it, the arrows go from one to the next, and
- * Escape lets it go. In a narrow window each row is a card, with the name of each column beside
+ * Escape lets it go. Tab stops once in the rows, in the one that is chosen: from it the next stop is
+ * out of them, so what is done is done with that one. In a narrow window each row is a card, with the name of each column beside
  * what it says, and nothing is cut on the right.
  */
 export function DataTable<Row>({
@@ -97,6 +104,7 @@ export function DataTable<Row>({
   label,
   columns,
   rows,
+  late = false,
   keyOf,
   chosen,
   onChoose,
@@ -109,6 +117,8 @@ export function DataTable<Row>({
   label: string;
   columns: readonly Column<Row>[];
   rows: readonly Row[];
+  /** They are of what was asked before: seen until those of now come, and nothing is done with them. */
+  late?: boolean;
   keyOf: (row: Row) => string;
   /** The key of the one that is chosen, or "": what is done with it is outside the table. */
   chosen: string;
@@ -130,6 +140,10 @@ export function DataTable<Row>({
     } else return;
     event.preventDefault();
   };
+  const [last, setLast] = useState("");
+  const has = (key: string) => rows.some((row) => keyOf(row) === key);
+  /** The only row where Tab stops: the one that is chosen, or the last where the keyboard was. */
+  const stop = has(chosen) ? chosen : has(last) ? last : rows[0] && keyOf(rows[0]);
   const cell = "border-b border-line px-4 py-2 text-left align-middle";
   return (
     <div className="h-full overflow-auto low:h-auto">
@@ -138,6 +152,7 @@ export function DataTable<Row>({
         // Drawn as cards it is still a table for whoever hears it.
         role="table"
         aria-label={label}
+        aria-busy={late}
         className="w-full touch-manipulation border-separate border-spacing-0 text-sm @max-3xl:block"
       >
         <thead
@@ -180,18 +195,23 @@ export function DataTable<Row>({
             })}
           </tr>
         </thead>
-        <tbody role="rowgroup" className="@max-3xl:block">
+        <tbody
+          role="rowgroup"
+          inert={late}
+          className={`@max-3xl:block ${late ? "opacity-50" : ""}`}
+        >
           {rows.map((row) => {
             const key = keyOf(row);
             return (
               <tr
                 key={key}
                 role="row"
-                tabIndex={0}
+                tabIndex={key === stop ? 0 : -1}
                 data-row={key}
                 data-closed={closed?.(row) ? "" : undefined}
                 aria-selected={chosen === key}
                 onFocus={(event) => {
+                  setLast(key);
                   // Coming back to it from outside does not choose again what was let go.
                   if (event.currentTarget.matches(":focus-visible")) onChoose(key);
                 }}

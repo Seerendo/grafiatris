@@ -118,6 +118,167 @@ test("only a centre that nobody directs is given a direction from outside", asyn
   assert.equal(mine.find((one: any) => one.id === branch).institution, "norte");
 });
 
+test("the direction is handed over by whoever has it, at once and with why", async () => {
+  await centres({ este: { ines: ["director", "nursing"], luis: "nursing" } });
+  const east = { orgId: "este" };
+  const give = (userId: string, reason = "Se jubila") => ({ ...east, userId, reason });
+  await bad("luis", "handoverGive", give("luis"), /rol/);
+  await bad("boss", "handoverGive", give("luis"), /rol/);
+  await bad("ines", "handoverGive", give("ines"), /otra persona/);
+  await bad("ines", "handoverGive", give("luis", "  "), /motivo/);
+  await bad("ines", "handoverGive", give("boss"), /administra/);
+  await good("ines", "handoverGive", give("luis"));
+  await bad("ines", "staffList", east, /rol/);
+  // What else they did, they still do.
+  await good("ines", "nursingWaiting", east);
+  const { staff } = await good("luis", "staffList", east);
+  assert.deepEqual(
+    staff.map((one: any) => [one.id, one.roles]),
+    [
+      ["ines", ["nursing"]],
+      ["luis", ["director", "nursing"]],
+    ],
+  );
+  const { events } = await good("luis", "centreActivity", east);
+  assert.match(events[0].message, /Pasó la dirección a luis. Motivo: Se jubila/);
+});
+
+test("with patients, whoever runs the installation only asks, and somebody of the centre says", async () => {
+  await centres({
+    oeste: { olga: "director", pia: "privacy", nico: "nursing" },
+    "anexo<oeste": { alba: "director", beto: "nursing" },
+  });
+  for (const one of ["segunda", "tercera"]) await person(one);
+  const west = { orgId: "oeste" };
+  const list = async (as: string) => (await good(as, "handoverList")).handovers as any[];
+  const centre = async (id = "oeste") =>
+    (await good("boss", "centreList")).centres.find((one: any) => one.id === id);
+  // The way round there was: nobody directs it, and it is given to a second account.
+  await sql`insert into clinic_institution (org_id) values ('oeste')`;
+  await sql`insert into clinic_patient (id, org_id, number, key, data, created_at, updated_at)
+    values ('p-oeste', 'oeste', 1, 'x', 'x', 1, 1)`;
+  await good("boss", "accountActive", { userId: "olga", active: false });
+  await bad("boss", "centreDirector", { ...west, userId: "segunda" }, /ya tiene pacientes/);
+  // Nor in the one under it, nor by hand.
+  await good("boss", "accountActive", { userId: "alba", active: false });
+  await bad("boss", "centreDirector", { orgId: "anexo", userId: "segunda" }, /pacientes/);
+  await good("boss", "accountActive", { userId: "alba", active: true });
+  await signIn("alba");
+  await assert.rejects(
+    sql`insert into app_org_member (org_id, user_id, role_id, granted_by)
+      values ('oeste', 'segunda', 'director', 'boss')`,
+    /direction/,
+  );
+
+  const ask = (more: object = {}) => ({
+    ...west,
+    fromId: "olga",
+    userId: "segunda",
+    reason: "Dejó el hospital",
+    ...more,
+  });
+  await bad("pia", "handoverAsk", ask(), /rol/);
+  await bad("boss", "handoverAsk", ask({ userId: "boss" }), /propia cuenta/);
+  await bad("boss", "handoverAsk", ask({ reason: "" }), /motivo/);
+  await bad("boss", "handoverAsk", ask({ fromId: "nico" }), /ya no la tiene/);
+  await bad("boss", "handoverAsk", ask({ fromId: undefined }), /ya no la tiene/);
+  const { id } = await good("boss", "handoverAsk", ask());
+  await bad("boss", "handoverAsk", ask(), /por aprobar/);
+  // Nothing has changed, and only who may answer sees it.
+  await bad("segunda", "staffList", west, /rol/);
+  assert.equal((await centre()).handover.id, id);
+  assert.deepEqual([await list("nico"), await list("rosa"), await list("alba")], [[], [], []]);
+  const [seen] = await list("pia");
+  assert.deepEqual(
+    [seen.from.login, seen.to.login, seen.reason, seen.may],
+    ["olga", "segunda", "Dejó el hospital", true],
+  );
+  const yes = { id, approve: true };
+  await bad("nico", "handoverReview", yes, /rol/);
+  await bad("rosa", "handoverReview", yes, /rol/);
+  await bad("alba", "handoverReview", yes, /rol/);
+  await bad("boss", "handoverReview", yes, /rol/);
+  await bad("segunda", "handoverReview", yes, /rol/);
+  await bad("pia", "handoverReview", { id, approve: false }, /por qué/);
+  await good("pia", "handoverReview", { id, approve: false, note: "No le conocemos" });
+  await bad("pia", "handoverReview", yes, /ya no está/);
+  await bad("segunda", "staffList", west, /rol/);
+
+  // And now somebody they know.
+  const again = (await good("boss", "handoverAsk", ask({ userId: "nico" }))).id;
+  await good("pia", "handoverReview", { id: again, approve: true });
+  await good("nico", "staffList", west);
+  await good("nico", "nursingWaiting", west);
+  // Whoever left it does not have it back with their account.
+  await good("boss", "accountActive", { userId: "olga", active: true });
+  await signIn("olga");
+  await bad("olga", "staffList", west, /rol/);
+  assert.deepEqual(
+    (await centre()).leads.map((one: any) => one.id),
+    ["nico"],
+  );
+  const { events } = await good("nico", "centreActivity", west);
+  for (const said of [/Pidió el relevo.*olga por segunda.*Dejó/, /Rechazó.*No le/, /Aprobó.*nico/])
+    assert.ok(
+      events.some((event: any) => said.test(event.message)),
+      String(said),
+    );
+  await assert.rejects(sql`update app_handover set reason = 'otro'`, /only added to/);
+  await assert.rejects(sql`delete from app_handover`, /only added to/);
+});
+
+test("who answers is never who the password was set for, nor who takes it", async () => {
+  const west = { orgId: "oeste" };
+  const ask = { ...west, fromId: "nico", userId: "tercera", reason: "Cambio" };
+  // Whoever takes care of the data, with a password that somebody else knows.
+  await good("boss", "accountReset", { userId: "pia" });
+  await sql`update app_person set must_change = false where user_id = 'pia'`;
+  await signIn("pia");
+  await bad("boss", "handoverAsk", ask, /No hay nadie/);
+  await join("oeste", "olga", "registration");
+  const { id } = await good("boss", "handoverAsk", ask);
+  await bad("pia", "handoverReview", { id, approve: true }, /rol/);
+  // The direction sees it, and does not decide about itself.
+  const [seen] = (await good("nico", "handoverList")).handovers;
+  assert.equal(seen.may, false);
+  await bad("nico", "handoverReview", { id, approve: true }, /rol/);
+  assert.equal((await good("olga", "handoverList")).handovers[0].may, true);
+  // With somebody who takes care of the data again, it is theirs to say.
+  await good("nico", "staffRoles", { ...west, userId: "pia", roles: ["privacy"] });
+  await bad("olga", "handoverReview", { id, approve: true }, /rol/);
+  await bad("pia", "handoverWithdraw", { id }, /rol/);
+  await good("boss", "handoverWithdraw", { id });
+  await bad("pia", "handoverReview", { id, approve: true }, /ya no está/);
+
+  // The direction over it also answers for the one under it.
+  const under = { orgId: "anexo", fromId: "alba", userId: "beto", reason: "Se fue" };
+  const asked = (await good("boss", "handoverAsk", under)).id;
+  await bad("beto", "handoverReview", { id: asked, approve: true }, /rol/);
+  await good("nico", "handoverReview", { id: asked, approve: true });
+  await good("beto", "staffList", { orgId: "anexo" });
+
+  // Whose password was set is confirmed in the same way.
+  await bad("boss", "handoverAsk", { ...under, fromId: "beto", userId: "beto" }, /ya tiene/);
+  await good("boss", "accountReset", { userId: "beto" });
+  await sql`update app_person set must_change = false where user_id = 'beto'`;
+  await signIn("beto");
+  await bad("boss", "centreDirector", { orgId: "anexo", userId: "beto" }, /pacientes/);
+  const same = await good("boss", "handoverAsk", { ...under, fromId: "beto", userId: "beto" });
+  await good("nico", "handoverReview", { id: same.id, approve: true });
+  await good("beto", "staffList", { orgId: "anexo" });
+});
+
+test("a centre with nobody of a patient is given again, and who had it loses it", async () => {
+  const { id } = await good("boss", "centreCreate", { name: "Vacío" });
+  await good("boss", "centreDirector", { orgId: id, userId: "segunda" });
+  await good("boss", "accountActive", { userId: "segunda", active: false });
+  await good("boss", "centreDirector", { orgId: id, userId: "tercera" });
+  await good("boss", "accountActive", { userId: "segunda", active: true });
+  await signIn("segunda");
+  await bad("segunda", "staffList", { orgId: id }, /rol/);
+  await good("tercera", "staffList", { orgId: id });
+});
+
 test("the direction says what each role does in its centre, and makes others", async () => {
   const list = async () => (await good("rosa", "roleList", admin)).roles as any[];
   const one = async (id: string) => (await list()).find((role) => role.id === id);

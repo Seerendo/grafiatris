@@ -46,12 +46,32 @@ To give **Atender y recetar** is to open the clinical record, with its reasons, 
 - Whoever runs the installation has no role in any centre, and whoever has one does not run it: two triggers of
   [`0001_core.sql`](../migrations/0001_core.sql) refuse it, even written by hand.
 - **Nobody gives a role to themselves**: neither by the screen, nor in the table.
-- From outside, a direction is given only to a centre that nobody directs. From then on it names the others.
+- From outside, a direction is given only to a centre that nobody directs and where there is no patient yet. From then on it names
+  the others, or [it is handed over](#to-change-who-directs-a-centre). The database refuses the rest.
 - **Whoever sets a password for somebody does not inherit what they see**: their roles wait until the direction of each centre
   confirms them. Otherwise it would be the way for whoever runs the installation to come in as a physician.
 - Everything of it is in the log, which is only added to. Each direction sees that of its centre.
 - Who looked at a patient is written before they are shown, also when it was in a list or a search: there, once an hour of each one.
   **Protección de datos** sees it with **Ver accesos**, from the list of patients or the record of one; that they looked is written too.
+
+## To change who directs a centre
+
+- **Whoever directs it hands it over** in **Equipo**, choosing themself: another person of the team takes it and they leave it, in the
+  same moment and with why. Their other roles stay.
+- **Whoever runs the installation only asks for it**, in **Centros → Pedir el relevo**: who leaves it, who takes it and why. Nothing
+  changes until somebody of the centre approves it. Otherwise they could direct it with a second account, give **Medicina** to a third
+  one and reach the records. It can be withdrawn while it waits, and there is one at a time.
+- **Who approves it**: **Protección de datos** of the centre, or another person of its direction or of a centre over it. Only if there
+  is nobody so, anybody of its team, whose role was given by a direction. Never whoever asks for it, takes it or leaves it, nor an
+  account that is off, that has not chosen its password, or whose roles wait to be confirmed. They see it over everything else when they
+  come in, with since when the account of whoever takes it is there.
+- **A director whose password was set by somebody else** is confirmed in the same way, when nobody else directs the centre.
+- **With nobody who can approve it**, it cannot be asked for: the account of somebody of the team has to be turned on first. If none is
+  left, only whoever has the server can do it, in the database. Two people in **Protección de datos** avoid it.
+- All of it is in the log and in the table `app_handover`, which does not change once it is answered.
+
+**Dirección sees no patients**, and the screen says why under the menu. Whoever directs and also attends is given the other role by
+another person of the direction. With only one, they first give **Dirección** to somebody they trust.
 
 ## A reason to be with a patient
 
@@ -79,7 +99,7 @@ that patient. Each record they take goes to **Motivos de acceso** as if a physic
   copies does not reach, and few people with access to that machine.
 - **A role that is given too much.** One that attends and also reviews the accesses is possible, as it was to give both roles to one person. Nobody reviews their own, and it stays in the log.
 - **Two people who agree, or one with two accounts.** Making a centre's direction out of a second account of one's own is possible
-  only while the centre has none, and it stays in the log.
+  only before the centre has patients, and it stays in the log: whoever begins to work there has to know who directs it.
 - **A reason that is not true.** What is written opens the record at once, so an emergency never waits; it is the review that finds
   it. With nobody in **Protección de datos**, nobody reviews.
 - **Another system that says what is not so.** Who asks and why is what it writes. Its key can be closed at once, and what it took is in the log.

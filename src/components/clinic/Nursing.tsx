@@ -69,6 +69,10 @@ export function Nursing(tab: InTab) {
   const [busy, setBusy] = useState(false);
   const waitingColumns = useColumns("clinic-nursing-waiting", WAITING);
   const doneColumns = useColumns("clinic-nursing-done", DONE);
+  const asking = JSON.stringify(view === "waiting" ? [orgId, view] : [orgId, view, query, page]);
+  /** What the rows in sight were asked for with. */
+  const [readOf, setReadOf] = useState("");
+  const late = readOf !== asking;
   const turn = useRef(0);
   const load = useCallback(async () => {
     const mine = ++turn.current;
@@ -76,15 +80,23 @@ export function Nursing(tab: InTab) {
       const answer = await nursingWaiting({ data: { orgId } }).catch(() => null);
       if (mine !== turn.current) return;
       setFailed(!answer?.ok);
-      if (answer?.ok) setWaiting(answer.appointments);
+      if (answer?.ok) {
+        setWaiting(answer.appointments);
+        setReadOf(asking);
+      }
       return;
     }
     const answer = await nursingRecords({ data: { orgId, query, page } }).catch(() => null);
     if (mine !== turn.current) return;
     setFailed(!answer?.ok);
-    if (answer?.ok) setDone(answer);
-  }, [view, orgId, query, page]);
+    if (answer?.ok) {
+      setDone(answer);
+      setReadOf(asking);
+    }
+  }, [view, orgId, query, page, asking]);
   useEffect(() => {
+    // What is on its way is of what was asked before, also while this one waits.
+    turn.current += 1;
     const wait = setTimeout(() => void load(), query ? 300 : 0);
     return () => clearTimeout(wait);
   }, [load, query, seen]);
@@ -98,8 +110,12 @@ export function Nursing(tab: InTab) {
     return () => window.clearInterval(timer);
   }, [watched, load]);
 
-  const one = waiting?.find(({ id }) => id === picked);
-  const record = done?.records.find(({ id }) => id === picked);
+  const there = !late && !failed;
+  const one = there && view === "waiting" ? waiting?.find(({ id }) => id === picked) : undefined;
+  const record =
+    there && view === "done" ? done?.records.find(({ id }) => id === picked) : undefined;
+  // Of other rows, or of some that could not be read: it is chosen again, and does not come back.
+  if (picked && !one && !record) setPicked("");
   const attend = (appointment: Appointment) =>
     setAttending({ patient: appointment.patient, reason: "visit", appointment });
   const skip = async ({ id, version }: Appointment) => {
@@ -214,7 +230,14 @@ export function Nursing(tab: InTab) {
           foot={
             view === "done" && done && (page > 0 || done.more) ? (
               <div className="shrink-0 border-t border-line px-3 py-1">
-                <Pager page={page} more={done.more} onPage={setPage} />
+                <Pager
+                  page={page}
+                  more={done.more}
+                  onPage={(next) => {
+                    // Another one only from one that is there, or that could not be read.
+                    if (!late || failed) setPage(next);
+                  }}
+                />
               </div>
             ) : null
           }
@@ -227,7 +250,7 @@ export function Nursing(tab: InTab) {
           {failed ? (
             <NotRead onRetry={() => void load()} />
           ) : view === "waiting" ? (
-            !waiting ? (
+            !waiting || (late && !waiting.length) ? (
               <Loading />
             ) : waiting.length ? (
               <DataTable
@@ -235,6 +258,7 @@ export function Nursing(tab: InTab) {
                 label={t("En espera")}
                 columns={waitingColumns.shown}
                 rows={waiting}
+                late={late}
                 keyOf={({ id }) => id}
                 chosen={picked}
                 onChoose={setPicked}
@@ -243,7 +267,7 @@ export function Nursing(tab: InTab) {
             ) : (
               <Empty text={t("Nadie espera a enfermería.")}>{choose(PLAIN)}</Empty>
             )
-          ) : !done ? (
+          ) : !done || (late && !done.records.length) ? (
             <Loading />
           ) : done.records.length ? (
             <DataTable
@@ -251,6 +275,7 @@ export function Nursing(tab: InTab) {
               label={t("Atendidos")}
               columns={doneColumns.shown}
               rows={done.records}
+              late={late}
               keyOf={({ id }) => id}
               chosen={picked}
               onChoose={setPicked}

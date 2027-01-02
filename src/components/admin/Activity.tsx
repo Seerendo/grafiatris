@@ -28,7 +28,7 @@ const COLUMNS: Column<Event>[] = [
 ];
 
 /** The log, a page at a time: of a centre, or of all the installation. */
-export function Activity({ orgId, seen, all = false }: InTab & { all?: boolean }) {
+export function Activity({ orgId, centres, seen, all = false }: InTab & { all?: boolean }) {
   const { said, rows, error, more } = useLog(
     (before) =>
       all ? activityList({ data: { before } }) : centreActivity({ data: { orgId, before } }),
@@ -36,9 +36,23 @@ export function Activity({ orgId, seen, all = false }: InTab & { all?: boolean }
     seen,
   );
   const [picked, setPicked] = useState("");
+  const centre = centres.find(({ id }) => id === orgId)?.name ?? t("este centro");
   return (
     <div className="flex h-full flex-col">
       <Wrong>{error}</Wrong>
+      <div
+        data-ui="activity-about"
+        className="shrink-0 border-b border-line px-4 py-2 text-sm [overflow-wrap:anywhere]"
+      >
+        <p className="font-medium">
+          {all ? t("Actividad de toda la instalación") : t("Actividad de {0}", { 0: centre })}
+        </p>
+        <p className="text-xs text-muted">
+          {all
+            ? t("Cuentas, centros y partes, y lo que registra cada centro.")
+            : t("Solo lo de este centro: ni lo de otros ni lo de la instalación.")}
+        </p>
+      </div>
       <div className="min-h-0 flex-1">
         {rows.length ? (
           <DataTable
@@ -53,7 +67,15 @@ export function Activity({ orgId, seen, all = false }: InTab & { all?: boolean }
             closed={() => true}
           />
         ) : (
-          <NoRows>{said ? t("No hay ninguno.") : error ? "" : t("Cargando…")}</NoRows>
+          <NoRows>
+            {said
+              ? all
+                ? t("Todavía no hay actividad registrada en la instalación.")
+                : t("Todavía no hay actividad registrada en {0}.", { 0: centre })
+              : error
+                ? ""
+                : t("Cargando…")}
+          </NoRows>
         )}
       </div>
       {more ? (

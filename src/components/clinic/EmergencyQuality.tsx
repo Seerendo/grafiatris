@@ -41,6 +41,14 @@ function quarters(): Quarter[] {
     };
   });
 }
+const dayName = (at: number) =>
+  new Date(at).toLocaleDateString(intl(), { day: "numeric", month: "long", year: "numeric" });
+/** How many were seen in time; where the time is none, what says it, if anybody was seen. */
+function inTimeText({ count, median, due, inTime }: Waited): string {
+  if (due !== null) return part(inTime, due);
+  if (median !== null) return t("De inmediato: mira la mediana");
+  return count ? t("De inmediato: nadie atendido todavía") : "—";
+}
 const time = (minutes: number | null) => (minutes === null ? "—" : lasting(minutes * 60_000));
 const part = (some: number | null, all: number | null) =>
   !all || some === null
@@ -81,7 +89,7 @@ export function EmergencyQuality({ orgId, seen, onTell, onChanged }: InTab) {
 function Quality({
   orgId,
   seen,
-  span: { from, to },
+  span: { name: period, from, to },
   choose,
   onTell,
   onChanged,
@@ -139,58 +147,76 @@ function Quality({
         <p className="text-sm text-muted">{error ? "" : t("Cargando…")}</p>
       ) : (
         <>
-          <Part title={t("Llegadas")}>
-            <Facts
-              of={[
-                [t("Llegaron"), String(figures.arrivals)],
-                [t("Se fueron sin ser atendidos"), part(figures.unseen, figures.arrivals)],
-                [t("Con más de un triaje"), part(figures.again, figures.arrivals)],
-                [t("Pasaron por observación"), part(figures.observed, figures.arrivals)],
-                [t("Estancia, mediana"), time(figures.stay.median)],
-                [t("Estancia más larga"), time(figures.stay.longest)],
-              ]}
-            />
-          </Part>
-          <Part title={t("Espera desde la llegada")}>
-            <ul data-ui="clinic-emergency-waits" className="divide-y divide-line text-sm">
-              {rows.map(({ id, name, of }) => (
-                <li key={id} className="grid gap-2 py-3 @3xl:grid-cols-[12rem_1fr]">
-                  <span className="font-medium">{name}</span>
-                  <Facts
-                    of={[
-                      [t("Personas"), String(of.count)],
-                      [
-                        t("Mediana y más larga"),
-                        of.median === null ? "—" : `${time(of.median)} · ${time(of.longest)}`,
-                      ],
-                      [
-                        t("A tiempo"),
-                        of.due === null
-                          ? t("De inmediato: mira la mediana")
-                          : part(of.inTime, of.due),
-                      ],
-                    ]}
-                  />
-                </li>
-              ))}
-            </ul>
-          </Part>
+          {figures.arrivals ? (
+            <>
+              <Part title={t("Llegadas")}>
+                <Facts
+                  of={[
+                    [t("Llegaron"), String(figures.arrivals)],
+                    [t("Se fueron sin ser atendidos"), part(figures.unseen, figures.arrivals)],
+                    [t("Con más de un triaje"), part(figures.again, figures.arrivals)],
+                    [t("Pasaron por observación"), part(figures.observed, figures.arrivals)],
+                    [t("Estancia, mediana"), time(figures.stay.median)],
+                    [t("Estancia más larga"), time(figures.stay.longest)],
+                  ]}
+                />
+              </Part>
+              <Part title={t("Espera desde la llegada")}>
+                <ul data-ui="clinic-emergency-waits" className="divide-y divide-line text-sm">
+                  {rows.map(({ id, name, of }) => (
+                    <li key={id} className="grid gap-2 py-3 @3xl:grid-cols-[12rem_1fr]">
+                      <span className="font-medium">{name}</span>
+                      <Facts
+                        of={[
+                          [t("Personas"), String(of.count)],
+                          [
+                            t("Mediana y más larga"),
+                            of.median === null ? "—" : `${time(of.median)} · ${time(of.longest)}`,
+                          ],
+                          [t("A tiempo"), inTimeText(of)],
+                        ]}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </Part>
+            </>
+          ) : (
+            <Part title={t("Llegadas")}>
+              <div role="status" data-ui="clinic-emergency-none" className="space-y-1 text-sm">
+                <p className="font-medium">{t("{0}: sin llegadas a emergencia.", { 0: period })}</p>
+                <p className="text-muted">
+                  {t("Del {0} al {1}.", { 0: dayName(from), 1: dayName(to - 1) })}{" "}
+                  {to > Date.now()
+                    ? t(
+                        "El trimestre sigue en curso: con la primera llegada verás aquí cuántas personas vinieron y cuánto esperaron según su nivel.",
+                      )
+                    : t("Sin llegadas no hay tiempos de espera ni de estancia que calcular.")}{" "}
+                  {t("Arriba puedes elegir otro trimestre.")}
+                </p>
+              </div>
+            </Part>
+          )}
           <Part title={t("Revisión de triajes")}>
             <p className="text-sm text-muted">
               {t(
                 "Se revisan 2 de cada 100 triajes de cada persona, y al menos 10. Los mira alguien de Enfermería o Medicina que no los hizo, sin ver de quién son.",
               )}
             </p>
-            <Facts
-              of={[
-                [t("Revisados"), part(audit.done, audit.asked)],
-                [t("Mismo nivel"), part(audit.same, audit.done)],
-                [t("Era más urgente"), part(audit.more, audit.done)],
-                [t("Era menos urgente"), part(audit.less, audit.done)],
-                [t("Incompletos"), part(audit.incomplete, audit.done)],
-              ]}
-            />
-            {said.reviews ? (
+            {audit.asked ? (
+              <Facts
+                of={[
+                  [t("Revisados"), part(audit.done, audit.asked)],
+                  [t("Mismo nivel"), part(audit.same, audit.done)],
+                  [t("Era más urgente"), part(audit.more, audit.done)],
+                  [t("Era menos urgente"), part(audit.less, audit.done)],
+                  [t("Incompletos"), part(audit.incomplete, audit.done)],
+                ]}
+              />
+            ) : (
+              <p className="text-sm">{t("En este periodo no hay triajes que revisar.")}</p>
+            )}
+            {audit.asked && said.reviews ? (
               said.mine ? (
                 <button
                   type="button"

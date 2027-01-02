@@ -138,7 +138,9 @@ describe("accounts in little height, and the keyboard", { timeout: 300_000 }, ()
   test("the actions are reached with the keyboard too, and each is in sight", async () => {
     for (const [width, height] of LOW) {
       await page.setViewportSize({ width, height });
-      await list().locator("tbody tr").first().focus();
+      // One of this file, far down: it is still the chosen one when its bar is reached.
+      await row().focus();
+      await page.keyboard.press("ArrowUp");
       await page.keyboard.press("ArrowDown");
       await button("Desactivar", bar()).waitFor();
       const seen = [];

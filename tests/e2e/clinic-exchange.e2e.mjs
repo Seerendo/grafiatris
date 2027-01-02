@@ -174,7 +174,7 @@ describe("other systems", { timeout: 300_000 }, () => {
     await shot(ada, "received");
     await onPhone(ada, "received");
     await button(ada, "Es este paciente").click();
-    await tab(ada).getByText("No hay nada por revisar.").waitFor();
+    await tab(ada).getByText("No hay historias recibidas por revisar.").waitFor();
 
     const found = await fetch(`${base}/api/fhir/Patient/_search`, {
       method: "POST",

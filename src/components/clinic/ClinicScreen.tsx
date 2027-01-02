@@ -1,11 +1,13 @@
 import { PanelLeft } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "@/app/i18n";
+import { readMe } from "@/app/me";
 import { setPermissions, useCan } from "@/app/permissions";
 import { useHoldScreen, useScreenRefresh } from "@/app/screen";
 import { Accounts } from "@/components/admin/Accounts";
 import { Activity } from "@/components/admin/Activity";
 import { Centres } from "@/components/admin/Centres";
+import { Handovers, WhyNoPatients } from "@/components/admin/Handover";
 import { PartsOn } from "@/components/admin/PartsOn";
 import { Roles } from "@/components/admin/Roles";
 import { Team } from "@/components/admin/Team";
@@ -103,7 +105,11 @@ export function ClinicScreen({ me: { id: userId, admin } }: { me: Me }) {
       .then((answer) => {
         if (!on) return;
         setError(answer?.ok ? "" : (answer?.error ?? "No se pudo completar."));
-        if (!answer?.ok) return;
+        if (!answer?.ok) {
+          // They may have nothing here any more: then the frame says so, instead of the tree.
+          if (answer) void readMe();
+          return;
+        }
         setCentres(answer.centres);
         setOrgId((had) =>
           answer.centres.some((one) => one.id === had) ? had : (answer.centres[0]?.id ?? ""),
@@ -161,6 +167,7 @@ export function ClinicScreen({ me: { id: userId, admin } }: { me: Me }) {
       seen={seen}
       asked={asked}
       onChanged={changed}
+      notice={admin ? null : <Handovers seen={seen} />}
       menu={{ over, folded, onOver: () => setOver(!over), onFold: fold }}
       side={(section, onPick, onLeave) => (
         <>
@@ -186,6 +193,9 @@ export function ClinicScreen({ me: { id: userId, admin } }: { me: Me }) {
           <div className="min-h-0 flex-1">
             <Menu section={section} can={can} onPick={onPick} />
           </div>
+          {can(PERMISSION.centreStaff) && !can(PERMISSION.clinicPatients) ? (
+            <WhyNoPatients className="min-h-11 shrink-0 border-t border-line px-3 text-left text-sm text-muted hover:text-fg" />
+          ) : null}
         </>
       )}
     />
@@ -219,6 +229,7 @@ function Workspace({
   seen,
   asked,
   onChanged,
+  notice,
   menu,
   side,
 }: {
@@ -231,6 +242,8 @@ function Workspace({
   seen: number;
   asked: number;
   onChanged: () => void;
+  /** Over the tabs, of whatever centre it is. */
+  notice: ReactNode;
   menu: { over: boolean; folded: boolean; onOver: () => void; onFold: () => void };
   side: (
     section: SectionId | null,
@@ -281,6 +294,7 @@ function Workspace({
   );
   return (
     <WindowScreen>
+      {notice}
       <div className="flex shrink-0 items-end border-b border-line bg-surface">
         {toggle(true)}
         {toggle(false)}

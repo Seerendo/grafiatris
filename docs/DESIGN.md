@@ -70,6 +70,20 @@ the patients are only read when the window opens, a form that does not need them
 - Where the keyboard is is always drawn. In the fields the line is inside, so nothing moves and the edge of what is wrong is still seen; with the
   mouse there is only the caret.
 
+### What a list holds
+
+- What is done is done with a row in sight. When the search, the filter, the order or the page
+  changes, what was chosen is let go at once, and it does not come back by itself. The rows of
+  before stay, greyed, until the new ones come, and nothing can be done with them. If they cannot be
+  read, there are no rows and no actions, only the way to ask again.
+- An answer to something that is no longer asked is thrown away. Reading the same again keeps what
+  was chosen, while it is still there.
+- With the keyboard, Tab stops once in the rows, in the one that is chosen, and the arrows go through
+  them. So on the way to the actions nothing else is chosen.
+- A list without rows has no strip of actions. It says what is missing, in the words of that list and
+  of its filter, and what will be there. It offers nothing that whoever reads it may not do.
+- What reaches every centre says so, and asks before it takes something away.
+
 ### How a centre goes
 
 **Estadísticas → Panel general** ([overview.ts](../src/server/clinic/overview.ts)) is the first thing the direction sees. It counts, in one

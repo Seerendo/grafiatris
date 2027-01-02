@@ -6,6 +6,7 @@ import { MODULES } from "@/domain/permissions";
 import { storableText } from "@/domain/storable";
 import { authMiddleware } from "@/lib/auth/middleware";
 import * as accounts from "@/server/accounts";
+import * as handover from "@/server/handover";
 import * as centreRoles from "@/server/roles";
 
 /** Accounts, centres, roles and parts (server/accounts.ts). */
@@ -147,6 +148,36 @@ export const centreDirector = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => directorShape.parse(input))
   .handler(accounts.adminDoor(accounts.nameDirector));
+
+const reason = z.string().trim().max(300).transform(storableText);
+const askShape = z.object({ orgId: id, fromId: id.optional(), userId: id, reason });
+export const handoverAsk = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => askShape.parse(input))
+  .handler(accounts.adminDoor(handover.askHandover));
+
+const thatShape = z.object({ id });
+export const handoverWithdraw = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => thatShape.parse(input))
+  .handler(accounts.adminDoor(handover.withdrawHandover));
+
+export const handoverList = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => nothing.parse(input ?? {}))
+  .handler(accounts.staffDoor(handover.listHandovers));
+
+const answerShape = z.object({ id, approve: z.boolean(), note: reason.default("") });
+export const handoverReview = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => answerShape.parse(input))
+  .handler(accounts.staffDoor(handover.reviewHandover));
+
+const giveShape = z.object({ orgId: id, userId: id, reason });
+export const handoverGive = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => giveShape.parse(input))
+  .handler(accounts.directorDoor(handover.handOver));
 
 export const partList = createServerFn({ method: "GET" })
   .middleware([authMiddleware])

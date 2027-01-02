@@ -80,7 +80,9 @@ export function Modal({
   const touch = () => {
     touched.current = true;
   };
-  const content = (
+  /** The head stays in sight, over what scrolls. */
+  const fixed = fills || Boolean(footer);
+  const head = (
     <>
       {closable ? (
         <button
@@ -88,7 +90,7 @@ export function Modal({
           onClick={onClose}
           aria-label={t("Cerrar")}
           title={t("Cerrar")}
-          className={`${fills ? "absolute top-2 right-2 short:top-0" : "sticky top-0 float-right -mt-2 -mr-2 ml-2"} z-20 grid size-11 place-items-center rounded-md bg-surface text-muted hover:bg-elevated hover:text-fg`}
+          className={`${fixed ? "absolute top-2 right-2 short:top-0" : "sticky top-0 float-right -mt-2 -mr-2 ml-2"} z-20 grid size-11 place-items-center rounded-md bg-surface text-muted hover:bg-elevated hover:text-fg`}
         >
           <X aria-hidden="true" className="size-4" />
         </button>
@@ -96,11 +98,10 @@ export function Modal({
       {/* A file name may be one long word: it breaks anywhere, instead of widening the dialog. */}
       <h2
         title={title}
-        className={`line-clamp-3 font-serif text-2xl [overflow-wrap:anywhere] short:line-clamp-1 short:text-lg ${fills ? "shrink-0 pr-12" : ""}`}
+        className={`line-clamp-3 font-serif text-2xl [overflow-wrap:anywhere] short:line-clamp-1 short:text-lg ${fixed ? "shrink-0 pr-12" : ""}`}
       >
         {title}
       </h2>
-      <div className={`mt-3 ${fills ? "min-h-0 flex-1" : "short:mt-1"}`}>{children}</div>
     </>
   );
   const dialog = (
@@ -119,17 +120,23 @@ export function Modal({
         onMouseDown={(event) => event.stopPropagation()}
         onInput={touch}
         onChange={touch}
-        className={`${tall ? "h-[calc(100dvh-2rem)] short:h-[calc(100dvh-1rem)]" : fills ? "h-[min(44rem,calc(100dvh-2rem))] short:h-[calc(100dvh-1rem)]" : "max-h-[85vh]"} w-full break-words rounded-lg border border-line bg-surface shadow-2xl outline-none ${footer ? "flex flex-col overflow-hidden" : fills ? "relative flex flex-col overflow-hidden p-4 short:p-2" : "overflow-y-auto p-4"} ${wide === "full" ? "max-w-[100rem]" : wide ? "max-w-4xl" : "max-w-md"}`}
+        className={`${tall ? "h-[calc(100dvh-2rem)] short:h-[calc(100dvh-1rem)]" : fills ? "h-[min(44rem,calc(100dvh-2rem))] short:h-[calc(100dvh-1rem)]" : "max-h-[85vh] low:max-h-[calc(100dvh-1rem)]"} w-full break-words rounded-lg border border-line bg-surface shadow-2xl outline-none ${footer ? "relative flex flex-col overflow-hidden" : fills ? "relative flex flex-col overflow-hidden p-4 short:p-2" : "overflow-y-auto p-4"} ${wide === "full" ? "max-w-[100rem]" : wide ? "max-w-4xl" : "max-w-md"}`}
       >
         {footer ? (
           <>
-            <div className="min-h-0 flex-1 overflow-y-auto p-4 short:p-3">{content}</div>
+            <div className="shrink-0 px-4 pt-4 short:px-3 short:pt-2">{head}</div>
+            <div data-ui="dialog-body" className="min-h-0 flex-1 overflow-y-auto p-4 short:p-3">
+              {children}
+            </div>
             <div data-ui="dialog-actions" className="shrink-0 border-t border-line p-4 short:p-2">
               {footer}
             </div>
           </>
         ) : (
-          content
+          <>
+            {head}
+            <div className={`mt-3 ${fills ? "min-h-0 flex-1" : "short:mt-1"}`}>{children}</div>
+          </>
         )}
       </div>
       {leaving ? (

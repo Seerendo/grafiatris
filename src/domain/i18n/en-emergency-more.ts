@@ -56,6 +56,15 @@ export const enEmergencyMore: Record<string, string> = {
   "Mediana y más larga": "Median and longest",
   "A tiempo": "In time",
   "De inmediato: mira la mediana": "At once: see the median",
+  "De inmediato: nadie atendido todavía": "At once: nobody seen yet",
+  "{0}: sin llegadas a emergencia.": "{0}: no arrivals at emergency.",
+  "Del {0} al {1}.": "From {0} to {1}.",
+  "El trimestre sigue en curso: con la primera llegada verás aquí cuántas personas vinieron y cuánto esperaron según su nivel.":
+    "The quarter is still going on: with the first arrival you will see here how many people came and how long they waited for their level.",
+  "Sin llegadas no hay tiempos de espera ni de estancia que calcular.":
+    "Without arrivals there are no waits or stays to work out.",
+  "Arriba puedes elegir otro trimestre.": "You can choose another quarter above.",
+  "En este periodo no hay triajes que revisar.": "There are no triages to review in this period.",
   "Revisión de triajes": "Review of triages",
   "Se revisan 2 de cada 100 triajes de cada persona, y al menos 10. Los mira alguien de Enfermería o Medicina que no los hizo, sin ver de quién son.":
     "2 in 100 triages of each person are reviewed, and at least 10. Somebody of nursing or medicine who did not make them looks at them, without seeing whose they are.",

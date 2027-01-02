@@ -21,6 +21,7 @@ import type { Role } from "@/domain/permissions";
 import { foldText } from "@/domain/search-text";
 import { centreBranch, staffFind, staffList, staffRoles } from "@/server/accounts.functions";
 import { NewCentre } from "./Centres";
+import { GiveDirection, WhyNoPatients } from "./Handover";
 import { NoRows, Tag, useDoing, useRead, Wrong } from "./parts";
 import { Abilities, Modules } from "./role-parts";
 import { roleAbout, roleName } from "./role-text";
@@ -76,10 +77,12 @@ export function Team({ orgId, centres, seen, onChanged, onTell }: InTab) {
   });
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState("");
-  const [open, setOpen] = useState<"new" | "branch" | Member | null>(null);
+  const [open, setOpen] = useState<"new" | "branch" | "give" | Member | null>(null);
   const wanted = foldText(query.trim());
   const shown = said?.staff.filter((one) => foldText(`${one.name} ${one.login}`).includes(wanted));
   const one = shown?.find(({ id }) => id === picked);
+  // Out of what is shown it is let go: it does not come back alone.
+  if (shown && picked && !one) setPicked("");
   const back = () => setOpen(null);
   return (
     <>
@@ -95,6 +98,14 @@ export function Team({ orgId, centres, seen, onChanged, onTell }: InTab) {
             // Whoever opens it directs it: it is one more to choose.
             refreshScreen();
           }}
+          onTell={onTell}
+        />
+      ) : open === "give" ? (
+        <GiveDirection
+          orgId={orgId}
+          centre={centres.find(({ id }) => id === orgId)?.name ?? ""}
+          team={said?.staff.filter((each) => each.active && each.id !== me) ?? []}
+          onBack={back}
           onTell={onTell}
         />
       ) : open ? (
@@ -163,6 +174,13 @@ export function Team({ orgId, centres, seen, onChanged, onTell }: InTab) {
                     <button type="button" onClick={() => setOpen(one)} className={BAR}>
                       {t("Cambiar roles")}
                     </button>
+                  </>
+                ) : one ? (
+                  <>
+                    <button type="button" onClick={() => setOpen("give")} className={BAR}>
+                      {t("Pasar la dirección")}
+                    </button>
+                    <WhyNoPatients className={BAR} />
                   </>
                 ) : null}
               </Bar>

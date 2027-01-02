@@ -9,7 +9,7 @@ export const en: Record<string, string> = {
   Cerrar: "Close",
   Eliminar: "Delete",
   Actualizar: "Refresh",
-  Todas: "All",
+  "Todas las fechas": "All dates",
   Nombre: "Name",
   Contraseña: "Password",
   Salir: "Sign out",
@@ -624,6 +624,28 @@ export const en: Record<string, string> = {
   "Nombre y apellido": "Full name",
   "Otra vez la nueva": "The new one again",
   Partes: "Parts",
+  Activado: "On",
+  Desactivado: "Off",
+  "Guardando…": "Saving…",
+  "Estos módulos se activan o desactivan para todos los centros de la instalación.":
+    "These modules are turned on or off for every centre of the installation.",
+  "Cada cambio se guarda al momento, sin un botón de guardar. Desactivar un módulo no borra sus datos: vuelven a verse al activarlo.":
+    "Each change is saved at once, without a save button. Turning a module off does not delete its data: they are seen again when it is turned on.",
+  "Guardado: {0} está activado en todos los centros.": "Saved: {0} is on in every centre.",
+  "Guardado: {0} está desactivado en todos los centros.": "Saved: {0} is off in every centre.",
+  "¿Desactivar {0} en todos los centros?": "Turn {0} off in every centre?",
+  "{0} dejará de estar disponible al momento en todos los centros de la instalación, también para quien lo esté usando. Sus datos se conservan y puedes volver a activarlo.":
+    "{0} will stop being available at once in every centre of the installation, also for whoever is using it. Its data are kept and you can turn it on again.",
+  "Actividad de toda la instalación": "Activity of the whole installation",
+  "Actividad de {0}": "Activity of {0}",
+  "este centro": "this centre",
+  "Cuentas, centros y partes, y lo que registra cada centro.":
+    "Accounts, centres and parts, and what each centre records.",
+  "Solo lo de este centro: ni lo de otros ni lo de la instalación.":
+    "Only what is of this centre: neither of others nor of the installation.",
+  "Todavía no hay actividad registrada en la instalación.":
+    "There is no recorded activity in the installation yet.",
+  "Todavía no hay actividad registrada en {0}.": "There is no recorded activity in {0} yet.",
   "Protección de datos": "Data protection",
   "Quien administra la instalación no puede tener un rol en un centro.":
     "Whoever runs the installation cannot have a role in a centre.",
@@ -801,6 +823,10 @@ export const en: Record<string, string> = {
   "Nuevo estudio": "New study",
   "Ver estudio": "See study",
   "Todavía no hay estudios.": "There are no studies yet.",
+  "Aquí verás los que pidas: de qué meses son, en qué estado están y, cuando se aprueben, sus datos sin identidad.":
+    "Here you will see those you ask for: of which months they are, how they stand and, once approved, their data without identity.",
+  "Cuando alguien del centro pida datos sin identidad para un estudio, verás aquí quién lo pidió, de qué meses y en qué estado está.":
+    "When somebody of the centre asks for data without identity for a study, you will see here who asked for it, of which months and how it stands.",
   Meses: "Months",
   "Quién lo pidió": "Asked for by",
   Aprobado: "Approved",
@@ -982,7 +1008,15 @@ export const en: Record<string, string> = {
   "Historias que enviaron otros sistemas y esperan que alguien diga de quién son.":
     "Records that other systems sent and wait for somebody to say whose they are.",
   Recibidos: "Received",
-  "No hay nada por revisar.": "There is nothing to review.",
+  "No hay historias recibidas por revisar.": "There are no received records to review.",
+  "Cuando otro sistema envíe una, aparecerá aquí para decir de qué paciente es.":
+    "When another system sends one, it will be here to say whose it is.",
+  "No hay accesos por revisar.": "There are no accesses to review.",
+  "Cuando alguien abra sin cita la historia de un paciente, aparecerá aquí con el motivo que escribió.":
+    "When somebody opens a patient's record without an appointment, it will be here with the reason they wrote.",
+  "Todavía no se ha revisado ningún acceso.": "No access has been reviewed yet.",
+  "Aquí quedan los que se marcan como justificados o no justificados, y quién lo hizo.":
+    "Those marked as justified or not justified stay here, and who did it.",
   "Quién lo envió": "Who sent it",
   "De quién dice que es": "Whose it says it is",
   "Lo que dice de su salud solo lo verá el médico que lo atienda.":

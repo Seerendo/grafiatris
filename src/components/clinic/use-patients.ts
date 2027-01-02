@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import type { Patient, PatientOrder } from "@/domain/clinic";
 import { clinicPatients } from "@/server/clinic.functions";
 
-/** The patients that match, or all of them when nothing is written; a page at a time. */
+/**
+ * The patients that match, or all of them when nothing is written; a page at a time. While they are
+ * `late` they are those of what was asked before, and nothing is to be done with them.
+ */
 export function usePatients(
   orgId: string,
   {

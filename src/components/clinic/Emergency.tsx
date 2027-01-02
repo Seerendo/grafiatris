@@ -126,6 +126,8 @@ export function Emergency(tab: InTab) {
   const [left, setLeft] = useState(false);
   const [page, setPage] = useState(0);
   const [picked, setPicked] = useState("");
+  /** Who was just written down: chosen as soon as they are in the list. */
+  const [arrived, setArrived] = useState("");
   const [doing, setDoing] = useState<"arrive" | One | null>(null);
   const [read, setRead] = useState<Board | null>(null);
   const [failed, setFailed] = useState(false);
@@ -134,15 +136,24 @@ export function Emergency(tab: InTab) {
   const thereColumns = useColumns("clinic-emergency", THERE);
   const leftColumns = useColumns("clinic-emergency-left", LEFT);
   const now = useNow(active, read);
+  const asking = JSON.stringify([orgId, left, page]);
+  /** What the rows in sight were asked for with. */
+  const [readOf, setReadOf] = useState("");
+  const late = readOf !== asking;
   const turn = useRef(0);
   const load = useCallback(async () => {
     const mine = ++turn.current;
     const answer = await clinicEmergencies({ data: { orgId, left, page } }).catch(() => null);
     if (mine !== turn.current) return;
     setFailed(!answer?.ok);
-    if (answer?.ok) setRead({ ...answer, left });
-  }, [orgId, left, page]);
+    if (answer?.ok) {
+      setRead({ ...answer, left });
+      setReadOf(asking);
+    }
+  }, [orgId, left, page, asking]);
   useEffect(() => {
+    // What is on its way is of what was asked before.
+    turn.current += 1;
     const wait = setTimeout(() => void load(), 0);
     return () => clearTimeout(wait);
   }, [load, seen]);
@@ -162,7 +173,15 @@ export function Emergency(tab: InTab) {
     ...clockOf(one, shown.scale, now),
     over: stayText(one, shown.scale, now),
   }));
-  const one = rows?.find(({ id }) => id === picked);
+  const there = !late && !failed;
+  const one = there ? rows?.find(({ id }) => id === picked) : undefined;
+  // Of other rows, or of some that could not be read: it is chosen again, and does not come back.
+  if (picked && !one) setPicked("");
+  if (arrived && !there) setArrived("");
+  else if (arrived && rows?.some(({ id }) => id === arrived)) {
+    setPicked(arrived);
+    setArrived("");
+  }
   const open = ({ id }: { id: string }) => onOpen(emergencyPlace(id));
   const back = () => setDoing(null);
   const saved = () => {
@@ -194,7 +213,7 @@ export function Emergency(tab: InTab) {
           {...tab}
           onBack={back}
           onSaved={(id) => {
-            setPicked(id);
+            setArrived(id);
             saved();
           }}
         />
@@ -229,7 +248,7 @@ export function Emergency(tab: InTab) {
                 data-ui="clinic-emergency-count"
                 className="min-w-52 flex-1 text-sm text-muted @max-3xl:order-last @max-3xl:basis-full"
               >
-                {left || !rows
+                {left || !rows || !there
                   ? ""
                   : t("Esperan triaje: {0} · Esperan atención: {1} · Fuera de tiempo: {2}", {
                       0: count(({ status, level }) => status === "waiting" && !level),
@@ -270,7 +289,14 @@ export function Emergency(tab: InTab) {
           foot={
             left && shown && (page > 0 || shown.more) ? (
               <div className="shrink-0 border-t border-line px-3 py-1">
-                <Pager page={page} more={shown.more} onPage={setPage} />
+                <Pager
+                  page={page}
+                  more={shown.more}
+                  onPage={(next) => {
+                    // Another one only from one that is there, or that could not be read.
+                    if (!late || failed) setPage(next);
+                  }}
+                />
               </div>
             ) : null
           }
@@ -282,7 +308,7 @@ export function Emergency(tab: InTab) {
           ) : null}
           {failed ? (
             <NotRead onRetry={() => void load()} />
-          ) : !rows ? (
+          ) : !rows || (late && !rows.length) ? (
             <Said>
               <p className="text-sm text-muted">{t("Cargando…")}</p>
             </Said>
@@ -292,6 +318,7 @@ export function Emergency(tab: InTab) {
               label={left ? t("Egresos") : t("En emergencia")}
               columns={columns.shown}
               rows={rows}
+              late={late}
               keyOf={({ id }) => id}
               chosen={picked}
               onChoose={setPicked}

@@ -438,7 +438,7 @@ describe("clinic care", { timeout: 300_000 }, () => {
     if (process.env.E2E_SHOTS)
       await pia.screenshot({ path: `${process.env.E2E_SHOTS}/medica-reasons.png` });
     await button("Justificado", bar).click();
-    await list.getByText("No hay ninguno.").waitFor();
+    await list.getByText("No hay accesos por revisar.").waitFor();
     await list.getByRole("combobox", { name: "Ver" }).selectOption("reviewed");
     await list.getByText("Justificado", { exact: true }).waitFor();
   });

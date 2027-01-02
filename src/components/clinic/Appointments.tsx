@@ -35,7 +35,12 @@ import { between } from "./when";
 
 const EVERY_MS = 60_000;
 const LISTS: readonly CatalogKind[] = ["professional", "service"];
-const PERIODS = { all: "Todas", today: "Hoy", week: "Próximos 7 días", chosen: "Elegir fechas" };
+const PERIODS = {
+  all: "Todas las fechas",
+  today: "Hoy",
+  week: "Próximos 7 días",
+  chosen: "Elegir fechas",
+};
 type Period = keyof typeof PERIODS;
 const NONE = {
   period: "all" as Period,
@@ -70,13 +75,19 @@ export function Appointments(tab: InTab) {
   const [filtering, setFiltering] = useState(false);
   const [order, setOrder] = useState<AppointmentOrder>("-start");
   const [page, setPage] = useState(0);
-  const [found, setFound] = useState<{ appointments: Appointment[]; more: boolean } | null>(null);
+  const [found, setFound] = useState<{
+    appointments: Appointment[];
+    more: boolean;
+    /** What they were asked for with. */
+    of: string;
+  } | null>(null);
   const [failed, setFailed] = useState(false);
   const [error, setError] = useState("");
   const chosen = useColumns("clinic-appointments", APPOINTMENT_COLUMNS);
   const catalog = useCatalog(orgId, seen, LISTS);
   const { professionalId, serviceId, status } = filters;
 
+  const asking = JSON.stringify([orgId, query, filters, order, page]);
   const turn = useRef(0);
   const load = useCallback(async () => {
     const mine = ++turn.current;
@@ -94,10 +105,12 @@ export function Appointments(tab: InTab) {
     }).catch(() => null);
     if (mine !== turn.current) return;
     setFailed(!answer?.ok);
-    if (answer?.ok) setFound(answer);
-  }, [orgId, query, filters, order, page]);
+    if (answer?.ok) setFound({ ...answer, of: asking });
+  }, [orgId, query, filters, order, page, asking]);
   const asked = useRef(query);
   useEffect(() => {
+    // What is on its way is of what was asked before, also while this one waits.
+    turn.current += 1;
     // While somebody writes, only the last one is asked for.
     const written = asked.current !== query;
     asked.current = query;
@@ -122,7 +135,10 @@ export function Appointments(tab: InTab) {
     setQuery("");
     set(NONE);
   };
-  const one = found?.appointments.find(({ id }) => id === picked);
+  const late = found !== null && found.of !== asking;
+  const one = late || failed ? undefined : found?.appointments.find(({ id }) => id === picked);
+  // Of other rows, or of some that could not be read: it is chosen again, and does not come back.
+  if (picked && !one) setPicked("");
   const inside = [professionalId, serviceId, status].filter(Boolean).length;
   const choices = (kind: CatalogKind): Choice[] | null =>
     catalog.items &&
@@ -198,7 +214,7 @@ export function Appointments(tab: InTab) {
                   // What is to come is read from the first one.
                   setOrder(period === "today" || period === "week" ? "start" : "-start");
                 }}
-                className="min-w-40 @max-3xl:min-w-24 @max-3xl:flex-1 text-sm"
+                className="min-w-40 @max-3xl:min-w-42 @max-3xl:flex-1 text-sm"
               >
                 {Object.entries(PERIODS).map(([id, name]) => (
                   <option key={id} value={id}>
@@ -267,7 +283,14 @@ export function Appointments(tab: InTab) {
           foot={
             found && (page > 0 || found.more) ? (
               <div className="shrink-0 border-t border-line px-3 py-1">
-                <Pager page={page} more={found.more} onPage={setPage} />
+                <Pager
+                  page={page}
+                  more={found.more}
+                  onPage={(next) => {
+                    // Another one only from one that is there, or that could not be read.
+                    if (!late || failed) setPage(next);
+                  }}
+                />
               </div>
             ) : null
           }
@@ -279,7 +302,7 @@ export function Appointments(tab: InTab) {
           ) : null}
           {failed ? (
             <NotRead onRetry={() => void load()} />
-          ) : !found ? (
+          ) : !found || (late && !found.appointments.length) ? (
             <Said>
               <p className="text-sm text-muted">{t("Cargando…")}</p>
             </Said>
@@ -289,6 +312,7 @@ export function Appointments(tab: InTab) {
               label={t("Citas")}
               columns={chosen.shown}
               rows={found.appointments}
+              late={late}
               keyOf={(row) => row.id}
               chosen={picked}
               onChoose={setPicked}

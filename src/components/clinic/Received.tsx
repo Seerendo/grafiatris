@@ -4,7 +4,7 @@ import { NoRows, useDoing, useLog, Wrong } from "@/components/admin/parts";
 import { DataTable } from "@/components/modules/DataTable";
 import { TextArea } from "@/components/modules/fields";
 import { FormPage } from "@/components/modules/FormPage";
-import { Bar, ListPage } from "@/components/modules/ListPage";
+import { Bar, ListPage, Nothing } from "@/components/modules/ListPage";
 import { Part } from "@/components/modules/parts";
 import { useUnsaved } from "@/components/modules/tabs";
 import { moment, PLAIN } from "@/components/modules/text";
@@ -93,8 +93,15 @@ export function Received(tab: InTab) {
                 setOpen(true);
               }}
             />
+          ) : said ? (
+            <Nothing
+              name="clinic-none-received"
+              title={t("No hay historias recibidas por revisar.")}
+            >
+              {t("Cuando otro sistema envíe una, aparecerá aquí para decir de qué paciente es.")}
+            </Nothing>
           ) : (
-            <NoRows>{said ? t("No hay nada por revisar.") : error ? "" : t("Cargando…")}</NoRows>
+            <NoRows>{error ? "" : t("Cargando…")}</NoRows>
           )}
         </ListPage>
       </div>

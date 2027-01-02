@@ -33,8 +33,10 @@ export function Patients({ people = false, ...tab }: InTab & { people?: boolean 
   const name = people ? "clinic-persons" : "clinic-patients";
   const columns = people ? PERSON_COLUMNS : PATIENT_COLUMNS;
   const chosen = useColumns(name, columns);
-  const { found, failed, retry } = usePatients(orgId, { query, order, page, people }, seen);
-  const one = found?.patients.find((patient) => patient.id === picked);
+  const { found, late, failed, retry } = usePatients(orgId, { query, order, page, people }, seen);
+  const one = late || failed ? undefined : found?.patients.find((patient) => patient.id === picked);
+  // Of other rows, or of some that could not be read: it is chosen again, and does not come back.
+  if (picked && !one) setPicked("");
   const open = (id: string) => onOpen(people ? personPlace(id) : id);
   const make = (look: string) =>
     registers ? (
@@ -94,14 +96,21 @@ export function Patients({ people = false, ...tab }: InTab & { people?: boolean 
           foot={
             found && (page > 0 || found.more) ? (
               <div className="shrink-0 border-t border-line px-3 py-1">
-                <Pager page={page} more={found.more} onPage={setPage} />
+                <Pager
+                  page={page}
+                  more={found.more}
+                  onPage={(next) => {
+                    // Another one only from one that is there, or that could not be read.
+                    if (!late || failed) setPage(next);
+                  }}
+                />
               </div>
             ) : null
           }
         >
           {failed ? (
             <NotRead onRetry={retry} />
-          ) : !found ? (
+          ) : !found || (late && !found.patients.length) ? (
             <Said>
               <p className="text-sm text-muted">{t("Cargando…")}</p>
             </Said>
@@ -111,6 +120,7 @@ export function Patients({ people = false, ...tab }: InTab & { people?: boolean 
               label={people ? t("Personas") : t("Pacientes")}
               columns={chosen.shown}
               rows={found.patients}
+              late={late}
               keyOf={(one) => one.id}
               chosen={picked}
               onChoose={setPicked}
