@@ -44,6 +44,8 @@ docker compose start app
 
 They are on the same disk: take them to another machine too. On a new one, the key has to be there before the application starts.
 
+A server can follow `main` by itself, with a copy before each change and the way back: [docs/DEPLOY.md](docs/DEPLOY.md).
+
 ## Work on it
 
 Node 24 or later. Without `DATABASE_URL` it keeps its data in `.data/`, with a PostgreSQL inside the process.

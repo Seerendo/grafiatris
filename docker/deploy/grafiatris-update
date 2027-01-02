@@ -1,0 +1,186 @@
+#!/usr/bin/env bash
+# Keeps a server on the last commit of main that passed its tests (docs/DEPLOY.md):
+#
+#   docker/deploy/grafiatris-update install   every two minutes, from the crontab of whoever runs it
+#   docker/deploy/grafiatris-update status    what runs, what waits and what went wrong
+#   docker/deploy/grafiatris-update pause     stays as it is, until resume
+#   docker/deploy/grafiatris-update run       now
+#
+# It builds nothing: GitHub publishes the images that it tried. If the new ones do not start, those
+# that were there come back, and that commit is not tried again.
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+REGISTRY=ghcr.io/seerendo
+IMAGES="grafiatris-app grafiatris-grafeno"
+STATE=${XDG_STATE_HOME:-$HOME/.local/state}/grafiatris-update
+WAIT=180
+
+say() { echo "$(date '+%F %T') $*" | tee -a "$STATE/log"; }
+# What lasts is said once, and not every two minutes.
+once() {
+  [ "$(cat "$STATE/said" 2>/dev/null)" != "$*" ] || return 0
+  echo "$*" >"$STATE/said"
+  say "$*"
+}
+short() { git rev-parse --short "$1"; }
+# What was put to run and answered, which after a power cut may not be what is checked out.
+current() { cat "$STATE/running" 2>/dev/null || git rev-parse HEAD; }
+failed() { grep -qx "$1" "$STATE/failed" 2>/dev/null; }
+start() { docker compose up -d --no-build --wait --wait-timeout "$WAIT"; }
+
+# The newest one of main that has its images, and never one that is behind what is here.
+next() {
+  local rev
+  for rev in $(git rev-list --first-parent --max-count=20 "$(current)..origin/main"); do
+    failed "$rev" && continue
+    git merge-base --is-ancestor HEAD "$rev" || continue
+    if pull "$rev"; then
+      echo "$rev"
+      return
+    fi
+  done
+}
+pull() {
+  local image
+  # The application first: it is published last.
+  for image in $IMAGES; do
+    docker pull -q "$REGISTRY/$image:$1" >/dev/null 2>&1 || return 1
+  done
+}
+retag() {
+  local image
+  for image in $IMAGES; do docker tag "$image:$1" "$image:$2"; done
+}
+# Only its own, and only those that nothing runs.
+tidy() {
+  local image
+  for image in $IMAGES; do docker rmi "$REGISTRY/$image:$1" >/dev/null 2>&1 || true; done
+  for image in $2; do docker rmi "$image" >/dev/null 2>&1 || true; done
+}
+
+backup() {
+  local said
+  said=$(docker compose exec -T backup sh /grafiatris-backup now </dev/null 2>"$STATE/backup-error") || return 1
+  echo "${said#backup: }"
+}
+
+deploy() {
+  local rev=$1 old image copy older="" moves=""
+  old=$(current)
+  git diff --quiet "$old" "$rev" -- migrations || moves=yes
+
+  copy=$(backup) || {
+    once "STOPPED: there is no copy of the database, so nothing was changed"
+    return 1
+  }
+  # With changes in the database, nobody writes between the copy and the new version: to go back
+  # is to restore that copy, because the old version does not open a newer database.
+  if [ -n "$moves" ]; then
+    docker compose stop app >>"$STATE/log" 2>&1
+    copy=$(backup) || {
+      docker compose start app >>"$STATE/log" 2>&1
+      once "STOPPED: there is no copy of the database, so nothing was changed"
+      return 1
+    }
+  fi
+
+  rm -f "$STATE/said"
+  say "$(short "$old") -> $(short "$rev"): $(git log -1 --format=%s "$rev")"
+  # Cut short the last time, those that worked are already there.
+  if [ "$(git rev-parse HEAD)" = "$old" ]; then
+    for image in $IMAGES; do
+      older+=" $(docker image inspect -f '{{.Id}}' "$image:previous" 2>/dev/null || true)"
+    done
+    retag latest previous
+  fi
+  git merge -q --ff-only "$rev"
+  for image in $IMAGES; do docker tag "$REGISTRY/$image:$rev" "$image:latest"; done
+
+  if start >>"$STATE/log" 2>&1; then
+    echo "$rev" >"$STATE/running"
+    tidy "$rev" "$older"
+    say "OK: $(short "$rev") runs. Copy from before: $copy"
+    return
+  fi
+
+  say "FAILED: $(short "$rev") does not start. Back to $(short "$old")"
+  docker compose logs --tail 60 app >>"$STATE/log" 2>&1 || true
+  echo "$rev" >>"$STATE/failed"
+  docker compose stop app >>"$STATE/log" 2>&1 || true
+  git reset -q --hard "$old"
+  retag previous latest
+  tidy "$rev" ""
+  if [ -n "$moves" ]; then
+    docker compose up -d --no-build --no-deps --wait postgres backup >>"$STATE/log" 2>&1 || true
+    docker compose exec -T backup sh /grafiatris-backup restore "$copy" </dev/null >>"$STATE/log" 2>&1 ||
+      say "FAILED: $copy was not restored"
+  fi
+  if start >>"$STATE/log" 2>&1; then
+    say "BACK: $(short "$old") runs again"
+  else
+    say "DOWN: $(short "$old") does not start either. Look at it by hand"
+  fi
+  return 1
+}
+
+run() {
+  local rev
+  exec 9>"$STATE/lock"
+  flock -n 9 || return 0
+  [ ! -e "$STATE/paused" ] || return 0
+  # Without a network it is tried again in two minutes.
+  git fetch -q origin main 2>/dev/null || return 0
+  rev=$(next)
+  [ -n "$rev" ] || return 0
+  if ! git diff --quiet HEAD; then
+    once "STOPPED: somebody changed files here, and they are not overwritten"
+    return 1
+  fi
+  deploy "$rev"
+}
+
+status() {
+  local rev
+  git fetch -q origin main || echo "GitHub does not answer"
+  echo "runs:  $(git log -1 --format='%h %s' "$(current)")"
+  echo "main:  $(git log -1 --format='%h %s' origin/main)"
+  for rev in $(git rev-list --first-parent --max-count=20 "$(current)..origin/main"); do
+    if failed "$rev"; then
+      echo "  $(short "$rev") did not start here"
+    elif docker manifest inspect "$REGISTRY/grafiatris-app:$rev" >/dev/null 2>&1; then
+      echo "  $(short "$rev") is ready, and goes in within two minutes"
+    else
+      echo "  $(short "$rev") has no images: its tests run, failed or were not needed"
+    fi
+  done
+  [ ! -e "$STATE/paused" ] || echo "PAUSED"
+  crontab -l 2>/dev/null | grep -q grafiatris-update || echo "NOT INSTALLED: it only runs by hand"
+  echo "log:   $STATE/log"
+  grep -E '(OK|STOPPED|FAILED|BACK|DOWN): ' "$STATE/log" 2>/dev/null | tail -5 || true
+}
+
+install() {
+  (
+    crontab -l 2>/dev/null | grep -v grafiatris-update || true
+    echo "*/2 * * * * $ROOT/docker/deploy/grafiatris-update run >/dev/null 2>&1"
+  ) | crontab -
+  echo "installed: $(crontab -l | grep grafiatris-update)"
+}
+
+cd "$ROOT"
+mkdir -p "$STATE"
+chmod 700 "$STATE"
+case "${1:-}" in
+  run) run ;;
+  status) status ;;
+  install) install ;;
+  pause) touch "$STATE/paused" && echo "paused" ;;
+  resume) rm -f "$STATE/paused" && echo "resumed" ;;
+  *)
+    echo "run, status, install, pause or resume" >&2
+    exit 2
+    ;;
+esac
+# What is above may have been replaced by the new version: nothing more is read from here.
+exit
