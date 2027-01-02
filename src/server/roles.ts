@@ -32,7 +32,8 @@ export async function listRoles({ sql, person }: In, { orgId }: { orgId: string 
     rolesIn(sql, orgId),
     sql<{ role: string; userId: string; name: string }>`
       select m.role_id as role, m.user_id as "userId", u.name from app_org_member m
-      join "user" u on u.id = m.user_id where m.org_id = ${orgId} order by lower(u.name)`,
+      join "user" u on u.id = m.user_id where m.org_id = ${orgId}
+        and (m.ends_at is null or m.ends_at > now()) order by lower(u.name)`,
     sql<{ id: string }>`select id from app_part where not enabled`,
   ]);
   return {
@@ -64,7 +65,8 @@ async function roleFor(tx: Sql, person: Person, orgId: string, id: string): Prom
   if (!role) throw new AccountError("Ese rol ya no está.");
   if (id === "director") throw new AccountError("El rol de Dirección no se cambia.");
   const [mine] = await tx`select 1 from app_org_member
-    where org_id = ${orgId} and role_id = ${id} and user_id = ${person.id}`;
+    where org_id = ${orgId} and role_id = ${id} and user_id = ${person.id}
+      and (ends_at is null or ends_at > now())`;
   if (mine) throw new AccountError("Tienes ese rol: lo cambia otra persona de Dirección.");
   return role;
 }
@@ -132,6 +134,9 @@ export async function endRole({ sql, person }: In, { orgId, id }: { orgId: strin
   await sql.transaction(async (tx) => {
     const role = await roleFor(tx, person, orgId, id);
     if (role.made) {
+      // Whoever had it until a day that passed does not have it.
+      await tx`delete from app_org_member
+        where org_id = ${orgId} and role_id = ${id} and ends_at <= now()`;
       const [used] = await tx`select 1 from app_org_member
         where org_id = ${orgId} and role_id = ${id} limit 1`;
       if (used) throw new AccountError("Hay personas con ese rol: quítaselo primero.");

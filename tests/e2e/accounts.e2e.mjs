@@ -200,6 +200,42 @@ describe("accounts", { timeout: 300_000 }, () => {
     await row(rosa, `nora-${mark}`).filter({ hasText: "Enfermería de noche" }).waitFor();
   });
 
+  test("a role is given until a day, and the team says when it ended", async () => {
+    const form = tab(rosa).locator('[data-ui="staff-form"]');
+    const mine = () => row(rosa, `nora-${mark}`);
+    await mine().dblclick();
+    const end = form.getByRole("group", { name: "Fecha de fin de Enfermería de noche" });
+    await end.getByLabel("Fecha de fin").fill("03/01/2020");
+    await form.getByRole("button", { name: "Guardar" }).click();
+    await end.getByText("La fecha de fin ya pasó.").waitFor();
+    await end.getByLabel("Fecha de fin").fill("03/01/2090");
+    await end.getByLabel("Hora de fin").fill("07:00");
+    await shot(rosa, "until");
+    await rosa.setViewportSize({ width: 390, height: 844 });
+    await end.scrollIntoViewIfNeeded();
+    await shot(rosa, "until-phone");
+    const body = form.locator("[data-form-body]");
+    assert.ok(await body.evaluate((box) => box.scrollWidth <= box.clientWidth));
+    await rosa.setViewportSize({ width: 1280, height: 860 });
+    await form.getByRole("button", { name: "Guardar" }).click();
+    await mine()
+      .filter({ hasText: /Enfermería de noche \(hasta 3 ene 2090/ })
+      .waitFor();
+    await query(
+      `update app_org_member set ends_at = now() - interval '1 minute' where ends_at is not null
+        and user_id = (select user_id from app_person where login = $1)`,
+      [`nora-${mark}`],
+    );
+    await rosa.getByRole("button", { name: "Actualizar", exact: true }).click();
+    await mine().filter({ hasText: "Enfermería de noche (terminó:" }).waitFor();
+    await shot(rosa, "ended");
+    await mine().dblclick();
+    await form.getByText("Terminó:").waitFor();
+    assert.equal(await form.getByLabel("Enfermería de noche", { exact: true }).isChecked(), false);
+    await form.getByRole("button", { name: "Guardar" }).click();
+    await mine().filter({ hasText: "terminó" }).waitFor({ state: "detached" });
+  });
+
   test("what is being written waits for its owner when the session ends", async () => {
     nora = await open();
     await own(nora, `nora-${mark}`, given[1], OWN);

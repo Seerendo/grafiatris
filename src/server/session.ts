@@ -10,7 +10,7 @@ export type Person = {
   /** Runs the installation: accounts, centres and parts, and never patients. */
   admin: boolean;
   mustChange: boolean;
-  /** What they do in each centre. What waits to be confirmed is not here. */
+  /** What they do in each centre. What waits to be confirmed, or ended, is not here. */
   roles: ReadonlyMap<string, readonly string[]>;
   /** And what that lets them do there, as each centre has its roles. */
   keys: ReadonlyMap<string, readonly PermissionKey[]>;
@@ -30,7 +30,8 @@ export async function readPerson(sql: Sql, userId: string): Promise<Person> {
     sql<{ org: string; role: string; name: string | null; keys: string | null }>`
       select m.org_id as org, m.role_id as role, r.name, r.keys from app_org_member m
       left join app_role r on r.org_id = m.org_id and r.id = m.role_id
-      where m.user_id = ${userId} and m.held_at is null`,
+      where m.user_id = ${userId} and m.held_at is null
+        and (m.ends_at is null or m.ends_at > now())`,
   ]);
   if (!row) throw new UnauthorizedError();
   const now = Date.now();

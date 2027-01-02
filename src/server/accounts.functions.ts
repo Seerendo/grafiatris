@@ -185,6 +185,18 @@ const rolesShape = z.object({
   orgId: id,
   userId: id,
   roles: z.array(id).max(centreRoles.MOST_ROLES),
+  /** Until when, of those that are not until they are taken away. */
+  ends: z
+    .record(
+      id,
+      z
+        .number()
+        .int()
+        .positive()
+        .max(Date.UTC(2100, 0, 1)),
+    )
+    .default({}),
+  zone: z.string().min(1).max(60).default("UTC"),
 });
 export const staffRoles = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

@@ -29,6 +29,8 @@ door, [`src/server/clinic/door.ts`](../src/server/clinic/door.ts): is the part o
 In **Administración → Roles**, its direction sees what each role opens, module by module, and changes it. It makes others too, from nothing or as a copy of one: «Enfermería de noche», which also registers patients and gives appointments.
 
 - **For one person, give them one more role**, in **Equipo**: they add up, and the form says all that they will be able to do together. **For all who have a role, change the role.**
+- **A role may be given until a day and an hour**, for a shift or while somebody is away. From then on it opens nothing, at once and with nobody doing anything: it is looked at on every request. **Equipo** says until when, and afterwards that it ended, until the direction gives it again or saves without it. Without a date it lasts until it is taken away. The log says the date when the role is given, and has no line for the moment when it ends.
+- **Dirección** is never given with a date, so that a centre is not left without it by the clock: the database refuses it.
 - A change is of that centre and no other, and applies at once to whoever has the role, without signing in again.
 - What something needs comes with it: nobody gives appointments without seeing who the patients are.
 - A role that came with the system can be put back as it came. One made in the centre is deleted once nobody has it.

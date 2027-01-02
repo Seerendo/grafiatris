@@ -31,8 +31,6 @@ export const enRoles: Record<string, string> = {
   "Se ve al dar el rol a una persona.": "It is shown when the role is given to somebody.",
   "Lo necesita: {0}.": "Needed by: {0}.",
   "Esta parte está desactivada en la instalación.": "This part is off in the installation.",
-  "Puedes dar varios: se suman. Qué hace cada uno se cambia en Roles.":
-    "You may give several: they add up. What each one does is changed in Roles.",
   "Qué podrá hacer": "What they will be able to do",
   "Sin roles no está en el equipo del centro.":
     "Without roles they are not in the team of the centre.",
@@ -97,4 +95,16 @@ export const enRoles: Record<string, string> = {
   "Equipo y roles": "Team and roles",
   "Decir quién trabaja aquí y qué hace": "Say who works here and as what",
   "Solo lo tiene Dirección.": "Only the direction has it.",
+  "{0} (hasta {1})": "{0} (until {1})",
+  "{0} (terminó: {1})": "{0} (ended: {1})",
+  "Terminó: {0}": "Ended: {0}",
+  "Fecha de fin": "End date",
+  "Fecha de fin de {0}": "End date of {0}",
+  "Hora de fin": "End time",
+  "Vacía: hasta que se lo quites.": "Empty: until you take it away.",
+  "Escribe una fecha válida.": "Write a valid date.",
+  "La fecha de fin ya pasó.": "The end date has passed.",
+  "El rol de Dirección no lleva fecha de fin.": "The direction role has no end date.",
+  "Puedes dar varios: se suman. Con fecha de fin, el rol se quita solo. Qué hace cada uno se cambia en Roles.":
+    "You can give several: they add up. With an end date, the role goes away by itself. What each one does is changed in Roles.",
 };

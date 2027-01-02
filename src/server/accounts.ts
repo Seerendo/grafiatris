@@ -3,6 +3,7 @@ import { hashPassword } from "better-auth/crypto";
 import { centreDetails, type CentreDetails } from "@/domain/centres";
 import { validTaxId } from "@/domain/clinic-papers";
 import { LOGIN, mailOf, type Me } from "@/domain/accounts";
+import { partsIn, validZone } from "@/domain/clinic-agenda";
 import type { Sql } from "@/lib/db";
 import { AccountError } from "@/server/account-error";
 import { logActivity } from "@/server/audit";
@@ -369,17 +370,31 @@ export async function listStaff({ sql }: { sql: Sql }, { orgId }: { orgId: strin
     active: boolean;
     role: string;
     held: boolean;
+    ends: unknown;
+    ended: boolean;
   }>`
     select m.user_id as id, u.name, p.login, p.active, m.role_id as role,
-      m.held_at is not null as held
+      m.held_at is not null as held, m.ends_at as ends,
+      coalesce(m.ends_at <= now(), false) as ended
     from app_org_member m join "user" u on u.id = m.user_id
     join app_person p on p.user_id = m.user_id
     where m.org_id = ${orgId} order by lower(u.name), p.login, m.role_id`;
-  const staff = new Map<string, Omit<(typeof rows)[number], "role"> & { roles: string[] }>();
-  for (const { role, ...one } of rows) {
-    const had = staff.get(one.id) ?? { ...one, roles: [] };
-    had.roles.push(role);
-    had.held ||= one.held;
+  type Member = Pick<(typeof rows)[number], "id" | "name" | "login" | "active" | "held"> & {
+    roles: string[];
+    /** Until when they have some of them, and when they stopped having others. */
+    ends: Record<string, number>;
+    ended: Record<string, number>;
+  };
+  const staff = new Map<string, Member>();
+  for (const { role, ends, ended, held, ...one } of rows) {
+    const had = staff.get(one.id) ?? { ...one, held: false, roles: [], ends: {}, ended: {} };
+    const at = ends === null ? null : new Date(ends as string).getTime();
+    if (ended) had.ended[role] = at!;
+    else {
+      had.roles.push(role);
+      if (at !== null) had.ends[role] = at;
+      had.held ||= held;
+    }
     staff.set(one.id, had);
   }
   return { staff: [...staff.values()], roles: await rolesIn(sql, orgId) };
@@ -398,12 +413,39 @@ export async function findAccount(
   return { account };
 }
 
-/** All the roles of somebody in a centre, as they are to be. Confirms the ones that waited. */
+/** A moment as it is written in the log, where whoever gives the role is. */
+function writtenAt(at: number, zone: string): string {
+  const { day, minute } = partsIn(at, zone);
+  const two = (one: number) => String(one).padStart(2, "0");
+  return `${day.split("-").reverse().join("/")} ${two(Math.floor(minute / 60))}:${two(minute % 60)}`;
+}
+
+/**
+ * All the roles of somebody in a centre, as they are to be, some of them only until a moment
+ * (`ends`). Confirms the ones that waited.
+ */
 export async function setRoles(
   { sql, person }: { sql: Sql; person: Person },
-  { orgId, userId, roles }: { orgId: string; userId: string; roles: readonly string[] },
+  {
+    orgId,
+    userId,
+    roles,
+    ends,
+    zone,
+  }: {
+    orgId: string;
+    userId: string;
+    roles: readonly string[];
+    ends: Readonly<Record<string, number>>;
+    zone: string;
+  },
 ) {
   if (userId === person.id) throw new AccountError("Nadie se da ni se quita roles a sí mismo.");
+  if (!validZone(zone)) throw new AccountError("No se pudo completar.");
+  const until = new Map(Object.entries(ends).filter(([role]) => roles.includes(role)));
+  if (until.has("director")) throw new AccountError("El rol de Dirección no lleva fecha de fin.");
+  if ([...until.values()].some((at) => at <= Date.now()))
+    throw new AccountError("La fecha de fin ya pasó.");
   const { login } = await accountOf(sql, userId);
   await sql.transaction(async (tx) => {
     // None of them is removed meanwhile.
@@ -412,17 +454,25 @@ export async function setRoles(
     if (given.length !== new Set(roles).size) throw new AccountError("Ese rol ya no está.");
     await tx`delete from app_org_member where org_id = ${orgId} and user_id = ${userId}
       and role_id <> all (string_to_array(${roles.join()}, ','))`;
-    for (const role of new Set(roles))
-      await tx`insert into app_org_member (org_id, user_id, role_id, granted_by)
-        values (${orgId}, ${userId}, ${role}, ${person.id})
+    for (const role of new Set(roles)) {
+      const at = until.get(role);
+      const end = at === undefined ? null : new Date(at).toISOString();
+      await tx`insert into app_org_member (org_id, user_id, role_id, granted_by, ends_at)
+        values (${orgId}, ${userId}, ${role}, ${person.id}, ${end}::timestamptz)
         on conflict (org_id, user_id, role_id)
-          do update set held_at = null, granted_by = excluded.granted_by, at = now()`;
+          do update set held_at = null, granted_by = excluded.granted_by,
+            ends_at = excluded.ends_at, at = now()`;
+    }
+    const told = given.map(({ id, name }) => {
+      const at = until.get(id);
+      return at === undefined ? name : `${name} (hasta ${writtenAt(at, zone)})`;
+    });
     await logActivity(tx, {
       ...by(person),
       orgId,
       area: "Equipo",
       message: given.length
-        ? `Dejó a ${login} con: ${given.map(({ name }) => name).join(", ")}`
+        ? `Dejó a ${login} con: ${told.join(", ")}`
         : `Quitó a ${login} del centro`,
     });
   });

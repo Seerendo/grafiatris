@@ -176,6 +176,53 @@ test("the direction says what each role does in its centre, and makes others", a
     );
 });
 
+test("a role that is given until a moment opens nothing from then on", async () => {
+  await person("tito");
+  const give = (roles: string[], ends: object = {}, zone = "America/Guayaquil") => ({
+    ...admin,
+    userId: "tito",
+    roles,
+    ends,
+    zone,
+  });
+  const member = async () =>
+    (await good("rosa", "staffList", admin)).staff.find((one: any) => one.id === "tito");
+  const past = (role: string) => sql`update app_org_member set ends_at = now() - interval '1 second'
+    where user_id = 'tito' and role_id = ${role}`;
+  const end = Date.UTC(2090, 0, 3, 12);
+  await bad("rosa", "staffRoles", give(["nursing"], { nursing: Date.now() - 1 }), /ya pasó/);
+  await bad("rosa", "staffRoles", give(["director"], { director: end }), /Dirección/);
+  await bad("rosa", "staffRoles", give(["nursing"], { nursing: end }, "Nowhere"), /completar/);
+  await assert.rejects(sql`update app_org_member set ends_at = now() where role_id = 'director'`);
+
+  await good("rosa", "staffRoles", give(["registration", "nursing"], { registration: end }));
+  await good("tito", "clinicAppointments", admin);
+  assert.deepEqual((await member()).ends, { registration: end });
+  const { events } = await good("rosa", "centreActivity", admin);
+  assert.match(events[0].message, /Admisión \(hasta 03\/01\/2090 07:00\), Enfermería$/);
+
+  // It ends by itself, and what they have without a date goes on.
+  await past("registration");
+  await bad("tito", "clinicAppointments", admin, /acceso|rol/);
+  await good("tito", "nursingWaiting", admin);
+  const after = await member();
+  assert.deepEqual([after.roles, Object.keys(after.ended)], [["nursing"], ["registration"]]);
+  // Given again, without a date; and saving without what ended clears it.
+  await good("rosa", "staffRoles", give(["registration"]));
+  await good("tito", "clinicAppointments", admin);
+  assert.deepEqual((await member()).ends, {});
+
+  // One of the centre that nobody has any more is deleted.
+  const made = { ...admin, name: "Por un turno", keys: ["clinic.study"] };
+  const { id } = await good("rosa", "roleSave", made);
+  await good("rosa", "staffRoles", give([id], { [id]: end }));
+  await bad("rosa", "roleEnd", { ...admin, id }, /quítaselo/);
+  await past(id);
+  await bad("tito", "clinicReach", {}, /ningún centro/);
+  await good("rosa", "roleEnd", { ...admin, id });
+  assert.equal(await member(), undefined);
+});
+
 test("nobody gives themselves anything by changing a role they have", async () => {
   await bad("rosa", "roleSave", { ...admin, id: "director", keys: ["clinic.study"] }, /Dirección/);
   await bad("rosa", "roleEnd", { ...admin, id: "director" }, /Dirección/);
