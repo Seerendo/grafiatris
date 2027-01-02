@@ -359,6 +359,15 @@ describe("clinic emergency", { timeout: 300_000 }, () => {
   });
 
   test("somebody else looks at the triages again, and the times are counted", async () => {
+    // What is counted is apart from what is done with patients.
+    const branch = (name) =>
+      dora
+        .locator('[data-ui="clinic-tree"] > ul > li')
+        .filter({ has: dora.getByRole("button", { name, exact: true }) });
+    await branch("Estadísticas")
+      .getByRole("button", { name: "Calidad de emergencia", exact: true })
+      .waitFor();
+    await branch("Salud").getByRole("button", { name: "Emergencia", exact: true }).waitFor();
     await section(dora, "Calidad de emergencia");
     await tab(dora).locator('[data-ui="clinic-emergency-waits"]').waitFor();
     await shot(dora, "quality");

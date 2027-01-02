@@ -179,7 +179,7 @@ asks for no session, so the television of a room has none: it opens with a key i
 
 ### How it goes
 
-**Calidad de emergencia**, by quarter: how many came, left unseen, were triaged again or observed; the stay; and by level, the median and the longest wait and how many were seen in time. For whoever directs, and for nursing and medicine. It is of
+**Estadísticas → Calidad de emergencia**, by quarter: how many came, left unseen, were triaged again or observed; the stay; and by level, the median and the longest wait and how many were seen in time. For whoever directs, and for nursing and medicine. It is of
 nobody: numbers only. Of the red no part in time is said, since «at once» cannot be kept to the minute. Who still waits counts once their time is over. The times are those of today, also for what was before.
 
 **The review**, as the guideline asks: 2 % of the triages of each person, and 10 at least. Somebody of nursing or medicine who did not make it sees the triage and the age, and neither who it is of nor who made it; they say what level they would give,

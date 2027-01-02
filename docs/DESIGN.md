@@ -34,6 +34,18 @@ What there is, why it is so, and what is missing. Who may see what is in [ACCESS
 
 A patient's page is only of who they are. What each part knows of them is in that part.
 
+### The menu
+
+One tree, in four branches. Each person sees only the lines their roles open, and a branch only while it has one of them
+([sections.ts](../src/components/clinic/sections.ts)).
+
+| Branch             | Has                                                                                                                                                       |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Salud**          | What is done with patients: Pacientes, Personas, Citas, Enfermería, Atención médica, Emergencia, Motivos de acceso, Duplicados, Recibidos                 |
+| **Estadísticas**   | What is counted, without saying who anybody is: Calidad de emergencia, Estudios. **A new figure, report or dashboard goes here**, and not in its own part |
+| **Administración** | Who works and what they did: Equipo, Roles, Actividad, Conexiones; and for whoever runs the installation, Cuentas, Centros, Partes, Actividad             |
+| **Configuración**  | How the centre works: Catálogos, Ajustes de emergencia                                                                                                    |
+
 ## What must be right in each part
 
 - **Patients.** Before creating one, it searches: same document, or similar name and date of birth. Whoever arrives without identification is admitted at once as unknown, and is

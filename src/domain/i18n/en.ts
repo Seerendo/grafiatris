@@ -295,6 +295,7 @@ export const en: Record<string, string> = {
   "Ese profesional no es de ese servicio.": "That professional is not of that service.",
   "Eso no se puede hacer ahora con esa cita.": "That cannot be done now with that appointment.",
   Salud: "Health",
+  Estadísticas: "Statistics",
   Pacientes: "Patients",
   "Buscar paciente": "Find a patient",
   "Marcar como atendida": "Mark as seen",

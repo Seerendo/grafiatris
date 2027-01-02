@@ -26,6 +26,10 @@ describe("clinic", { timeout: 300_000 }, () => {
     (await tree(page).locator("li > div > button:first-child").allInnerTexts()).map((name) =>
       name.trim(),
     );
+  const branches = async (page) =>
+    (await tree(page).locator("li > button[aria-expanded]").allInnerTexts()).map((name) =>
+      name.trim(),
+    );
   const section = (page, name) => tree(page).getByRole("button", { name, exact: true }).click();
   /** The tab in sight. */
   const tab = (page) => page.locator('[data-ui="module-tab"]:visible');
@@ -105,7 +109,9 @@ describe("clinic", { timeout: 300_000 }, () => {
       "Actividad",
       "Catálogos",
     ]);
+    assert.deepEqual(await branches(pages.ada), ["Salud", "Administración", "Configuración"]);
     await tree(pages.boss).waitFor();
+    assert.deepEqual(await branches(pages.boss), ["Administración", "Configuración"]);
     assert.deepEqual(await names(pages.boss), ["Equipo", "Roles", "Actividad", "Catálogos"]);
   });
 
@@ -559,6 +565,8 @@ describe("clinic", { timeout: 300_000 }, () => {
     const menu = page.locator('[data-ui="clinic-menu"]');
     await menu.getByPlaceholder("Buscar en el menú").fill("catá");
     assert.deepEqual(await names(page), ["Catálogos"]);
+    await menu.getByPlaceholder("Buscar en el menú").fill("salud");
+    assert.deepEqual(await names(page), ["Pacientes", "Personas", "Duplicados"]);
     await menu.getByPlaceholder("Buscar en el menú").fill("nada así");
     await menu.getByText("No hay ninguno.").waitFor();
     await menu.getByPlaceholder("Buscar en el menú").fill("");

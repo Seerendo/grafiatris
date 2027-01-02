@@ -4,7 +4,9 @@ import {
   Contact,
   ContactRound,
   Eye,
+  FileChartColumn,
   FileHeart,
+  HeartPulse,
   History,
   IdCard,
   Inbox,
@@ -69,86 +71,102 @@ export type Entry = {
 };
 
 /**
- * The menu of the window. Each part of the family adds its lines, and they are there for whoever
- * has their permission, which nobody has while the part is off.
+ * The menu of the window, in four branches: Salud is what is done with patients, Estadísticas what
+ * is counted, and then Administración and Configuración. Each line is there for whoever has its
+ * permission, which nobody has while its part is off, and a branch while something in it is.
  */
 export const MENU: Entry[] = [
   {
-    id: "patients",
-    name: "Pacientes",
-    icon: Users,
-    opens: "patients",
-    permission: PERMISSION.clinicPatients,
+    id: "health",
+    name: "Salud",
+    icon: HeartPulse,
+    inside: [
+      {
+        id: "patients",
+        name: "Pacientes",
+        icon: Users,
+        opens: "patients",
+        permission: PERMISSION.clinicPatients,
+      },
+      {
+        id: "persons",
+        name: "Personas",
+        icon: ContactRound,
+        opens: "persons",
+        permission: PERMISSION.clinicPatients,
+      },
+      {
+        id: "appointments",
+        name: "Citas",
+        icon: CalendarDays,
+        opens: "appointments",
+        permission: PERMISSION.clinicAppoint,
+      },
+      {
+        id: "nursing",
+        name: "Enfermería",
+        icon: NurseCap,
+        opens: "nursing",
+        permission: PERMISSION.clinicNurse,
+      },
+      {
+        id: "care",
+        name: "Atención médica",
+        icon: Stethoscope,
+        opens: "care",
+        permission: PERMISSION.clinicPractise,
+      },
+      {
+        id: "emergency",
+        name: "Emergencia",
+        icon: Siren,
+        opens: "emergency",
+        permission: PERMISSION.clinicEmergency,
+      },
+      {
+        id: "reasons",
+        name: "Motivos de acceso",
+        icon: ClipboardCheck,
+        opens: "reasons",
+        permission: PERMISSION.clinicSupervise,
+      },
+      {
+        id: "duplicates",
+        name: "Duplicados",
+        icon: UsersRound,
+        opens: "duplicates",
+        permission: [PERMISSION.clinicRegister, PERMISSION.clinicSupervise],
+      },
+      {
+        id: "received",
+        name: "Recibidos",
+        icon: Inbox,
+        opens: "received",
+        permission: PERMISSION.clinicReceive,
+      },
+    ],
   },
   {
-    id: "persons",
-    name: "Personas",
-    icon: ContactRound,
-    opens: "persons",
-    permission: PERMISSION.clinicPatients,
-  },
-  {
-    id: "appointments",
-    name: "Citas",
-    icon: CalendarDays,
-    opens: "appointments",
-    permission: PERMISSION.clinicAppoint,
-  },
-  {
-    id: "nursing",
-    name: "Enfermería",
-    icon: NurseCap,
-    opens: "nursing",
-    permission: PERMISSION.clinicNurse,
-  },
-  {
-    id: "care",
-    name: "Atención médica",
-    icon: Stethoscope,
-    opens: "care",
-    permission: PERMISSION.clinicPractise,
-  },
-  {
-    id: "emergency",
-    name: "Emergencia",
-    icon: Siren,
-    opens: "emergency",
-    permission: PERMISSION.clinicEmergency,
-  },
-  {
-    id: "quality",
-    name: "Calidad de emergencia",
-    icon: Activity,
-    opens: "quality",
-    permission: [PERMISSION.clinicTriage, PERMISSION.clinicTriageReview],
-  },
-  {
-    id: "reasons",
-    name: "Motivos de acceso",
-    icon: ClipboardCheck,
-    opens: "reasons",
-    permission: PERMISSION.clinicSupervise,
-  },
-  {
-    id: "studies",
-    name: "Estudios",
+    // What is counted, without saying who anybody is: a new figure or dashboard goes here.
+    id: "statistics",
+    name: "Estadísticas",
     icon: ChartColumn,
-    opens: "studies",
-    permission: [PERMISSION.clinicStudy, PERMISSION.clinicSupervise],
-  },
-  {
-    id: "duplicates",
-    name: "Duplicados",
-    icon: UsersRound,
-    opens: "duplicates",
-    permission: [PERMISSION.clinicRegister, PERMISSION.clinicSupervise],
-  },
-  {
-    id: "received",
-    name: "Recibidos",
-    icon: Inbox,
-    opens: "received",
-    permission: PERMISSION.clinicReceive,
+    inside: [
+      {
+        id: "quality",
+        name: "Calidad de emergencia",
+        icon: Activity,
+        opens: "quality",
+        permission: [PERMISSION.clinicTriage, PERMISSION.clinicTriageReview],
+      },
+      {
+        id: "studies",
+        name: "Estudios",
+        icon: FileChartColumn,
+        opens: "studies",
+        permission: [PERMISSION.clinicStudy, PERMISSION.clinicSupervise],
+      },
+    ],
   },
   {
     // Of a centre for its direction, and of the installation for whoever runs it: nobody is both.
