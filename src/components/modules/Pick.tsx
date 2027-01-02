@@ -1,16 +1,28 @@
-import { Check, ChevronDown, Plus, X } from "lucide-react";
+import { Check, ChevronDown, Plus, Search, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { t } from "@/app/i18n";
 import { usePlacement } from "@/components/ui/use-placement";
 import { foldText } from "@/domain/search-text";
 import { INPUT, Labeled } from "./fields";
+import { FindWindow } from "./FindWindow";
+import type { Column } from "./use-columns";
 
 export type Choice = { id: string; name: string; hint?: string };
+/** With more than these, they may be looked for in a window too. */
+const FEW = 10;
+/** What is looked for in the server comes until these. */
+const MOST = 100;
+const COLUMNS: Column<Choice>[] = [{ id: "name", name: "Nombre", cell: (one) => one.name }];
+const HINTED: Column<Choice>[] = [
+  ...COLUMNS,
+  { id: "hint", name: "Detalle", cell: (one) => one.hint ?? "" },
+];
 
 /**
  * One of a list, found by writing part of it. Whoever may make another does so right there, and it
- * is chosen: what was being written in the form stays. Escape closes only the list.
+ * is chosen: what was being written in the form stays. Escape closes only the list. When there are
+ * many, F2 or the last line looks for it in a window over the form.
  */
 export function Pick({
   label,
@@ -52,11 +64,14 @@ export function Pick({
   const [failed, setFailed] = useState("");
   /** Enter was pressed before there was anything to choose from. */
   const [waits, setWaits] = useState(false);
+  /** What is written in the window, while it is open. */
+  const [finding, setFinding] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const list = useId();
   const style = usePlacement(() => box.current, panel, open, 320);
+  const many = Boolean(onSearch) || (choices?.length ?? 0) > FEW;
   const chosen = choices?.find((one) => one.id === value);
   const wanted = foldText(text.trim());
   const shown = (choices ?? []).filter(
@@ -100,6 +115,11 @@ export function Pick({
     setWaits(false);
     setText("");
   };
+  const find = () => {
+    if (!open) onSearch?.("");
+    setFinding(open ? text : "");
+    shut();
+  };
   const choose = (id: string) => {
     onChange(id);
     shut();
@@ -141,6 +161,9 @@ export function Pick({
       event.stopPropagation();
       event.nativeEvent.stopImmediatePropagation();
       shut();
+    } else if (event.key === "F2" && many) {
+      event.preventDefault();
+      find();
     } else if (event.key === "Tab") shut();
   };
   return (
@@ -247,12 +270,102 @@ export function Pick({
                       {choices ? (empty ?? t("No hay ninguno.")) : t("Cargando…")}
                     </p>
                   )}
+                  {many ? (
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={find}
+                      className="sticky -bottom-1 -mx-1 -mb-1 flex min-h-11 w-[calc(100%+0.5rem)] items-center gap-2 border-t border-line bg-surface px-4 py-1.5 text-left text-accent hover:bg-elevated"
+                    >
+                      <Search className="size-4 shrink-0" aria-hidden="true" />
+                      {t("Buscar en una ventana")}
+                    </button>
+                  ) : null}
                 </div>,
                 document.body,
               )
             : null}
+          {finding === null ? null : (
+            <Finding
+              label={label}
+              choices={choices}
+              query={finding}
+              searched={Boolean(onSearch)}
+              empty={empty}
+              onQuery={(next) => {
+                setFinding(next);
+                onSearch?.(next);
+              }}
+              onChoose={(id) => {
+                setFinding(null);
+                choose(id);
+              }}
+              onClose={() => {
+                setFinding(null);
+                onSearch?.("");
+              }}
+            />
+          )}
         </div>
       )}
     </Labeled>
+  );
+}
+
+/** All of them in a window, with what tells one from another beside it. */
+function Finding({
+  label,
+  choices,
+  query,
+  searched,
+  empty,
+  onQuery,
+  onChoose,
+  onClose,
+}: {
+  label: string;
+  choices: readonly Choice[] | null;
+  query: string;
+  /** They come already looked for. */
+  searched: boolean;
+  empty?: string;
+  onQuery: (query: string) => void;
+  onChoose: (id: string) => void;
+  onClose: () => void;
+}) {
+  const wanted = foldText(query.trim());
+  const shown =
+    choices?.filter(
+      (one) => searched || foldText(`${one.name} ${one.hint ?? ""}`).includes(wanted),
+    ) ?? null;
+  return (
+    <FindWindow
+      name="pick-window"
+      title={label}
+      placeholder={t("Buscar…")}
+      query={query}
+      onQuery={onQuery}
+      columns={shown?.some(({ hint }) => hint) ? HINTED : COLUMNS}
+      rows={shown}
+      keyOf={({ id }) => id}
+      nameOf={({ name }) => name}
+      note={
+        searched && (shown?.length ?? 0) >= MOST ? (
+          <p className="text-sm text-muted">
+            {t("Hay más de {0}: escribe más para encontrarlo.", { 0: MOST })}
+          </p>
+        ) : null
+      }
+      instead={
+        shown && !shown.length ? (
+          <p role="status" className="p-4 text-sm text-muted">
+            {empty ?? t("No hay ninguno.")}
+          </p>
+        ) : undefined
+      }
+      onChoose={({ id }) => onChoose(id)}
+      onClose={onClose}
+    />
   );
 }

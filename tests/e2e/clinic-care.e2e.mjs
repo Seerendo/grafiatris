@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { after, before, describe, test } from "node:test";
-import { card, launch, member, partsOn, query, signIn, until } from "./harness.mjs";
+import { findIn, card, launch, member, partsOn, query, signIn, until } from "./harness.mjs";
 
 describe("clinic care", { timeout: 300_000 }, () => {
   const mark = Date.now().toString(36);
@@ -316,7 +316,7 @@ describe("clinic care", { timeout: 300_000 }, () => {
   test("without an appointment, and on narrow windows", async () => {
     await section("Atención médica");
     await button("Atender sin cita").first().click();
-    await tab().locator('[data-ui="clinic-finder"] button').filter({ hasText: "Elsa" }).click();
+    await findIn(page, "Elsa");
     await form().getByText("Alergias: Polen inventado").waitFor();
     for (const [width, height] of [
       [360, 740],
@@ -342,11 +342,12 @@ describe("clinic care", { timeout: 300_000 }, () => {
     await only.setViewportSize({ width: 1536, height: 816 });
     const seen = only.locator('[data-ui="module-tab"]:visible');
     const at = (name) => only.getByRole("tab", { name, exact: true });
+    const finder = only.getByRole("dialog", { name: "Buscar paciente" });
     const begin = async (name) => {
       await seen.getByRole("button", { name: "Atender sin cita" }).first().click();
-      await seen.getByPlaceholder("Buscar paciente").fill(name);
-      await seen.getByText("Ningún paciente coincide con la búsqueda.").waitFor();
-      await seen.getByRole("button", { name: "Nuevo paciente" }).click();
+      await finder.getByPlaceholder("Buscar paciente").fill(name);
+      await finder.getByText("Ningún paciente coincide con la búsqueda.").waitFor();
+      await finder.getByRole("button", { name: "Nuevo paciente" }).click();
     };
     await only
       .locator('[data-ui="clinic-tree"]')
@@ -357,7 +358,10 @@ describe("clinic care", { timeout: 300_000 }, () => {
     const box = seen.locator('[data-ui="clinic-patient-form"]');
     // Going back leaves the search as it was.
     await box.getByRole("button", { name: "Volver" }).click();
-    assert.equal(await seen.getByPlaceholder("Buscar paciente").inputValue(), "Nadie Todavía");
+    await seen.locator('[data-ui="clinic-find"]').click();
+    assert.equal(await finder.getByPlaceholder("Buscar paciente").inputValue(), "Nadie Todavía");
+    await only.keyboard.press("Escape");
+    await finder.waitFor({ state: "detached" });
     assert.equal(await at("Nuevo paciente").count(), 0);
     await seen.getByRole("button", { name: "Nuevo paciente" }).click();
     await box.getByLabel("Nombres").fill("Nadie");

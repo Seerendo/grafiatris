@@ -330,6 +330,11 @@ export const en: Record<string, string> = {
   "Nadie puede ser antepasado de sí mismo: revisa la familia.":
     "Nobody can be above themselves: check the family.",
   Elegir: "Choose",
+  "Elige uno de la lista.": "Choose one of the list.",
+  "Buscar en una ventana": "Search in a window",
+  Detalle: "Detail",
+  "Hay más de {0}: escribe más para encontrarlo.":
+    "There are more than {0}: write more to find it.",
   Paciente: "Patient",
   "Ver ficha": "Open record",
   Menú: "Menu",

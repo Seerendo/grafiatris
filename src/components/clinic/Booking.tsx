@@ -12,7 +12,7 @@ import { CLASH_NAMES, type Appointment, type Clash, type Slot } from "@/domain/c
 import { uuid } from "@/lib/uuid";
 import { saveClinicAppointment } from "@/server/clinic-appointments.functions";
 import type { InTab } from "./ClinicScreen";
-import { Chosen, Finder } from "./Finder";
+import { PatientField } from "./Finder";
 import { Facts } from "./parts";
 import { Slots } from "./Slots";
 import { nameOf, today } from "./text";
@@ -51,7 +51,6 @@ export function Booking({
   const given = appointment?.patient ?? known ?? null;
   const [step, setStep] = useState(given ? 1 : 0);
   const [patient, setPatient] = useState<Patient | null>(given);
-  const [query, setQuery] = useState("");
   const [had] = useState(() => {
     const day = appointment ? dayAt(appointment.start) : first;
     return {
@@ -227,28 +226,19 @@ export function Booking({
             </ol>
             {step === 0 ? (
               <Part title={t("Paciente")}>
-                {patient ? (
-                  <Chosen
-                    patient={patient}
-                    onOpen={() => onOpen(patient.id)}
-                    onChange={() => setPatient(null)}
-                  />
-                ) : (
-                  <>
-                    <Problem>{tried ? t("Elige un paciente.") : ""}</Problem>
-                    <Finder
-                      orgId={orgId}
-                      seen={seen}
-                      query={query}
-                      onQuery={setQuery}
-                      onChoose={(one) => {
-                        setPatient(one);
-                        to(1);
-                      }}
-                      onNew={() => registering.begin()}
-                    />
-                  </>
-                )}
+                <Problem>{tried && !patient ? t("Elige un paciente.") : ""}</Problem>
+                <PatientField
+                  orgId={orgId}
+                  seen={seen}
+                  patient={patient}
+                  starts
+                  onOpen={onOpen}
+                  onChoose={(one) => {
+                    setPatient(one);
+                    to(1);
+                  }}
+                  onNew={() => registering.begin()}
+                />
               </Part>
             ) : step === 1 ? (
               <>

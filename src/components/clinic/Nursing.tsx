@@ -25,7 +25,7 @@ import {
 } from "@/server/clinic-nursing.functions";
 import { APPOINTMENT_COLUMNS } from "./appointment-columns";
 import type { InTab } from "./ClinicScreen";
-import { Finder } from "./Finder";
+import { PatientField } from "./Finder";
 import { NursingForm } from "./NursingForm";
 import { Empty, NoMatch } from "./parts";
 import { nursingPlace } from "./sections";
@@ -287,7 +287,6 @@ function WithoutAppointment({
   onBack: () => void;
   onChoose: (patient: Patient, reason: NursingReason) => void;
 }) {
-  const [query, setQuery] = useState("");
   const [reason, setReason] = useState<NursingReason>("procedure");
   const { error, begin } = useNewPatient(onRegister, (patient) => onChoose(patient, reason));
   return (
@@ -310,11 +309,10 @@ function WithoutAppointment({
         />
       </Part>
       <Part title={t("Paciente")}>
-        <Finder
+        <PatientField
           orgId={orgId}
           seen={seen}
-          query={query}
-          onQuery={setQuery}
+          patient={null}
           onChoose={(patient) => onChoose(patient, reason)}
           onNew={begin}
         />

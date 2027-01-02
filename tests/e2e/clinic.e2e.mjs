@@ -6,7 +6,7 @@
  */
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { base, card, launch, member, partsOn, query, signIn, until } from "./harness.mjs";
+import { findIn, base, card, launch, member, partsOn, query, signIn, until } from "./harness.mjs";
 
 describe("clinic", { timeout: 300_000 }, () => {
   const mark = Date.now().toString(36);
@@ -150,9 +150,10 @@ describe("clinic", { timeout: 300_000 }, () => {
     await box.getByLabel("Primer apellido").fill("Inventada");
     await pane(box, "Familia");
     await box.getByRole("button", { name: "Madre", exact: true }).click();
-    const choose = tab(page).locator('[data-ui="clinic-choose-person"]:visible');
+    const choose = page.getByRole("dialog");
     await choose.getByRole("button", { name: "Nueva persona" }).first().click();
     // It takes the place of the form, with what is known of her.
+    await choose.waitFor({ state: "detached" });
     assert.equal(await box.getByLabel("Nombres").inputValue(), "");
     assert.equal(await box.getByLabel("Sexo").first().inputValue(), "female");
     await box.getByLabel("Nombres").fill("Marta Ficticia");
@@ -178,7 +179,7 @@ describe("clinic", { timeout: 300_000 }, () => {
     await box.getByLabel("Número").fill(card("elsa"));
     await box.getByRole("button", { name: "Elegir una persona" }).click();
     await choose.getByPlaceholder("Buscar persona").fill("elsa");
-    await choose.locator('[data-ui="clinic-finder"] li button').first().click();
+    await findIn(page, "Elsa Ficticia");
     await until(
       async () => (await box.getByLabel("Nombres").inputValue()) === "Elsa Ficticia",
       "filled in",

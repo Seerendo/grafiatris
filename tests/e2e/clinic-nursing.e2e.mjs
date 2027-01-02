@@ -7,7 +7,7 @@
  */
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { card, launch, member, partsOn, query, signIn, until } from "./harness.mjs";
+import { findIn, card, launch, member, partsOn, query, signIn, until } from "./harness.mjs";
 
 describe("clinic nursing", { timeout: 300_000 }, () => {
   const mark = Date.now().toString(36);
@@ -238,7 +238,8 @@ describe("clinic nursing", { timeout: 300_000 }, () => {
     await button("Atender sin cita").first().click();
     await pick(tab(), "Motivo de la atención", "Entrega de anticonceptivos");
     await shot("without");
-    await tab().locator('[data-ui="clinic-finder"] button').filter({ hasText: "Elsa" }).click();
+    await tab().locator('[data-ui="clinic-find"]').click();
+    await findIn(page, "Elsa");
     await form().waitFor();
     // What was said of them the other time is in sight.
     await form().getByText("Tipo de sangre: O+").waitFor();
@@ -252,7 +253,8 @@ describe("clinic nursing", { timeout: 300_000 }, () => {
     // The next one follows it, and says it is soon.
     await button("Atender sin cita").first().click();
     await pick(tab(), "Motivo de la atención", "Entrega de anticonceptivos");
-    await tab().locator('[data-ui="clinic-finder"] button').filter({ hasText: "Elsa" }).click();
+    await tab().locator('[data-ui="clinic-find"]').click();
+    await findIn(page, "Elsa");
     await pick(form(), "Método", "Inyectable");
     await form().getByText("No han pasado 30 días desde la última entrega.").waitFor();
     assert.equal(await form().getByRole("combobox", { name: "N.º de entrega" }).inputValue(), "2");
@@ -294,9 +296,11 @@ describe("clinic nursing", { timeout: 300_000 }, () => {
       .locator('[data-ui="pick"]')
       .getByRole("option", { name: "Entrega de anticonceptivos" })
       .click();
-    await seen.getByPlaceholder("Buscar paciente").fill("Nadie Todavía");
-    await seen.getByText("Ningún paciente coincide con la búsqueda.").waitFor();
-    await seen.getByRole("button", { name: "Nuevo paciente" }).click();
+    await seen.locator('[data-ui="clinic-find"]').click();
+    const finder = only.getByRole("dialog", { name: "Buscar paciente" });
+    await finder.getByPlaceholder("Buscar paciente").fill("Nadie Todavía");
+    await finder.getByText("Ningún paciente coincide con la búsqueda.").waitFor();
+    await finder.getByRole("button", { name: "Nuevo paciente" }).click();
     const box = seen.locator('[data-ui="clinic-patient-form"]');
     await box.getByLabel("Nombres").fill("Nadie");
     await box.getByLabel("Primer apellido").fill("Todavía");

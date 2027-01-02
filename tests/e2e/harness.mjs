@@ -65,6 +65,13 @@ export async function member(prefix, org, roles = []) {
 }
 
 /** The parts that are on, and no other. */
+/** Somebody found in the window of a page that looks for them, and taken. */
+export async function findIn(page, name) {
+  const found = page.getByRole("dialog").locator('[data-ui="clinic-finder"] tbody tr');
+  await found.filter({ hasText: name }).first().dblclick();
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+}
+
 export const partsOn = (...parts) => query("update app_part set enabled = id = any($1)", [parts]);
 
 export async function enter(page, login, password = PASSWORD) {

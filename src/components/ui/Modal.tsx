@@ -20,6 +20,7 @@ export function Modal({
   keepOpen = false,
   dirty,
   tall = false,
+  fills = false,
   footer,
   closable = false,
   onEscape,
@@ -34,6 +35,8 @@ export function Modal({
   dirty?: boolean;
   /** As high as the window lets it, for what fills it: a drawing. */
   tall?: boolean;
+  /** What is inside takes the height there is and scrolls by itself: a table. */
+  fills?: boolean;
   /** What stays in sight while the rest scrolls. */
   footer?: ReactNode;
   /** With its own button to close it, for one without actions: it stays in sight. */
@@ -85,7 +88,7 @@ export function Modal({
           onClick={onClose}
           aria-label={t("Cerrar")}
           title={t("Cerrar")}
-          className="sticky top-0 z-20 float-right -mt-2 -mr-2 ml-2 grid size-11 place-items-center rounded-md bg-surface text-muted hover:bg-elevated hover:text-fg"
+          className={`${fills ? "absolute top-2 right-2 short:top-0" : "sticky top-0 float-right -mt-2 -mr-2 ml-2"} z-20 grid size-11 place-items-center rounded-md bg-surface text-muted hover:bg-elevated hover:text-fg`}
         >
           <X aria-hidden="true" className="size-4" />
         </button>
@@ -93,11 +96,11 @@ export function Modal({
       {/* A file name may be one long word: it breaks anywhere, instead of widening the dialog. */}
       <h2
         title={title}
-        className="line-clamp-3 font-serif text-2xl [overflow-wrap:anywhere] short:line-clamp-1 short:text-lg"
+        className={`line-clamp-3 font-serif text-2xl [overflow-wrap:anywhere] short:line-clamp-1 short:text-lg ${fills ? "shrink-0 pr-12" : ""}`}
       >
         {title}
       </h2>
-      <div className="mt-3 short:mt-1">{children}</div>
+      <div className={`mt-3 short:mt-1 ${fills ? "min-h-0 flex-1" : ""}`}>{children}</div>
     </>
   );
   const dialog = (
@@ -116,7 +119,7 @@ export function Modal({
         onMouseDown={(event) => event.stopPropagation()}
         onInput={touch}
         onChange={touch}
-        className={`${tall ? "h-[calc(100dvh-2rem)] short:h-[calc(100dvh-1rem)]" : "max-h-[85vh]"} w-full break-words rounded-lg border border-line bg-surface shadow-2xl outline-none ${footer ? "flex flex-col overflow-hidden" : "overflow-y-auto p-4"} ${wide === "full" ? "max-w-[100rem]" : wide ? "max-w-4xl" : "max-w-md"}`}
+        className={`${tall ? "h-[calc(100dvh-2rem)] short:h-[calc(100dvh-1rem)]" : fills ? "h-[min(44rem,calc(100dvh-2rem))] short:h-[calc(100dvh-1rem)]" : "max-h-[85vh]"} w-full break-words rounded-lg border border-line bg-surface shadow-2xl outline-none ${footer ? "flex flex-col overflow-hidden" : fills ? "relative flex flex-col overflow-hidden p-4 short:p-2" : "overflow-y-auto p-4"} ${wide === "full" ? "max-w-[100rem]" : wide ? "max-w-4xl" : "max-w-md"}`}
       >
         {footer ? (
           <>

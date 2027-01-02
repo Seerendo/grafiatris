@@ -77,7 +77,7 @@ import type { Emergency, May } from "@/server/clinic/emergency";
 import type { InTab } from "./ClinicScreen";
 import { calledOf, lasting, levelText, ticketOf } from "./emergency-text";
 import { LevelTag } from "./EmergencyParts";
-import { Chosen, Finder } from "./Finder";
+import { PatientField } from "./Finder";
 import { momentOf, timeOf } from "./nursing-draft";
 import { dayAt } from "./when";
 import { useNewPatient } from "./use-new-patient";
@@ -174,7 +174,6 @@ export function ArriveForm({
     patient: null as Patient | null,
   }));
   const [draft, setDraft] = useState(first);
-  const [query, setQuery] = useState("");
   const [tried, setTried] = useState(false);
   const set = (change: Partial<typeof draft>) => setDraft((had) => ({ ...had, ...change }));
   const fresh = useNewPatient(onRegister, (patient) => set({ patient }));
@@ -240,21 +239,17 @@ export function ArriveForm({
         </div>
       </Part>
       <Part title={t("Quién es")}>
-        {patient ? (
-          <Chosen patient={patient} onChange={() => set({ patient: null })} />
-        ) : (
-          <>
-            <p className="text-sm text-muted">{t("Si no se sabe, déjalo para después.")}</p>
-            <Finder
-              orgId={orgId}
-              seen={seen}
-              query={query}
-              onQuery={setQuery}
-              onChoose={(one) => set({ patient: one })}
-              onNew={fresh.begin}
-            />
-          </>
+        {patient ? null : (
+          <p className="text-sm text-muted">{t("Si no se sabe, déjalo para después.")}</p>
         )}
+        <PatientField
+          orgId={orgId}
+          seen={seen}
+          patient={patient}
+          onChoose={(one) => set({ patient: one })}
+          onClear={() => set({ patient: null })}
+          onNew={fresh.begin}
+        />
       </Part>
     </FormPage>
   );
@@ -311,7 +306,6 @@ export function IdentifyForm({
   onSaved,
 }: Of & Pick<InTab, "orgId" | "seen" | "onRegister">) {
   const { id, version } = emergency;
-  const [query, setQuery] = useState("");
   const [patient, setPatient] = useState<Patient | null>(null);
   const fresh = useNewPatient(onRegister, setPatient);
   const { busy, error, send } = useSending(onSaved);
@@ -336,18 +330,14 @@ export function IdentifyForm({
       }
     >
       <Part title={t("Paciente")}>
-        {patient ? (
-          <Chosen patient={patient} onChange={() => setPatient(null)} />
-        ) : (
-          <Finder
-            orgId={orgId}
-            seen={seen}
-            query={query}
-            onQuery={setQuery}
-            onChoose={setPatient}
-            onNew={fresh.begin}
-          />
-        )}
+        <PatientField
+          orgId={orgId}
+          seen={seen}
+          patient={patient}
+          starts
+          onChoose={setPatient}
+          onNew={fresh.begin}
+        />
       </Part>
     </FormPage>
   );

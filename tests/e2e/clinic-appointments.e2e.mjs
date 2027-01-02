@@ -7,7 +7,7 @@
  */
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { card, launch, member, partsOn, query, signIn, until } from "./harness.mjs";
+import { findIn, card, launch, member, partsOn, query, signIn, until } from "./harness.mjs";
 
 const LONG =
   "Especialidad inventada con un nombre muy largo que no cabe en ninguna columna estrecha";
@@ -36,7 +36,7 @@ describe("clinic appointments", { timeout: 400_000 }, () => {
   const booking = () => page.locator('[data-ui="clinic-booking"]:visible');
   /** Whom it is for; the focus goes to the next step, and what is written before that is lost. */
   const choose = async (name) => {
-    await booking().locator('[data-ui="clinic-finder"] button').filter({ hasText: name }).click();
+    await findIn(page, name);
     await until(
       () =>
         booking().evaluate((one) => {
@@ -287,9 +287,10 @@ describe("clinic appointments", { timeout: 400_000 }, () => {
   test("an appointment in three steps, with everything made on the way", async () => {
     await section("Citas");
     await button("Nueva cita").first().click();
-    await booking().getByPlaceholder("Buscar paciente").fill("Elsa Ficticia");
-    await booking().getByText("Ningún paciente coincide con la búsqueda.").waitFor();
-    await button("Nuevo paciente", booking()).click();
+    const finder = page.getByRole("dialog", { name: "Buscar paciente" });
+    await finder.getByPlaceholder("Buscar paciente").fill("Elsa Ficticia");
+    await finder.getByText("Ningún paciente coincide con la búsqueda.").waitFor();
+    await button("Nuevo paciente", finder).click();
     const form = page.locator('[data-ui="clinic-patient-form"]:visible');
     assert.equal(await form.getByLabel("Nombres").inputValue(), "");
     await form.getByLabel("Nombres").fill("Elsa");

@@ -28,7 +28,7 @@ import { CareForm, type FromEmergency } from "./CareForm";
 import { AllergyStrip, BackgroundList } from "./CareParts";
 import { CareTable, EmergencyTable, measuredIn } from "./CareTable";
 import type { InTab } from "./ClinicScreen";
-import { Finder } from "./Finder";
+import { PatientField } from "./Finder";
 import { ExportRecord } from "./ExportRecord";
 import { Foreigns } from "./Foreigns";
 import { Empty, NoMatch } from "./parts";
@@ -359,16 +359,15 @@ function Choose({
   onBack: () => void;
   onChoose: (patient: Patient) => void;
 }) {
-  const [query, setQuery] = useState("");
   const { error, begin } = useNewPatient(onRegister, onChoose);
   return (
     <FormPage name="clinic-care-choose" title={t("Atender sin cita")} onBack={onBack} error={error}>
       <Part title={t("Paciente")}>
-        <Finder
+        <PatientField
           orgId={orgId}
           seen={seen}
-          query={query}
-          onQuery={setQuery}
+          patient={null}
+          starts
           onChoose={onChoose}
           onNew={begin}
         />

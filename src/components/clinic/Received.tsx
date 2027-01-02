@@ -15,7 +15,7 @@ import { receivedLink, receivedList, receivedRefuse } from "@/server/clinic-exch
 import type { Received as One } from "@/server/clinic/foreign";
 import { Alike } from "./Alike";
 import type { InTab } from "./ClinicScreen";
-import { Chosen, Finder } from "./Finder";
+import { Chosen, PatientField } from "./Finder";
 import { dayOf, doubtText, nameOf } from "./text";
 
 const calledOf = ({ who }: One) =>
@@ -111,7 +111,6 @@ function OneReceived({
   onBack,
   onDone,
 }: InTab & { one: One; onBack: () => void; onDone: () => void }) {
-  const [query, setQuery] = useState("");
   const [note, setNote] = useState("");
   const [doubt, setDoubt] = useState<{ patient: Patient; text: string } | null>(null);
   const doing = useDoing(async () => {});
@@ -178,11 +177,10 @@ function OneReceived({
         <p className="text-sm text-muted">
           {t("Si todavía no está registrado, regístralo primero en Pacientes.")}
         </p>
-        <Finder
+        <PatientField
           orgId={orgId}
           seen={seen}
-          query={query}
-          onQuery={setQuery}
+          patient={null}
           onChoose={(patient) => void link(patient, false)}
         />
       </Part>

@@ -19,11 +19,17 @@ export function usePatients(
   },
   seen: number,
 ) {
-  const [found, setFound] = useState<{ patients: Patient[]; more: boolean } | null>(null);
+  const [found, setFound] = useState<{
+    patients: Patient[];
+    more: boolean;
+    /** What they were asked for with. */
+    of: string;
+  } | null>(null);
   const [failed, setFailed] = useState(false);
   const [again, setAgain] = useState(0);
   const turn = useRef(0);
   const asked = useRef(query);
+  const asking = JSON.stringify([orgId, query, order, page, people]);
   useEffect(() => {
     const mine = ++turn.current;
     // While somebody writes, only the last one is asked for.
@@ -36,11 +42,16 @@ export function usePatients(
           .then((answer) => {
             if (mine !== turn.current) return;
             setFailed(!answer?.ok);
-            if (answer?.ok) setFound(answer);
+            if (answer?.ok) setFound({ ...answer, of: asking });
           }),
       written && query ? 300 : 0,
     );
     return () => clearTimeout(wait);
-  }, [orgId, query, order, page, people, seen, again]);
-  return { found, failed, retry: () => setAgain((count) => count + 1) };
+  }, [orgId, query, order, page, people, asking, seen, again]);
+  return {
+    found,
+    late: found !== null && found.of !== asking,
+    failed,
+    retry: () => setAgain((count) => count + 1),
+  };
 }

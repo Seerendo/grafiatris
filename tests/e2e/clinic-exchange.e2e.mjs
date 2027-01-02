@@ -6,7 +6,7 @@
  */
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { base, card, launch, member, partsOn, query, signIn } from "./harness.mjs";
+import { findIn, base, card, launch, member, partsOn, query, signIn } from "./harness.mjs";
 
 const PHONE = { width: 375, height: 740 };
 const DESK = { width: 1280, height: 860 };
@@ -190,8 +190,8 @@ describe("other systems", { timeout: 300_000 }, () => {
   test("a physician reads it apart, and brings another file", async () => {
     await section(dora, "Atención médica");
     await button(dora, "Atender sin cita").first().click();
-    await tab(dora).getByPlaceholder("Buscar paciente").fill("Elsa Repetida");
-    await tab(dora).locator('[data-ui="clinic-finder"] button').first().click();
+    await dora.getByRole("dialog").getByPlaceholder("Buscar paciente").fill("Elsa Repetida");
+    await findIn(dora, "Elsa Repetida");
     await shot(dora, "why");
     await button(dora, "Ver la historia").click();
     // While attending it is only read.

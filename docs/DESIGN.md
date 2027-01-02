@@ -46,6 +46,19 @@ One tree, in four branches. Each person sees only the lines their roles open, an
 | **Administración** | Who works and what they did: Equipo, Roles, Actividad, Conexiones; and for whoever runs the installation, Cuentas, Centros, Partes, Actividad                            |
 | **Configuración**  | How the centre works: Catálogos, Ajustes de emergencia                                                                                                                   |
 
+### Choosing one of many
+
+A form never unfolds a list of what may be chosen: with hundreds of patients it would push down all that is under it. It has one line, and
+what is looked for opens in a window over it ([FindWindow.tsx](../src/components/modules/FindWindow.tsx)), as in Tryton:
+
+- **Patients and persons** ([Finder.tsx](../src/components/clinic/Finder.tsx)): in appointments, nursing, medical care, emergency, what other
+  systems sent, and the family. By name, document or number, 50 at a time and with pages. Whoever is not there is registered from it.
+- **Any other list** is a field that is written in, whose few lines float under it. With more than ten, its last line or **F2** opens the window.
+- A click looks at one; a double click, Enter or **Elegir** takes it. Escape closes the window and leaves the form as it was.
+
+**A new module uses these two**, `PatientField` and `Pick`, and no list of its own. `clinic-many.e2e.mjs` tries it with 400 patients. Since
+the patients are only read when the window opens, a form that does not need them no longer writes that they were seen.
+
 ### How a centre goes
 
 **Estadísticas → Panel general** ([overview.ts](../src/server/clinic/overview.ts)) is the first thing the direction sees. It counts, in one

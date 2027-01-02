@@ -100,7 +100,7 @@ describe("clinic emergency", { timeout: 300_000 }, () => {
     await rows(nora).first().dblclick();
     await tab(nora).getByText("repite el triaje").waitFor();
     await button(nora, "Decir quién es").click();
-    await button(nora, "Nuevo paciente").click();
+    await nora.getByRole("dialog").getByRole("button", { name: "Nuevo paciente" }).click();
     const form = nora.locator('[data-ui="clinic-patient-form"]:visible');
     await form.getByLabel("Nombres").fill("Elsa");
     await form.getByLabel("Primer apellido").fill("Ficticia");

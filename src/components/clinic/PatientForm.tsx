@@ -200,12 +200,14 @@ export function NewPatient({
           orgId={orgId}
           title={t("Elegir una persona")}
           makes={false}
+          making={false}
+          onMaking={() => undefined}
           onBack={() => setFinding(null)}
           onChosen={(found) => take(found, finding)}
           onTell={onTell}
         />
       ) : null}
-      <div className={finding ? "hidden" : "h-full"}>
+      <div className="h-full">
         <PatientEditor
           key={taken?.patient.id ?? ""}
           orgId={orgId}
@@ -302,6 +304,8 @@ export function PatientEditor({
   if (!seen.includes(pane)) setSeen([...seen, pane]);
   /** Who of the family is being looked for, in the place of the form. */
   const [looking, setLooking] = useState<PatientField | null>(null);
+  /** Registering whoever is looked for and is not there. */
+  const [making, setMaking] = useState(false);
   const [lookingDirty, setLookingDirty] = useState(false);
   const tellLooking = useCallback(({ dirty }: { dirty: boolean }) => setLookingDirty(dirty), []);
   const [relatives, setRelatives] = useState(kin);
@@ -488,6 +492,8 @@ export function PatientEditor({
           orgId={orgId}
           title={t(looking.label)}
           except={id}
+          making={making}
+          onMaking={setMaking}
           start={
             looking.key === "father"
               ? { sex: "male" }
@@ -504,10 +510,11 @@ export function PatientEditor({
             ]);
             set({ more: { ...data.more, [looking.key]: one.id } });
             setLooking(null);
+            setMaking(false);
           }}
         />
       ) : null}
-      <div className={looking ? "hidden" : "h-full"}>{form}</div>
+      <div className={looking && making ? "hidden" : "h-full"}>{form}</div>
     </>
   );
 }
