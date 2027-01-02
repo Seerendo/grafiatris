@@ -197,3 +197,14 @@ export async function codesIn(
   if (!once.length) throw new CodesFileError("Ese archivo no es de esa lista.");
   return once;
 }
+
+/** The first table of a file that has something written. */
+export async function tableIn(file: {
+  name: string;
+  data: Uint8Array<ArrayBuffer>;
+}): Promise<Rows> {
+  const tables = await tablesIn({ name: file.name, read: async () => file.data });
+  const found = tables.find((rows) => rows.length);
+  if (!found) throw new CodesFileError("No se pudo leer ese archivo.");
+  return found;
+}

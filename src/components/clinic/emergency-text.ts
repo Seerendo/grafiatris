@@ -5,6 +5,8 @@ import {
   dueAt,
   LEVEL_COLORS,
   LEVEL_NAMES,
+  LONGEST_STAY,
+  stayUntil,
   type Level,
   type Scale,
   type Waits,
@@ -45,6 +47,15 @@ export const clockOf = (one: Waits, scale: Scale, now: number) => {
     /** They waited so long that they are to be looked at again. */
     again: again !== null && now >= again,
   };
+};
+/** How long they have been where they are, once it is more than they may. */
+export const stayText = (one: Emergency, scale: Scale, now: number): string => {
+  const until = stayUntil(one, scale);
+  if (until === null || now < until) return "";
+  if (one.observedAt === null)
+    return t("Más de {0} en atención", { 0: lasting(scale.boxes * 60_000) });
+  const most = now - one.observedAt >= LONGEST_STAY * 60_000 ? LONGEST_STAY : scale.observation;
+  return t("Más de {0} en observación", { 0: lasting(most * 60_000) });
 };
 /** What time it is, while it is in sight; never before what it is said of was read. */
 export function useNow(active: boolean, read: unknown): number {

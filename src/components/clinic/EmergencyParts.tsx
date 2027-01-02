@@ -37,14 +37,21 @@ export function TriageFacts({ of }: { of: Triage }) {
     <div data-ui="clinic-triage-done" className="space-y-3">
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
         <LevelTag level={level} />
-        <span className="text-muted">
-          {moment(at)} · {actor}
-        </span>
+        <span className="text-muted">{[moment(at), actor].filter(Boolean).join(" · ")}</span>
       </p>
       <Facts
         of={[
           [t("Motivo"), data.reason],
-          [t("Por qué este nivel"), data.why],
+          ...(data.condition
+            ? ([
+                [
+                  t("Condición"),
+                  [data.condition.group, data.condition.text].filter(Boolean).join(": "),
+                ],
+                [t("Nivel de la condición"), levelText(data.condition.level)],
+              ] as const)
+            : []),
+          ...(data.why || !data.condition ? ([[t("Por qué este nivel"), data.why]] as const) : []),
           [t("Vía aérea"), t(AIRWAY_NAMES[data.airway])],
           [t("Respiración"), t(BREATHING_NAMES[data.breathing])],
           [t("Circulación"), t(CIRCULATION_NAMES[data.circulation])],

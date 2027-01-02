@@ -18,6 +18,8 @@ export const PERMISSION = {
   clinicEmergency: "clinic.emergency",
   /** Within how long each level of triage is to be seen. */
   clinicTriage: "clinic.triage",
+  /** To look again at the triages of others, without knowing of whom they are. */
+  clinicTriageReview: "clinic.triage.review",
   /** To say whose is what another system sent: who they are, and not what it says. */
   clinicReceive: "clinic.receive",
   /** Which other systems come in. One makes it, and another lets it in. */
@@ -62,6 +64,7 @@ export const ROLES = {
       PERMISSION.clinicEnrol,
       PERMISSION.clinicNurse,
       PERMISSION.clinicEmergency,
+      PERMISSION.clinicTriageReview,
     ],
   },
   medicine: {
@@ -72,6 +75,7 @@ export const ROLES = {
       PERMISSION.clinicEnrol,
       PERMISSION.clinicPractise,
       PERMISSION.clinicEmergency,
+      PERMISSION.clinicTriageReview,
     ],
   },
   privacy: {

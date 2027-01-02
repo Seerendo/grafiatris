@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { t } from "@/app/i18n";
 import { ROW, TextArea, TextInput } from "@/components/modules/fields";
 import { FormPage } from "@/components/modules/FormPage";
@@ -28,6 +28,7 @@ import {
   leavingFaults,
   LEAVINGS,
   LEVELS,
+  needsWhy,
   PUPIL_NAMES,
   PUPILS,
   STATE_NAMES,
@@ -62,6 +63,7 @@ import {
   type TemperatureWay,
   type VitalId,
 } from "@/domain/clinic-nursing";
+import type { TriageList } from "@/domain/clinic-triage-list";
 import { uuid } from "@/lib/uuid";
 import {
   arriveAtEmergency,
@@ -69,10 +71,11 @@ import {
   identifyEmergency,
   leaveClinicEmergency,
   saveEmergencyTriage,
+  triageConditions,
 } from "@/server/clinic-emergency.functions";
 import type { Emergency, May } from "@/server/clinic/emergency";
 import type { InTab } from "./ClinicScreen";
-import { calledOf, lasting, ticketOf } from "./emergency-text";
+import { calledOf, lasting, levelText, ticketOf } from "./emergency-text";
 import { LevelTag } from "./EmergencyParts";
 import { Chosen, Finder } from "./Finder";
 import { momentOf, timeOf } from "./nursing-draft";
@@ -405,6 +408,9 @@ function Levels({
 type TriageDraft = {
   level: Level | null;
   reason: string;
+  /** Which one of the list, by its place there. */
+  condition: string;
+  area: string;
   why: string;
   airway: Airway | "";
   breathing: Breathing | "";
@@ -423,8 +429,9 @@ type TriageDraft = {
 const PARTS_OF = ["eyes", "verbal", "motor"] as const;
 
 /**
- * How urgent they are. Whoever looks at them chooses the level and says why; nothing that is
- * written here suggests one nor changes it.
+ * How urgent they are, said by whoever looks at them. Where the centre has a list, the condition that
+ * is chosen brings its level, which may be another if it is said why; nothing that is measured
+ * suggests one nor changes it.
  */
 export function TriageForm({
   emergency,
@@ -433,12 +440,30 @@ export function TriageForm({
   onBack,
   onSaved,
 }: Of & Pick<InTab, "onTell"> & { scale: Scale }) {
-  const { id, version, triages } = emergency;
+  const { id, orgId, version, triages } = emergency;
+  /** Undefined while it comes, and null where there is none. */
+  const [list, setList] = useState<TriageList | null>();
+  const [unread, setUnread] = useState("");
+  useEffect(() => {
+    let on = true;
+    void triageConditions({ data: { orgId } })
+      .catch(() => null)
+      .then((answer) => {
+        if (!on) return;
+        setList(answer?.ok ? answer.list : null);
+        setUnread(answer?.ok ? "" : t("No se pudo leer la lista de condiciones."));
+      });
+    return () => {
+      on = false;
+    };
+  }, [orgId]);
   const [triageId] = useState(() => uuid());
   const [takeId] = useState(() => uuid());
   const [first] = useState((): TriageDraft => ({
     level: null,
     reason: emergency.arrival.reason ?? "",
+    condition: "",
+    area: emergency.area,
     why: "",
     airway: "",
     breathing: "",
@@ -493,10 +518,12 @@ export function TriageForm({
         }
       : undefined;
   const refill = readNumber(draft.refill);
+  const condition = draft.condition ? list?.conditions[Number(draft.condition)] : undefined;
+  const explains = !draft.level || needsWhy(draft.level, condition);
   const wrong = {
     level: !draft.level,
     reason: !draft.reason.trim(),
-    why: !draft.why.trim(),
+    why: explains && !draft.why.trim(),
     airway: !draft.airway,
     breathing: !draft.breathing,
     circulation: !draft.circulation,
@@ -520,6 +547,11 @@ export function TriageForm({
           version,
           triageId,
           level: draft.level!,
+          ...(list && condition
+            ? { condition: { list: list.id, index: Number(draft.condition) } }
+            : {}),
+          // One that is no longer of the centre stays as it was.
+          ...(scale.areas.includes(draft.area) || !draft.area ? { area: draft.area } : {}),
           data: {
             reason: draft.reason,
             airway: draft.airway as Airway,
@@ -597,6 +629,27 @@ export function TriageForm({
           </div>
         </Part>
         <Part title={t("Nivel de urgencia")}>
+          {list ? (
+            <>
+              <Pick
+                label={t("Condición")}
+                none={t("Ninguna de la lista")}
+                choices={list.conditions.map((one, index) => ({
+                  id: String(index),
+                  name: [one.group, one.text].filter(Boolean).join(": "),
+                  hint: [levelText(one.level), one.note].filter(Boolean).join(" · "),
+                }))}
+                value={draft.condition}
+                onChange={(next) => {
+                  const one = next ? list.conditions[Number(next)] : undefined;
+                  set({ condition: next, ...(one ? { level: one.level } : {}) });
+                }}
+                hint={t("Están de la más urgente a la menos: elige la primera que se cumple.")}
+              />
+              {condition?.note ? <p className="text-sm text-muted">{condition.note}</p> : null}
+            </>
+          ) : null}
+          <Problem>{unread}</Problem>
           <Levels
             value={draft.level}
             scale={scale}
@@ -605,13 +658,22 @@ export function TriageForm({
           />
           <TextArea
             label={t("Por qué este nivel")}
-            required
+            required={explains}
             most={1_000}
             rows={2}
             value={draft.why}
             onChange={(why) => set({ why })}
             error={needed(wrong.why)}
           />
+          {scale.areas.length ? (
+            <Pick
+              label={t("Área a la que va")}
+              none={t("Sin decir")}
+              choices={scale.areas.map((area) => ({ id: area, name: area }))}
+              value={draft.area}
+              onChange={(area) => set({ area })}
+            />
+          ) : null}
         </Part>
         <Part title={t("Signos vitales")}>
           <div className={ROW}>

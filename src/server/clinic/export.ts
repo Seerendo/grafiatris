@@ -29,13 +29,15 @@ export async function exportRecord(
 
 export async function recordFile(
   sql: Sql,
-  { patient, background, records, nursing }: ClinicalRecord,
+  { patient, background, records, nursing, emergencies }: ClinicalRecord,
 ): Promise<{ file: string; gaps: FhirGaps }> {
   const { id: patientId } = patient;
   const [institution] = await sql<{ id: string; name: string }>`
     select o.id, o.name from clinic_patient p join app_org o on o.id = p.org_id
     where p.id = ${patientId}`;
-  const orgs = [...new Set([...records, ...nursing].map((one) => one.orgId))].join("\n");
+  const orgs = [...new Set([...records, ...nursing, ...emergencies].map((one) => one.orgId))].join(
+    "\n",
+  );
   const centres = await sql<
     Pick<FhirCentre, "id" | "name" | "healthCode" | "taxId"> & { details: string }
   >`
@@ -48,6 +50,9 @@ export async function recordFile(
         select id, org_id, actor_id from clinic_care where patient_id = ${patientId}
         union all
         select id, org_id, actor_id from clinic_nursing where patient_id = ${patientId}
+        union all
+        select t.id, e.org_id, t.actor_id from clinic_triage t
+          join clinic_emergency e on e.id = t.emergency_id where e.patient_id = ${patientId}
       ) a join clinic_catalog c on c.kind = 'professional' and c.org_id = a.org_id
         and c.details::json ->> 'accountId' = a.actor_id
       left join clinic_catalog s on s.kind = 'specialty' and s.org_id = c.org_id
@@ -99,6 +104,7 @@ export async function recordFile(
     background,
     records,
     nursing,
+    emergencies,
     institution: institution!,
     centres: centres.map(({ details, ...one }) => ({ ...one, ...centreDetails(details) })),
     professionals,

@@ -14,7 +14,7 @@ What is in place, what it protects from, and what it does not. Who may see what 
 
 **What is not sealed**, and whoever has the database can read: that a patient exists and the number of their record; with which centre, service and professional they had an appointment or an
 attention, when, and how it ended; what nursing attended them for; who is family of whom, by their ids; the log of accesses; the accounts; and the catalogues, with the card, the licence,
-the sex and the degree of the professionals. Of emergency: when they came, were triaged, seen and left, their number and level, and by whom.
+the sex and the degree of the professionals. Of emergency: when they came, were triaged, seen and left, their number, level and area, and by whom; and what level a [review](EMERGENCY.md#how-it-goes) would have given, without its note.
 
 ## Who opens it
 

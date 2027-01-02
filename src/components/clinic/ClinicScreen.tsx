@@ -25,6 +25,7 @@ import { Appointments } from "./Appointments";
 import { Care, CarePage, RecordPage } from "./Care";
 import { Catalogs } from "./Catalogs";
 import { Emergency, EmergencyPage } from "./Emergency";
+import { EmergencyQuality } from "./EmergencyQuality";
 import { Menu } from "./Menu";
 import { Empty } from "./parts";
 import { Nursing, NursingPage } from "./Nursing";
@@ -411,6 +412,7 @@ function TabBody({
     if (place.id === "care") return <Care key={rest.orgId} {...inside} />;
     if (place.id === "emergency") return <Emergency key={rest.orgId} {...inside} />;
     if (place.id === "triage") return <TriageTimes key={rest.orgId} {...inside} />;
+    if (place.id === "quality") return <EmergencyQuality key={rest.orgId} {...inside} />;
     if (place.id === "reasons") return <Reasons key={rest.orgId} {...inside} />;
     if (place.id === "studies") return <Studies key={rest.orgId} {...inside} />;
     if (place.id === "duplicates") return <Duplicates key={rest.orgId} {...inside} />;

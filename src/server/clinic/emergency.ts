@@ -5,6 +5,7 @@ import {
   byUrgency,
   FIRST_SCALE,
   leavingFaults,
+  needsWhy,
   scaleRight,
   triageRight,
   UNSEEN,
@@ -16,6 +17,7 @@ import {
   type Triage,
   type TriageData,
 } from "@/domain/clinic-emergency";
+import type { ChosenCondition, Condition } from "@/domain/clinic-triage-list";
 import { PERMISSION, type PermissionKey } from "@/domain/permissions";
 import type { Sql } from "@/lib/db";
 import { logActivity } from "@/server/audit";
@@ -54,6 +56,7 @@ type Row = Omit<PatientRow, "id" | "key" | "data" | "version"> & {
   careBy: string | null;
   careName: string | null;
   observedAt: unknown;
+  area: string | null;
   admittedBy: string;
   leftAt: unknown;
   leaving: string | null;
@@ -67,7 +70,7 @@ type Row = Omit<PatientRow, "id" | "key" | "data" | "version"> & {
 const LISTED = `select e.id, e.org_id as "orgId", o.name as centre, e.number as ticket,
     e.key as "sealKey", e.data as arrival, e.status, e.arrived_at as "arrivedAt", e.level,
     e.triages, e.triaged_at as "triagedAt", e.care_at as "careAt", e.care_by as "careBy",
-    e.care_name as "careName", e.observed_at as "observedAt", e.actor_name as "admittedBy",
+    e.care_name as "careName", e.observed_at as "observedAt", e.area, e.actor_name as "admittedBy",
     e.left_at as "leftAt", e.leaving, e.mistaken,
     e.version as written, p.id as "patientId", p.org_id as org, p.key, p.data, p.number,
     p.version, p.created_at as created, p.updated_at as updated
@@ -91,6 +94,8 @@ export type Emergency = {
   careName: string;
   /** Since when they are under observation, or were until they left. */
   observedAt: number | null;
+  /** Where in the service they are. */
+  area: string;
   /** Who wrote that they came. */
   admittedBy: string;
   leftAt: number | null;
@@ -119,6 +124,7 @@ const emergencyOf = (row: Row, clinical: boolean): Emergency => {
     careAt: at(row.careAt),
     careName: row.careName ?? "",
     observedAt: at(row.observedAt),
+    area: row.area ?? "",
     admittedBy: row.admittedBy,
     leftAt: at(row.leftAt),
     version: Number(row.written),
@@ -146,13 +152,21 @@ const isOld = ({ leftAt }: Pick<Row, "leftAt">): boolean =>
   leftAt !== null && Number(leftAt) < Date.now() - DAY_MS;
 const DENIED = "Tu rol no permite hacer esto.";
 
-async function scaleOf(sql: Sql, orgId: string): Promise<Scale> {
-  const [row] = await sql<{ minutes: string; triage: number; version: number }>`
-    select minutes, triage, version from clinic_triage_scale where org_id = ${orgId}`;
+export async function scaleOf(sql: Sql, orgId: string): Promise<Scale> {
+  const [row] = await sql<
+    { minutes: string; areas: string | null } & Record<
+      "triage" | "boxes" | "observation" | "version",
+      unknown
+    >
+  >`
+    select minutes, triage, boxes, observation, areas, version from clinic_triage_scale where org_id = ${orgId}`;
   return row
     ? {
         minutes: JSON.parse(row.minutes) as number[],
         triage: Number(row.triage),
+        boxes: Number(row.boxes),
+        observation: Number(row.observation),
+        areas: row.areas ? (JSON.parse(row.areas) as string[]) : FIRST_SCALE.areas,
         version: Number(row.version),
       }
     : FIRST_SCALE;
@@ -207,7 +221,7 @@ export async function readEmergencies(
   };
 }
 
-const triagesOf = async (sql: Sql, key: PatientKey): Promise<Triage[]> =>
+export const triagesOf = async (sql: Sql, key: PatientKey): Promise<Triage[]> =>
   (
     await sql<{
       id: string;
@@ -470,13 +484,36 @@ export type TriageInput = {
   /** Made by who sends it. */
   triageId: string;
   level: Level;
-  data: TriageData;
+  /** The list that was seen, and which one of it. */
+  condition?: { list: string; index: number };
+  /** Where they go, if it is said. */
+  area?: string;
+  data: Omit<TriageData, "condition">;
 };
+/** From the list of the centre, as it is now: what is kept is what it says. */
+async function conditionOf(
+  tx: Sql,
+  orgId: string,
+  { list, index }: { list: string; index: number },
+): Promise<ChosenCondition> {
+  const [row] = await tx<{ source: string; conditions: string }>`
+    select source, conditions from clinic_triage_list
+    where id = ${list} and org_id = ${orgId} and ended_at is null`;
+  const one = row && (JSON.parse(row.conditions) as Condition[])[index];
+  if (!row || !one)
+    throw new ClinicError("La lista de condiciones cambió. Abre el triaje de nuevo.");
+  return { list, source: row.source, ...one };
+}
+async function requireArea(tx: Sql, orgId: string, area: string) {
+  if (area && !(await scaleOf(tx, orgId)).areas.includes(area))
+    throw new ClinicError("Esa área ya no está en este centro.");
+}
 /** How urgent they are, said by a person. Another one does not take away the first. */
 export async function saveTriage(context: ClinicContext, input: TriageInput) {
   const now = Date.now();
-  const { id, triageId, level, data } = input;
-  if (!triageRight(data.take, level) || data.take.at > now + 5 * 60_000)
+  const { id, triageId, level, area } = input;
+  const { take } = input.data;
+  if (!triageRight(take, level) || take.at > now + 5 * 60_000)
     throw new ClinicError("Revisa los signos vitales.");
   // Sent again because its answer was lost.
   const [made] = await context.sql<{ id: string }>`
@@ -486,6 +523,11 @@ export async function saveTriage(context: ClinicContext, input: TriageInput) {
   return onOne(context, input, async ({ tx, row, key, may }) => {
     if (!may.triage) throw new ClinicError(DENIED);
     if (row.leftAt !== null) throw new ClinicError(NOT_NOW);
+    const condition = input.condition && (await conditionOf(tx, row.orgId, input.condition));
+    if (!input.data.why && needsWhy(level, condition))
+      throw new ClinicError("Escribe por qué este nivel.");
+    if (area !== undefined) await requireArea(tx, row.orgId, area);
+    const data: TriageData = { ...input.data, ...(condition ? { condition } : {}) };
     const turn = Number(row.triages) + 1;
     await tx`insert into clinic_triage (id, emergency_id, turn, level, data, actor_id, actor_name, at)
       values (${triageId}, ${id}, ${turn}, ${level},
@@ -493,9 +535,27 @@ export async function saveTriage(context: ClinicContext, input: TriageInput) {
         ${context.actor.name}, ${now}::bigint)`;
     await tx`update clinic_emergency set level = ${level}, triages = ${turn},
       triaged_at = ${now}::bigint, first_triage_at = coalesce(first_triage_at, ${now}::bigint),
+      area = coalesce(${area ?? null}, area),
       version = version + 1 where id = ${id}`;
     await happened(tx, context.actor, key, "triaged");
     await noted(tx, context.actor, row, "triage");
+    return { id };
+  });
+}
+
+/** Where in the service they are now. */
+export async function placeEmergency(
+  context: ClinicContext,
+  input: { id: string; version: number; area: string },
+) {
+  return onOne(context, input, async ({ tx, row, key, may }) => {
+    const { id, area } = input;
+    if (!may.triage) throw new ClinicError(DENIED);
+    if (row.leftAt !== null) throw new ClinicError(NOT_NOW);
+    await requireArea(tx, row.orgId, area);
+    await tx`update clinic_emergency set area = ${area}, version = version + 1 where id = ${id}`;
+    await happened(tx, context.actor, key, "placed", { area });
+    await noted(tx, context.actor, row, "move");
     return { id };
   });
 }
@@ -599,7 +659,7 @@ export async function requireEmergency(
     throw new ClinicError(NOT_NOW);
 }
 
-const SCALES = [PERMISSION.clinicTriage];
+export const SCALES = [PERMISSION.clinicTriage];
 /** The times of a centre: of who directs it, who sees no patient with this. */
 export async function readScale(context: ClinicContext, { orgId }: { orgId: string }) {
   await requireCentre(context, orgId, PART, SCALES);
@@ -610,12 +670,14 @@ export async function saveScale(
   { orgId, scale }: { orgId: string; scale: Scale },
 ) {
   await requireCentre(context, orgId, PART, SCALES);
-  if (!scaleRight(scale)) throw new ClinicError("Revisa los minutos.");
+  if (!scaleRight(scale)) throw new ClinicError("Revisa los minutos y las áreas.");
   const minutes = JSON.stringify(scale.minutes);
+  const areas = JSON.stringify(scale.areas);
   const [saved] = await context.sql`
-    insert into clinic_triage_scale as s (org_id, minutes, triage, version)
-    values (${orgId}, ${minutes}, ${scale.triage}, 1)
+    insert into clinic_triage_scale as s (org_id, minutes, triage, boxes, observation, areas, version)
+    values (${orgId}, ${minutes}, ${scale.triage}, ${scale.boxes}, ${scale.observation}, ${areas}, 1)
     on conflict (org_id) do update set minutes = ${minutes}, triage = ${scale.triage},
+      boxes = ${scale.boxes}, observation = ${scale.observation}, areas = ${areas},
       version = s.version + 1 where s.version = ${scale.version} returning 1`;
   if (!saved) throw new ClinicError("Otra persona cambió estos tiempos. Ábrelos de nuevo.");
   await logActivity(context.sql, {
@@ -623,7 +685,7 @@ export async function saveScale(
     actorId: context.actor.id,
     actorName: context.actor.name,
     area: "Emergencia",
-    message: `Cambió los tiempos del triaje: ${[scale.triage, ...scale.minutes].join(", ")} min`,
+    message: `Cambió los tiempos del triaje: ${[scale.triage, ...scale.minutes].join(", ")} min; atención ${scale.boxes} min, observación ${scale.observation} min; áreas: ${scale.areas.join(", ")}`,
   });
   return {};
 }

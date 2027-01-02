@@ -14,6 +14,9 @@ import {
   type Level,
   type Waits,
 } from "../../src/domain/clinic-emergency.ts";
+import { figuresOf, toReview } from "../../src/domain/clinic-emergency-figures.ts";
+import { conditionsIn } from "../../src/domain/clinic-triage-list.ts";
+import { MSP_CONDITIONS } from "../../src/domain/clinic-triage-msp.ts";
 import { form008 } from "../../src/domain/clinic-form-008.ts";
 import { spotOf, urgentRight, type Urgent } from "../../src/domain/clinic-urgent.ts";
 import type { Take } from "../../src/domain/clinic-nursing.ts";
@@ -212,8 +215,8 @@ test("who goes first, until when, and what is right", () => {
   assert.equal(againAt(one(3, 0, { triagedAt: 70 * MINUTE }), FIRST_SCALE), 130 * MINUTE);
   assert.equal(againAt(one(3, 0, { status: "care" }), FIRST_SCALE), null);
   assert.equal(scaleRight(FIRST_SCALE), true);
-  assert.equal(scaleRight({ minutes: [0, 60, 10, 120, 240], triage: 10 }), false);
-  assert.equal(scaleRight({ minutes: [0, 10, 60, 120], triage: 10 }), false);
+  assert.equal(scaleRight({ ...FIRST_SCALE, minutes: [0, 60, 10, 120, 240], triage: 10 }), false);
+  assert.equal(scaleRight({ ...FIRST_SCALE, minutes: [0, 10, 60, 120], triage: 10 }), false);
   assert.equal(glasgowOf({ eyes: 4, verbal: 5, motor: 6 }), 15);
   assert.equal(triageRight(take(), 3), true);
   assert.equal(triageRight(take({}), 3), false);
@@ -264,11 +267,11 @@ test("somebody unknown comes, is sorted, and is named later", async () => {
     { ...(await now(id)), ...triage(3, { take: take({}) }) },
     /signos vitales/,
   );
-  await assert.rejects(async () =>
-    clinic.saveEmergencyTriage!({
-      as: "nora",
-      data: { ...(await now(id)), ...triage(3, { why: " " }) },
-    }),
+  await bad(
+    "nora",
+    "saveEmergencyTriage",
+    { ...(await now(id)), ...triage(3, { why: " " }) },
+    /por qué/,
   );
   const before = await now(id);
   const first = triage(3, { glasgow: { eyes: 4, verbal: 5, motor: 6 } });
@@ -720,7 +723,7 @@ test("form 008 has each thing in its block", async () => {
   await good("dora", "saveCareRecord", other);
   await bad("dora", "careForm008", { id: other.id }, /emergencia/);
 
-  // To take away: in words, and told apart.
+  // To take away: in words, and told apart. All of their stay is as private as what is in it.
   const { file } = await good("dora", "exportClinicalRecord", { id: patientId });
   assert.match(file, /Accidente de tránsito; Picadura/);
   const visits = JSON.parse(file).entry.filter(
@@ -728,6 +731,7 @@ test("form 008 has each thing in its block", async () => {
   );
   assert.deepEqual(visits.map(({ resource }: any) => Boolean(resource.meta.security)).sort(), [
     false,
+    true,
     true,
   ]);
 });
@@ -747,4 +751,186 @@ test("an attention written before any of it is still printed", async () => {
   assert.ok(form.missing.includes("coming"));
   // Nothing says that they have one, so none is marked.
   assert.equal(form.admission.insurance, "");
+});
+
+test("a list of conditions is read from a table, or the line that is wrong is said", () => {
+  const head = ["Nivel", "Diagrama", "Discriminador", "Explicación"];
+  assert.deepEqual(
+    conditionsIn([head, ["verde", "B", "Dos", ""], [""], ["II", "A", "Uno", "Porque sí"]]),
+    {
+      conditions: [
+        { level: 2, group: "A", text: "Uno", note: "Porque sí" },
+        { level: 4, group: "B", text: "Dos" },
+      ],
+    },
+  );
+  assert.deepEqual(conditionsIn([["a", "b"]]), { line: 1 });
+  assert.deepEqual(conditionsIn([head, ["1", "", "Uno"], ["6", "", "Dos"]]), { line: 3 });
+  assert.deepEqual(conditionsIn([head]), { line: 2 });
+  // As many as the manual of Chone has, by level.
+  assert.deepEqual(
+    [1, 2, 3, 4, 5].map((level) => MSP_CONDITIONS.filter((one) => one.level === level).length),
+    [61, 77, 23, 6, 4],
+  );
+});
+
+test("with the list of the centre, the condition gives the level, and another is explained", async () => {
+  await bad("nora", "saveTriageConditions", { orgId: "norte" }, /acceso/);
+  await good("root", "saveTriageConditions", { orgId: "norte" });
+  const { list } = await good("nora", "triageConditions", { orgId: "norte" });
+  await bad("ada", "triageConditions", { orgId: "norte" }, /acceso/);
+  assert.match(list.source, /5169/);
+  const index = list.conditions.findIndex((one: any) => one.text === "Urticaria");
+  const id = await come();
+  const condition = { list: list.id, index };
+  const send = async (level: Level, more: object = {}, why = "") =>
+    ({ ...(await now(id)), ...triage(level, { why }), condition, ...more }) as const;
+  await bad("nora", "saveEmergencyTriage", await send(2), /por qué/);
+  await bad("nora", "saveEmergencyTriage", await send(3, { area: "Inventada" }), /área/);
+  await good("nora", "saveEmergencyTriage", await send(3, { area: "Observación" }));
+  await good("nora", "saveEmergencyTriage", await send(2, {}, "Empeora"));
+  // Another list: what was chosen stays as it was, and the old one is not chosen from.
+  await good("root", "saveTriageConditions", {
+    orgId: "norte",
+    own: {
+      source: "Inventada",
+      permission: "La de quien la inventó",
+      conditions: [{ level: 4, group: "", text: "Otra" }],
+    },
+  });
+  await bad("nora", "saveEmergencyTriage", await send(3), /cambió/);
+  const { emergency, triages } = await read(id);
+  assert.equal(emergency.area, "Observación");
+  assert.equal(emergency.level, 2);
+  assert.equal(triages[0].data.condition.text, "Urticaria");
+  assert.equal(triages[0].data.condition.level, 3);
+  const last = (await good("root", "triageConditions", { orgId: "norte" })).list;
+  await good("root", "endTriageConditions", { orgId: "norte", id: last.id });
+  await bad("root", "endTriageConditions", { orgId: "norte", id: last.id }, /uso/);
+  assert.equal((await good("nora", "triageConditions", { orgId: "norte" })).list, null);
+  await bad("nora", "saveEmergencyTriage", { ...(await send(3)), condition: undefined }, /por qué/);
+  await bad("ada", "placeClinicEmergency", { ...(await now(id)), area: "" }, /rol/);
+  await good("nora", "placeClinicEmergency", { ...(await now(id)), area: "Reanimación" });
+  assert.equal(
+    (await board("ada")).emergencies.find((one: any) => one.id === id).area,
+    "Reanimación",
+  );
+});
+
+test("the screen of the waiting room says numbers, and only with its key", async () => {
+  const { answerScreen } = await loadFunctions("clinic/emergency-screen.ts");
+  const ask = async (key: string) => {
+    const answer = (await (answerScreen as any)(
+      sql,
+      new Request("http://x.test/api/sala", { headers: { authorization: `Bearer ${key}` } }),
+    )) as Response;
+    return { status: answer.status, text: await answer.text() };
+  };
+  await bad("nora", "makeEmergencyScreen", { orgId: "norte" }, /acceso/);
+  const { key } = await good("root", "makeEmergencyScreen", { orgId: "norte" });
+  const waits = await come({ patientId: ids.elsa, arrival: { label: "Chaqueta inventada" } });
+  const sees = await come();
+  await good("dora", "moveClinicEmergency", { ...(await now(sees)), to: "care" });
+  const number = async (id: string) => (await read(id)).emergency.number;
+  const { status, text } = await ask(key);
+  assert.equal(status, 200);
+  const said = JSON.parse(text);
+  assert.ok(said.toTriage.includes(await number(waits)));
+  assert.ok(said.called.includes(await number(sees)));
+  assert.equal(said.levels, undefined);
+  for (const hidden of ["Elsa", "Chaqueta", "Motivo", ids.elsa!, waits])
+    assert.ok(!text.includes(hidden), hidden);
+  assert.equal((await ask("sala_" + "a".repeat(43))).status, 401);
+  // Another one shuts out the first, and closing it shuts out both.
+  const other = (await good("root", "makeEmergencyScreen", { orgId: "norte" })).key;
+  assert.equal((await ask(key)).status, 401);
+  assert.equal((await ask(other)).status, 200);
+  await turnPart("emergency", false);
+  assert.equal((await ask(other)).status, 401);
+  await turnPart("emergency", true);
+  await good("root", "closeEmergencyScreen", { orgId: "norte" });
+  assert.equal((await ask(other)).status, 401);
+});
+
+test("how the service goes is counted by level", () => {
+  const row = (more: object) => ({
+    level: 3 as Level,
+    arrivedAt: 0,
+    firstTriageAt: 5 * MINUTE,
+    careAt: null,
+    leftAt: null,
+    observedAt: null,
+    triages: 1,
+    unseen: false,
+    ...more,
+  });
+  const figures = figuresOf(
+    [
+      row({ careAt: 30 * MINUTE, leftAt: 100 * MINUTE }),
+      row({ careAt: 90 * MINUTE, triages: 2 }),
+      // They still wait: one is over their time, and the other is not.
+      row({}),
+      row({ arrivedAt: 150 * MINUTE, firstTriageAt: 155 * MINUTE }),
+      row({ leftAt: 20 * MINUTE, unseen: true }),
+      row({ level: 1, careAt: 2 * MINUTE }),
+    ],
+    FIRST_SCALE,
+    160 * MINUTE,
+  );
+  const { 1: red, 3: yellow } = figures.levels;
+  assert.deepEqual(yellow, { count: 4, median: 60, longest: 90, due: 3, inTime: 1 });
+  assert.deepEqual([red.median, red.inTime], [2, null]);
+  assert.deepEqual([figures.unseen, figures.again, figures.stay.median], [1, 1, 100]);
+  assert.deepEqual([figures.triage.due, figures.triage.inTime], [6, 6]);
+  assert.deepEqual([3, 10, 400, 1_000].map(toReview), [3, 10, 10, 20]);
+});
+
+test("triages are looked at again by another, who does not know whose they are", async () => {
+  const data = { orgId: "norte", from: Date.now() - DAY, to: Date.now() + DAY };
+  const direction = await good("root", "emergencyQuality", data);
+  assert.equal(direction.reviews, false);
+  assert.ok(direction.figures.arrivals > 0 && direction.audit.asked > 0);
+  await bad("ada", "emergencyQuality", data, /acceso/);
+  await bad("root", "nextTriageReview", data, /acceso/);
+  // All of them are of Nora.
+  assert.equal((await good("nora", "nextTriageReview", data)).next, null);
+  const { next } = await good("dora", "nextTriageReview", data);
+  assert.equal(next.triage.actor, "");
+  assert.ok(!JSON.stringify(next).includes("Elsa"));
+  const { id, level } = next.triage;
+  const review = { triageId: id, level, complete: true, note: "" };
+  await bad("nora", "saveTriageReview", review, /otra persona/);
+  await bad("dora", "saveTriageReview", { ...review, complete: false }, /encontraste/);
+  await good("dora", "saveTriageReview", review);
+  await bad("dario", "saveTriageReview", review, /ya revisó/);
+  const { audit } = await good("dora", "emergencyQuality", data);
+  assert.deepEqual([audit.done, audit.same, audit.asked], [1, 1, direction.audit.asked]);
+});
+
+test("the triage and how they left go in what is exported", async () => {
+  const who = await patient("Flora");
+  const id = await come({ patientId: who, arrival: { way: "custody" } });
+  await sort(id, 2, { glasgow: { eyes: 4, verbal: 4, motor: 6 } });
+  await good("dora", "moveClinicEmergency", { ...(await now(id)), to: "care" });
+  await good("dora", "saveCareRecord", care(who, { emergencyId: id }));
+  await good("dora", "leaveClinicEmergency", {
+    ...(await now(id)),
+    ...leaving("referral", { state: "stable", place: "Hospital inventado" }),
+  });
+  const { file } = await good("dora", "exportClinicalRecord", { id: who });
+  const all = JSON.parse(file).entry.map((one: any) => ({ ...one.resource, url: one.fullUrl }));
+  const visits = all.filter((one: any) => one.resourceType === "Encounter");
+  const stay = visits.find((one: any) => one.hospitalization);
+  assert.match(stay.hospitalization.dischargeDisposition.text, /Hospital inventado/);
+  assert.equal(stay.status, "finished");
+  assert.equal(stay.meta.security[0].code, "R");
+  assert.equal(visits.find((one: any) => one !== stay).partOf.reference, stay.url);
+  const level = all.find((one: any) => one.valueCodeableConcept?.text === "Naranja (muy urgente)");
+  assert.equal(level.code.coding[0].code, "11283-9");
+  assert.equal(level.encounter.reference, stay.url);
+  assert.equal(
+    level.component.find((one: any) => one.code.text === "Glasgow").valueQuantity.value,
+    14,
+  );
+  assert.ok(all.some((one: any) => one.code?.coding?.[0]?.code === "8867-4"));
 });

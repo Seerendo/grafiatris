@@ -1,4 +1,5 @@
 import {
+  Activity,
   Cable,
   Contact,
   ContactRound,
@@ -38,6 +39,7 @@ export type SectionId =
   | "care"
   | "emergency"
   | "triage"
+  | "quality"
   | "reasons"
   | "studies"
   | "duplicates"
@@ -110,6 +112,13 @@ export const MENU: Entry[] = [
     icon: Siren,
     opens: "emergency",
     permission: PERMISSION.clinicEmergency,
+  },
+  {
+    id: "quality",
+    name: "Calidad de emergencia",
+    icon: Activity,
+    opens: "quality",
+    permission: [PERMISSION.clinicTriage, PERMISSION.clinicTriageReview],
   },
   {
     id: "reasons",
@@ -204,7 +213,7 @@ export const MENU: Entry[] = [
       },
       {
         id: "triage",
-        name: "Tiempos de triaje",
+        name: "Ajustes de emergencia",
         icon: Timer,
         opens: "triage",
         permission: PERMISSION.clinicTriage,

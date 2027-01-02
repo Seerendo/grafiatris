@@ -6,6 +6,7 @@ import { ColumnsButton, DataTable } from "@/components/modules/DataTable";
 import { FormPage } from "@/components/modules/FormPage";
 import { Bar, ListPage, Said } from "@/components/modules/ListPage";
 import { Part, Problem } from "@/components/modules/parts";
+import { Pick } from "@/components/modules/Pick";
 import { BAR, LIST, moment, PLAIN, PRIMARY } from "@/components/modules/text";
 import { useColumns, type Column } from "@/components/modules/use-columns";
 import { NotRead } from "@/components/ui/NotRead";
@@ -25,13 +26,14 @@ import {
   clinicEmergencies,
   clinicEmergency,
   moveClinicEmergency,
+  placeClinicEmergency,
   reopenClinicEmergency,
 } from "@/server/clinic-emergency.functions";
 import type { Emergency as One, May, readEmergency } from "@/server/clinic/emergency";
 import { Attention } from "./Care";
 import type { InTab } from "./ClinicScreen";
 import { ArrivalForm, ArriveForm, IdentifyForm, LeaveForm, TriageForm } from "./EmergencyForms";
-import { calledOf, clockOf, lasting, ticketOf, useNow } from "./emergency-text";
+import { calledOf, clockOf, lasting, stayText, ticketOf, useNow } from "./emergency-text";
 import { LevelTag, TriageFacts } from "./EmergencyParts";
 import { Chosen } from "./Finder";
 import { Empty, Facts, History } from "./parts";
@@ -42,7 +44,7 @@ import { Why, type Asked } from "./Why";
 
 const EVERY_MS = 30_000;
 const FAILED = "No se pudo completar.";
-type Row = One & { now: number; late: boolean; again: boolean };
+type Row = One & { now: number; late: boolean; again: boolean; over: string };
 
 /** Where they are in all of it. */
 const stageOf = ({ status, level, careName, observedAt }: One): string =>
@@ -81,7 +83,18 @@ const THERE: Column<Row>[] = [
       </span>
     ),
   },
-  { id: "stage", name: "Estado", cell: stageOf, long: true },
+  {
+    id: "stage",
+    name: "Estado",
+    cell: (one) => (
+      <>
+        {stageOf(one)}
+        {one.over ? <span className="block font-medium text-danger">{one.over}</span> : null}
+      </>
+    ),
+    long: true,
+  },
+  { id: "area", name: "Área", cell: (one) => one.area },
   REASON,
   { id: "number", name: "Turno", cell: (one) => String(one.number) },
   { id: "arrived", name: "Llegada", cell: (one) => hourOf(one.arrivedAt) },
@@ -147,6 +160,7 @@ export function Emergency(tab: InTab) {
     ...one,
     now,
     ...clockOf(one, shown.scale, now),
+    over: stayText(one, shown.scale, now),
   }));
   const one = rows?.find(({ id }) => id === picked);
   const open = ({ id }: { id: string }) => onOpen(emergencyPlace(id));
@@ -220,7 +234,7 @@ export function Emergency(tab: InTab) {
                   : t("Esperan triaje: {0} · Esperan atención: {1} · Fuera de tiempo: {2}", {
                       0: count(({ status, level }) => status === "waiting" && !level),
                       1: count(({ status, level }) => status === "waiting" && level !== null),
-                      2: count(({ late }) => late),
+                      2: count(({ late, over }) => late || over !== ""),
                     })}
               </p>
               <ColumnsButton columns={left ? LEFT : THERE} chosen={columns} />
@@ -367,6 +381,7 @@ export function EmergencyPage({ id, ...tab }: InTab & { id: string }) {
     void change(() => moveClinicEmergency({ data: { id, version, to } }));
   const there = status !== "left";
   const { late, again } = clockOf(emergency, scale, now);
+  const over = stayText(emergency, scale, now);
   const returns =
     leaving &&
     now < emergency.leftAt! + ARRIVAL_LATE_MS &&
@@ -430,6 +445,15 @@ export function EmergencyPage({ id, ...tab }: InTab & { id: string }) {
               : t("Ya pasó el tiempo previsto para el triaje.")}
         </p>
       ) : null}
+      {over ? (
+        <p
+          role="status"
+          data-ui="clinic-emergency-over"
+          className="text-sm font-medium text-danger"
+        >
+          {t("{0}: decide su egreso o dónde sigue.", { 0: over })}
+        </p>
+      ) : null}
       <Part title={t("Paciente")}>
         {patient ? (
           <Chosen
@@ -458,6 +482,28 @@ export function EmergencyPage({ id, ...tab }: InTab & { id: string }) {
         />
         {there ? action(t("Corregir la llegada"), () => setDoing("arrival")) : null}
       </Part>
+      {(there && may.triage && scale.areas.length) || emergency.area ? (
+        <Part title={t("Área")}>
+          {there && may.triage ? (
+            <Pick
+              label={t("Dónde está")}
+              none={t("Sin decir")}
+              disabled={busy}
+              // One that is no longer of the centre is still where they were said to be.
+              choices={[...new Set([...scale.areas, emergency.area])]
+                .filter(Boolean)
+                .map((area) => ({ id: area, name: area }))}
+              value={emergency.area}
+              onChange={(area) => {
+                if (area !== emergency.area)
+                  void change(() => placeClinicEmergency({ data: { id, version, area } }));
+              }}
+            />
+          ) : (
+            <p className="text-sm">{emergency.area}</p>
+          )}
+        </Part>
+      ) : null}
       {may.clinical ? (
         <Part title={t("Triaje")}>
           {triages.length ? (

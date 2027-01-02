@@ -10,7 +10,9 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as SalaRouteImport } from './routes/sala'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as ApiSalaRouteImport } from './routes/api/sala'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiFhirSplatRouteImport } from './routes/api/fhir/$'
 
@@ -19,9 +21,19 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SalaRoute = SalaRouteImport.update({
+  id: '/sala',
+  path: '/sala',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiHealthRoute = ApiHealthRouteImport.update({
   id: '/api/health',
   path: '/api/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSalaRoute = ApiSalaRouteImport.update({
+  id: '/api/sala',
+  path: '/api/sala',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
@@ -37,34 +49,51 @@ const ApiFhirSplatRoute = ApiFhirSplatRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/sala': typeof SalaRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/sala': typeof ApiSalaRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/fhir/$': typeof ApiFhirSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/sala': typeof SalaRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/sala': typeof ApiSalaRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/fhir/$': typeof ApiFhirSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/sala': typeof SalaRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/sala': typeof ApiSalaRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/fhir/$': typeof ApiFhirSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/health' | '/api/auth/$' | '/api/fhir/$'
+  fullPaths:
+    '/' | '/sala' | '/api/health' | '/api/sala' | '/api/auth/$' | '/api/fhir/$'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/health' | '/api/auth/$' | '/api/fhir/$'
-  id: '__root__' | '/' | '/api/health' | '/api/auth/$' | '/api/fhir/$'
+  to:
+    '/' | '/sala' | '/api/health' | '/api/sala' | '/api/auth/$' | '/api/fhir/$'
+  id:
+    | '__root__'
+    | '/'
+    | '/sala'
+    | '/api/health'
+    | '/api/sala'
+    | '/api/auth/$'
+    | '/api/fhir/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  SalaRoute: typeof SalaRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ApiSalaRoute: typeof ApiSalaRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiFhirSplatRoute: typeof ApiFhirSplatRoute
 }
@@ -78,11 +107,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sala': {
+      id: '/sala'
+      path: '/sala'
+      fullPath: '/sala'
+      preLoaderRoute: typeof SalaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/health': {
       id: '/api/health'
       path: '/api/health'
       fullPath: '/api/health'
       preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/sala': {
+      id: '/api/sala'
+      path: '/api/sala'
+      fullPath: '/api/sala'
+      preLoaderRoute: typeof ApiSalaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth/$': {
@@ -104,7 +147,9 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  SalaRoute: SalaRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ApiSalaRoute: ApiSalaRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiFhirSplatRoute: ApiFhirSplatRoute,
 }

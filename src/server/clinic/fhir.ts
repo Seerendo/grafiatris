@@ -41,6 +41,20 @@ import { priorityGroups } from "@/domain/clinic-priority";
 import { longCountry, standardOf } from "@/domain/clinic-standards";
 import { CAUSE_NAMES, COMING_NAMES, isDelicate, urgentText } from "@/domain/clinic-urgent";
 import { TYPES, type CentreDetails } from "@/domain/centres";
+import {
+  AIRWAY_NAMES,
+  ARRIVAL_NAMES,
+  BREATHING_NAMES,
+  CIRCULATION_NAMES,
+  glasgowOf,
+  LEAVING_NAMES,
+  LEVEL_COLORS,
+  LEVEL_NAMES,
+  PUPIL_NAMES,
+  STATE_NAMES,
+  type Level,
+} from "@/domain/clinic-emergency";
+import type { EmergencyRecord } from "./emergency";
 import { parishOfLimits, placeName } from "./ecuador-places";
 
 /**
@@ -73,6 +87,8 @@ export type FhirSource = {
   background: Background;
   records: readonly CareRecord[];
   nursing: readonly NursingRecord[];
+  /** Each time they came to emergency. */
+  emergencies?: readonly EmergencyRecord[];
   institution: { id: string; name: string };
   centres: readonly FhirCentre[];
   /** Who did each attention, by the id of that. */
@@ -425,7 +441,7 @@ const measured = (take: Take) =>
     .join(". ");
 
 export function recordToFhir(source: FhirSource): { bundle: Json; gaps: FhirGaps } {
-  const { patient, background, records, nursing, institution, at } = source;
+  const { patient, background, records, nursing, emergencies = [], institution, at } = source;
   const entries: Resource[] = [];
   const gaps: FhirGaps = {
     paper: false,
@@ -1025,6 +1041,12 @@ export function recordToFhir(source: FhirSource): { bundle: Json; gaps: FhirGaps
     return { ...known, display: room.name };
   };
 
+  /** What others are not to see without more: what it treats of says it. */
+  const isHidden = ({ data }: CareRecord): boolean =>
+    data.diagnoses.some(({ code }) => SENSITIVE.test(code)) ||
+    Boolean(data.urgent && isDelicate(data.urgent));
+  const stays = new Map<string, Json>();
+
   /* Each attention, with what was measured, found, decided and done in it. */
   const begin = (
     record: Pick<CareRecord, "id" | "orgId" | "centre" | "actor" | "start" | "end"> & {
@@ -1059,6 +1081,7 @@ export function recordToFhir(source: FhirSource): { bundle: Json; gaps: FhirGaps
         serviceType: seen?.service ? { text: seen.service } : undefined,
         participant: [{ individual: roleOf(record, performer, centre) }],
         period: { start: instant(record.start), end: instant(record.end) },
+        ...(record.emergencyId ? { partOf: stays.get(record.emergencyId) } : {}),
         ...body,
         location: outside
           ? [{ location: { display: outside.name } }]
@@ -1072,7 +1095,10 @@ export function recordToFhir(source: FhirSource): { bundle: Json; gaps: FhirGaps
     return { encounter, performer, centre };
   };
   type Visit = ReturnType<typeof begin> & { hidden: boolean };
-  const addTakes = (takes: readonly Take[], { encounter, performer, hidden }: Visit) => {
+  const addTakes = (
+    takes: readonly Take[],
+    { encounter, performer, hidden }: Pick<Visit, "encounter" | "performer" | "hidden">,
+  ) => {
     for (const take of takes) {
       const observe = (key: string, body: Json, lab = false) => {
         const id = uuidOf("measure", take.id, key);
@@ -1162,12 +1188,141 @@ export function recordToFhir(source: FhirSource): { bundle: Json; gaps: FhirGaps
       { hidden },
     );
 
+  /* Each time they came to emergency: all of it, and what was seen at the door. */
+  const levelSaid = (level: Level) =>
+    `${LEVEL_COLORS[level]} (${LEVEL_NAMES[level].toLowerCase()})`;
+  for (const one of emergencies) {
+    const id = uuidOf("emergency", one.id);
+    const { arrival, leaving, leftAt, level, triageList } = one;
+    const hidden =
+      arrival.way === "custody" ||
+      records.some((record) => record.emergencyId === one.id && isHidden(record));
+    const triages = [...triageList].sort((first, other) => first.turn - other.turn);
+    const began = triages[0]?.at ?? one.careAt;
+    const encounter = add(
+      "Encounter",
+      id,
+      {
+        identifier: [same(id)],
+        status:
+          leftAt !== null ? "finished" : one.careAt ? "in-progress" : level ? "triaged" : "arrived",
+        // What was before the last of them: when they came, were sorted and were seen.
+        statusHistory: [
+          began && {
+            status: "arrived",
+            period: { start: instant(one.arrivedAt), end: instant(began) },
+          },
+          triages[0] &&
+            one.careAt &&
+            one.careAt >= triages[0].at && {
+              status: "triaged",
+              period: { start: instant(triages[0].at), end: instant(one.careAt) },
+            },
+          one.careAt &&
+            leftAt !== null && {
+              status: "in-progress",
+              period: { start: instant(one.careAt), end: instant(leftAt) },
+            },
+        ].filter(Boolean),
+        class: { system: `${HL7}/v3-ActCode`, code: "EMER" },
+        type: [{ text: "Emergencia" }],
+        priority: level ? { text: levelSaid(level) } : undefined,
+        subject,
+        period: {
+          start: instant(one.arrivedAt),
+          end: leftAt === null ? undefined : instant(leftAt),
+        },
+        reasonCode: [{ text: triages.at(-1)?.data.reason || arrival.reason || "" }],
+        hospitalization: {
+          admitSource: {
+            text: [ARRIVAL_NAMES[arrival.way], labelled("Referido de", arrival.sentBy)]
+              .filter(Boolean)
+              .join(". "),
+          },
+          dischargeDisposition: leaving
+            ? {
+                text: [
+                  LEAVING_NAMES[leaving.to],
+                  leaving.place,
+                  leaving.service,
+                  leaving.state && STATE_NAMES[leaving.state],
+                  leaving.days && `Reposo: ${leaving.days} ${leaving.days === 1 ? "día" : "días"}`,
+                  leaving.note,
+                ]
+                  .filter(Boolean)
+                  .join(". "),
+              }
+            : undefined,
+        },
+        serviceProvider: centres.get(one.orgId) ?? { display: one.centre },
+      },
+      { as: "encounter-ec", hidden },
+    );
+    stays.set(one.id, encounter);
+    for (const triage of triages) {
+      const { data } = triage;
+      const performer = whoDid(triage);
+      const key = uuidOf("triage", triage.id);
+      const words = (name: string, text: string | undefined) =>
+        text ? [{ code: { text: name }, valueCodeableConcept: { text } }] : [];
+      add(
+        "Observation",
+        key,
+        {
+          identifier: [same(key)],
+          status: "final",
+          category: [coded("observation-category", "survey")],
+          // LOINC has the first look, and no later one.
+          code:
+            triage.turn === 1
+              ? coded(LOINC, "11283-9", "Nivel de triaje")
+              : { text: `Nivel de triaje, vez ${triage.turn}` },
+          subject,
+          encounter,
+          effectiveDateTime: instant(triage.at),
+          performer: [performer],
+          valueCodeableConcept: { text: levelSaid(triage.level) },
+          component: [
+            ...words(
+              "Condición",
+              data.condition &&
+                [data.condition.group, data.condition.text].filter(Boolean).join(": "),
+            ),
+            ...words("Lista de condiciones", data.condition?.source),
+            ...words("Vía aérea", AIRWAY_NAMES[data.airway]),
+            ...words("Respiración", BREATHING_NAMES[data.breathing]),
+            ...words("Circulación", CIRCULATION_NAMES[data.circulation]),
+            ...words("Pupila derecha", data.pupils?.right && PUPIL_NAMES[data.pupils.right]),
+            ...words("Pupila izquierda", data.pupils?.left && PUPIL_NAMES[data.pupils.left]),
+            ...(data.glasgow
+              ? (
+                  [
+                    ["9269-2", "Glasgow", glasgowOf(data.glasgow)],
+                    ["9267-6", "Glasgow, respuesta ocular", data.glasgow.eyes],
+                    ["9270-0", "Glasgow, respuesta verbal", data.glasgow.verbal],
+                    ["9268-4", "Glasgow, respuesta motora", data.glasgow.motor],
+                  ] as const
+                ).map(([code, name, value]) => ({
+                  code: coded(LOINC, code, name),
+                  valueQuantity: quantity(value, "{score}"),
+                }))
+              : []),
+            ...(data.refill === undefined
+              ? []
+              : [{ code: { text: "Llenado capilar" }, valueQuantity: quantity(data.refill, "s") }]),
+          ],
+          ...noted(data.why, labelled("No se midió", data.take.missing) || undefined),
+        },
+        { hidden },
+      );
+      addTakes([data.take], { encounter, performer, hidden });
+    }
+  }
+
   for (const record of records) {
     const { data } = record;
     const { urgent } = data;
-    const hidden =
-      data.diagnoses.some(({ code }) => SENSITIVE.test(code)) ||
-      Boolean(urgent && isDelicate(urgent));
+    const hidden = isHidden(record);
     const diagnoses = [...data.diagnoses].sort(
       (one, other) => Number(other.rank === "main") - Number(one.rank === "main"),
     );

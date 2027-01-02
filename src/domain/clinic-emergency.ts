@@ -1,3 +1,4 @@
+import type { ChosenCondition } from "./clinic-triage-list.ts";
 import { fits, VITALS, type Take, type Vital, type VitalId } from "./clinic-nursing.ts";
 
 /** Emergencia: who came, how urgent they are, and how they left (docs/EMERGENCY.md). */
@@ -29,11 +30,43 @@ export type Scale = {
   minutes: number[];
   /** Until they have a level. */
   triage: number;
+  /** How long they may be seen, and then be under observation. */
+  boxes: number;
+  observation: number;
+  /** The places of the service, by their names. */
+  areas: string[];
   version: number;
 };
-export const FIRST_SCALE: Scale = { minutes: [0, 10, 60, 120, 240], triage: 10, version: 0 };
+/**
+ * Of Acuerdo 5169, but for the fifth, who goes to outpatients with no time given, and for that of
+ * the triage.
+ */
+export const FIRST_SCALE: Scale = {
+  minutes: [0, 10, 60, 120, 240],
+  triage: 10,
+  boxes: 240,
+  observation: 720,
+  areas: ["Reanimación", "Atención inmediata", "Observación", "Primer contacto"],
+  version: 0,
+};
 export const MOST_MINUTES = 1_440;
-export const scaleRight = ({ minutes, triage }: Pick<Scale, "minutes" | "triage">): boolean =>
+/** Less than 23 hours, whatever the centre says. */
+export const LONGEST_STAY = 1_380;
+export const MOST_AREAS = 30;
+export const MOST_AREA = 60;
+const stayRight = (one: number) => Number.isInteger(one) && one >= 30 && one <= LONGEST_STAY;
+export const scaleRight = ({
+  minutes,
+  triage,
+  boxes,
+  observation,
+  areas,
+}: Omit<Scale, "version">): boolean =>
+  stayRight(boxes) &&
+  stayRight(observation) &&
+  areas.length <= MOST_AREAS &&
+  areas.every((one) => one.trim() === one && one !== "" && one.length <= MOST_AREA) &&
+  new Set(areas.map((one) => one.toLowerCase())).size === areas.length &&
   minutes.length === LEVELS.length &&
   minutes.every(
     (one, at) =>
@@ -125,9 +158,14 @@ export type TriageData = {
   pupils?: { left?: Pupil; right?: Pupil };
   /** Of the capillaries, in seconds. */
   refill?: number;
+  /** The one of the list of the centre that gave the level, if it has one. */
+  condition?: ChosenCondition;
   /** Why that level, in the words of who chose it. */
   why: string;
 };
+/** Without a condition that says it, or against it, the level has to be explained. */
+export const needsWhy = (level: Level, condition?: { level: Level }): boolean =>
+  condition?.level !== level;
 /** What is wrong with what was measured; nothing measured needs its reason, but in the first level. */
 export function triageFaults(take: Take, level: Level | null) {
   const { systolic, diastolic } = take.values;
@@ -222,6 +260,18 @@ export const againAt = (one: Waits, scale: Scale): number | null =>
   one.status === "waiting" && one.level && one.level > 1 && one.triagedAt !== null
     ? Math.max(dueAt(one, scale), one.triagedAt + scale.minutes[one.level - 1]! * 60_000)
     : null;
+/** Until when they may stay where they are being seen, or under observation. */
+export const stayUntil = (
+  one: { status: EmergencyStatus; careAt: number | null; observedAt: number | null },
+  scale: Scale,
+): number | null =>
+  one.status !== "care"
+    ? null
+    : one.observedAt !== null
+      ? one.observedAt + scale.observation * 60_000
+      : one.careAt === null
+        ? null
+        : one.careAt + scale.boxes * 60_000;
 /** Whoever has no level goes first, for nobody knows; then by level, and then who came before. */
 export const byUrgency = (one: Waits, other: Waits): number =>
   (one.level ?? 0) - (other.level ?? 0) || one.arrivedAt - other.arrivedAt;
@@ -236,6 +286,7 @@ export const EVENTS: Record<string, string> = {
   triaged: "Triaje",
   attended: "Empezó la atención",
   released: "Volvió a la espera",
+  placed: "Cambió de área",
   observed: "Pasó a observación",
   unobserved: "Se quitó de observación",
   left: "Egreso",

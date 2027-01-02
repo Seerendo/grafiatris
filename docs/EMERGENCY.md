@@ -1,7 +1,6 @@
 # Emergency
 
-What an emergency service has to write down in Ecuador, how it sorts who is seen first, and what Grafiatris does of it. The first part
-[is there](#what-there-is); [the rest](#what-is-missing) is not. Looked up on 1 January 2027.
+What an emergency service has to write down in Ecuador, how it sorts who is seen first, and [what Grafiatris does of it](#what-there-is). [What is missing](#what-is-missing) is said too. Looked up on 1 January 2027.
 
 Each thing says where it comes from:
 
@@ -22,15 +21,17 @@ Each thing says where it comes from:
 
 ### That of Ecuador
 
-Norm, by a copy. The five priorities are lists of conditions, and not the flowcharts of Manchester:
+Norm, by a copy: the [manual of the Hospital de Chone][chone], read whole. The five priorities are lists of conditions, and not the flowcharts of Manchester:
 
-| Priority | Who                                                           | Seen                                     | Where            |
-| -------- | ------------------------------------------------------------- | ---------------------------------------- | ---------------- |
-| I        | Sudden and critical, about to die                             | At once                                  | Resuscitation    |
-| II       | Sudden and acute, with risk of death or serious complications | Within 10 minutes of arriving            | Orange area      |
-| III      | No risk of death nor of disabling sequelae                    | After I and II. **No time is given**     | Yellow area      |
-| IV       | Vital functions not compromised. Symptoms treated             | Outpatients, there or at the first level | No time is given |
-| V        | The same, and the first level is where they belong            | Outpatients of the first level           | No time is given |
+| Priority | Colour | Who                                                           | Seen within                          | Where                                         | Conditions |
+| -------- | ------ | ------------------------------------------------------------- | ------------------------------------ | --------------------------------------------- | ---------- |
+| I        | Red    | Sudden and critical, about to die                             | 0 minutes                            | Resuscitation                                 | 61         |
+| II       | Orange | Sudden and acute, with risk of death or serious complications | 10 minutes of arriving               | Immediate care                                | 77         |
+| III      | Yellow | No risk of death nor of disabling sequelae                    | 1 hour                               | Observation                                   | 23         |
+| IV       | Green  | Vital functions not compromised. Symptoms treated             | 120 minutes                          | Waiting room, first contact, then outpatients | 6          |
+| V        | Blue   | The same, and the first level is where they belong            | No time: **referred to outpatients** | Outpatients of the first level                | 4          |
+
+The times are in the table of its page 5, which cites the Iberoamerican triage manual of the OPS (2010), and the places in the drawing of its page 9. Conditions are counted line by line, the vital signs too.
 
 - Priority I has limits of its own for heart rate, blood pressure, breathing and oxygen, for adults, infants and preschool children.
 - **Five minutes at most**, in this order: airway, breathing and circulation; the reason; vital signs; the area where they go.
@@ -39,8 +40,13 @@ Norm, by a copy. The five priorities are lists of conditions, and not the flowch
   [IESS](https://www.iess.gob.ec/es/servicios-de-salud1?_58_struts_action=%2Flogin%2Fopen_id) says that a physician is who qualifies the emergency. They are two acts, and two fields.
 - Up to 4 hours in the emergency boxes; up to 12 under observation, and always less than 23.
 
-The copies do not agree on every condition: that of the [ISSPOL][isspol] words several otherwise, and sets other limits for burns. The list
-of the agreement itself has to be found before loading any.
+The copies do not agree on every condition: that of the [ISSPOL][isspol] words several otherwise, and sets other limits for burns. And that of Chone **says some things against itself**, which whoever adopts it has to settle:
+
+- «Trastornos de sensorio» is in I, and «Paciente con trastornos en el sensorio» in II.
+- «Crisis de ansiedad» is in II and in III. «Coagulopatía» is twice in II. «Status convulsivo» is twice in I.
+- Burns: over 20 % in the trauma of I, over 10 % or of the face further down in I, and under 10 % in the children of II.
+- «Cualquier enfermedad en niños menores de 3 meses» is II, and «Problemas específicos en pacientes pediátricos», with no more, is I.
+- From 6 to 17 years there are no limits of vital signs.
 
 ### That of Manchester
 
@@ -84,8 +90,8 @@ Manchester Triage Group. Their [page on licences][alsg] tells apart, as a search
 brings only the frame and lets its user add it. The page itself refused to be read, so **the terms, the price and who licenses the Spanish text have to
 be asked** of `manchestertriage@alsg.org` before anybody loads them.
 
-The list of Ecuador is part of a ministerial agreement. Whether it can be copied here is to be checked with whoever knows the law; until then it is
-loaded too.
+The list of Ecuador is another thing: it is part of a ministerial agreement, and **it is here** (`domain/clinic-triage-msp.ts`), as the Hospital de Chone copied it, with only plain slips of spelling corrected. As far as we
+know, the law of Ecuador does not put the texts of its norms under copyright; that was not checked with a lawyer. No centre uses it until its direction says so.
 
 ## Form 008
 
@@ -135,51 +141,76 @@ index no block is of emergency attentions. What the MSP asks each month of an em
 
 - The [Encounter of FHIR R4](https://hl7.org/fhir/R4/encounter.html) has the class [`EMER`](https://hl7.org/fhir/R4/v3/ActEncounterCode/vs.html), the states `arrived`, `triaged` and `in-progress`, a `priority`, and where they came from and went
   to. [EC Core](INTEROPERABILITY.md#the-guide-it-follows) 0.3.0 has one profile for every attention, and nothing of triage.
-- The triage would be an `Observation`: LOINC [`11283-9`](https://loinc.org/11283-9), acuity at the first encounter. SNOMED CT would have `713009001` for Manchester, as
+- The triage is an `Observation`: LOINC [`11283-9`](https://loinc.org/11283-9), acuity at the first encounter. SNOMED CT would have `713009001` for Manchester, as
   [somebody says in a forum](https://chat-archive.fhir.org/stream/179166-implementers/topic/A.26E.20triage.2Fprioritization.html): to be checked.
 
 ## What there is
 
 Ours, with what each thing rests on. It is the part **Emergencia**, off until whoever runs the installation turns it on. Code: `server/clinic/emergency.ts`,
-`domain/clinic-emergency.ts`, `domain/clinic-urgent.ts`; tables: `migrations/0008_emergency.sql`, `0009_observation.sql`.
+`domain/clinic-emergency.ts`, `domain/clinic-urgent.ts`; tables: `migrations/0008_emergency.sql`, `0009_observation.sql`, `0010_emergency_rest.sql`.
 
 1. **Arrival.** Nothing is required: **Registrar llegada** gives a number and the time. It may say how they came, who brings them, how to recognise them, what for, and who they are if it is known. Somebody unknown waits, is
    triaged and is seen, and is named later; an attention is written of a patient, who may be registered as unidentified. Up to 24 hours late.
-2. **Triage.** Reason, airway, breathing and circulation; vital signs; Glasgow by parts, pupils and capillary refill if they are looked at. **A person chooses the level and writes why.** Nothing suggests one, warns of a value or
-   changes it. With no vital sign it asks why, except in the first level.
+2. **Triage.** Reason, airway, breathing and circulation; vital signs; Glasgow by parts, pupils and capillary refill if they are looked at. **A person chooses the level and writes why.** Nothing that is measured suggests one, warns of a value or
+   changes it. Where the centre has a [list of conditions](#the-conditions-of-each-level), choosing one brings its level. With no vital sign it asks why, except in the first level.
 3. **The board.** Who has no level first, since nobody knows; then by level, and then by arrival. It reads itself every half minute, and says who is over their time: that of their level, or that to have one.
    **All count from the arrival**, which is the stricter reading, and that of the norm for priority II.
 4. **Second triage**, as many as needed. The first stays as it was, and the wait goes on. It is asked for once the time of the level is over, and again each time as much goes by.
 5. **Care.** A physician says that they are seeing them, and writes the attention of Atención médica, which knows that it is of emergency and asks for [what form 008 does](#form-008). Nothing of that is required to end it.
-   They may be put **under observation**, and stay on the board with the hour it began.
+   They may be put **under observation**, and stay on the board with the hour it began. Once they have been seen for 4 hours, or observed for 12, the board says so, and again at 23.
+   **Where they are** is said at the triage and changed by nursing or a physician, from the areas of the centre.
 6. **Leaving.** Home, outpatients, ward, referral, referral back or derivation (and where, and to which service), against advice, dead (and of what), left without being seen, written by mistake; stable or not; days of rest. It can be taken back for a day.
-7. **The times** of each centre, in **Configuración → Tiempos de triaje**, by its direction. They begin with 10 minutes to have a level, and with 0, 10, 60, 120 and 240. The five colours do not change.
+7. **The settings** of each centre, in **Configuración → Ajustes de emergencia**, by its direction: the times of each level (they begin with 10 minutes to have one, and with 0, 10, 60, 120 and 240), how long they may stay, the areas, the
+   conditions and the screen of the waiting room. The five colours do not change. The 240 of the blue is of Manchester, for the norm gives none; the 10 to have a level is of its guideline.
+
+### The conditions of each level
+
+The direction chooses the list of the MSP, or loads one of its own, and answers for it: it says where it comes from and with what permission it is used, and that stays written. Without any, the level is chosen as it is.
+
+- The file is a `.csv` or `.xlsx` whose first line names the columns: `nivel` (1 to 5, I to V, or the colour), `condición`, and if there are, `grupo` and `explicación`. Up to 3,000 lines. The order inside each level is kept.
+- **The flowcharts of Manchester fit in it**, with the chart as `grupo` and the discriminator as `condición`, for a centre that has their licence.
+- Whoever triages finds the condition by writing part of it. They go from the most urgent down. Another level than that of the condition asks why.
+- The triage keeps what the condition said, its level and its list. A list that changes does not change the triages that were made.
+
+### The waiting room
+
+`/sala` shows the numbers that wait, those that were called in the last five minutes, and how long each colour waits at the most. **No name, no reason, and no level of anybody**, nor how many wait in each: of one alone it would say theirs. It
+asks for no session, so the television of a room has none: it opens with a key in its address, after the `#`, which a browser sends to nobody. Another key shuts out the one before, and only its digest is kept.
+
+### How it goes
+
+**Calidad de emergencia**, by quarter: how many came, left unseen, were triaged again or observed; the stay; and by level, the median and the longest wait and how many were seen in time. For whoever directs, and for nursing and medicine. It is of
+nobody: numbers only. Of the red no part in time is said, since «at once» cannot be kept to the minute. Who still waits counts once their time is over. The times are those of today, also for what was before.
+
+**The review**, as the guideline asks: 2 % of the triages of each person, and 10 at least. Somebody of nursing or medicine who did not make it sees the triage and the age, and neither who it is of nor who made it; they say what level they would give,
+whether it is complete, and what they found. Which ones is not chosen by anybody. It is done once and not changed, and the direction sees only the count.
+
+### Who does what
 
 | Who            | Does                                                                                 | Sees                                                                                            |
 | -------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
 | **Admisión**   | Writes the arrival, corrects it, says who it is; that they left unseen, or a mistake | Who is there and their level. **Not the reason, nor what the triage says**                      |
 | **Enfermería** | The same, and the triage                                                             | All of it but the attention                                                                     |
 | **Medicina**   | All of it                                                                            | All of it. Of who left over a day ago, [with a reason](ACCESS.md#a-reason-to-be-with-a-patient) |
-| **Dirección**  | The times                                                                            | Nobody                                                                                          |
+| **Dirección**  | The settings                                                                         | Nobody                                                                                          |
 
 What is written is sealed with a key of each arrival, since there may be no patient yet. No triage nor arrival is deleted, and each change says who and when. In the
-[file of the record](INTEROPERABILITY.md#the-record-as-a-file) the attention is an `Encounter` of class `EMER`. What form 008 adds goes in its note, in words, and the attention is marked as restricted when it tells of violence, custody,
+[file of the record](INTEROPERABILITY.md#the-record-as-a-file) the stay is an `Encounter` of class `EMER`, with when they came, were sorted, were seen and left, how they came and where they went; each attention is another one, part of it. Each triage is an `Observation` of its level,
+with its condition, airway, Glasgow and the rest, and its vital signs apart. What form 008 adds goes in its note, in words, and the attention is marked as restricted when it tells of violence, custody,
 alcohol, drugs or a pregnancy.
 
-**Before using it with anybody real**, somebody who works in emergency has to go through it, and the centre has to say which triage it uses. This one has five levels and no criteria: **it is not the Manchester system**.
+**Before using it with anybody real**, somebody who works in emergency has to go through it, and the centre has to say which triage it uses. With five levels, and the list of the MSP if it is chosen, **it is not the Manchester system**, and is not to be called so.
 
 ## What is missing
 
-1. **The conditions of each level**, from a file, with a licence of Manchester or the list of the MSP. Then the level would come from the one chosen, and a person could still change it.
-2. **The times of observation**: a warning at the hours of the norm, and who is in which area.
-3. **The board of the waiting room**, without names.
-4. **Times and audit**: in time by level, second triages, hours of stay, and a sample to review.
-5. **The triage in the file of the record**, as `Observation`. Today the triage and the leaving are in the record on screen, and **not in what is exported**.
+- **To warn of a vital sign** that the list puts in priority I: the list has no limits from 6 to 17 years, and where «lactante» and «preescolar» end is not said. Today those limits are conditions that a person chooses.
+- **The level step by step**, as the guideline of Manchester asks: what was ruled out above is not written.
+- **What is reported each month**, until what the MSP asks is known.
 
 ## To be obtained
 
 - The instructions of form 008 of 2021, from ACESS or the MSP.
-- Acuerdo 5169, with its lists, and whether something has replaced it; and the text of 00140-2023.
+- Acuerdo 5169 itself, to check the list against it, and whether something has replaced it; and the text of 00140-2023.
 - The answer of ALSG on the licence, and on the text in Spanish.
 - What an emergency service reports each month to the MSP.
 - Somebody who works in emergency, to go through this.

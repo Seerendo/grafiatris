@@ -284,7 +284,7 @@ describe("clinic emergency", { timeout: 300_000 }, () => {
   });
 
   test("whoever directs the centre sets the times", async () => {
-    await section(nora, "Tiempos de triaje");
+    await section(nora, "Ajustes de emergencia");
     await tab(nora).getByLabel("Naranja · Muy urgente").fill("90");
     await button(nora, "Guardar").click();
     await tab(nora).getByText("a cada nivel no menos que al anterior").waitFor();
@@ -298,7 +298,100 @@ describe("clinic emergency", { timeout: 300_000 }, () => {
     );
   });
 
+  test("with the list of the MSP the condition gives the level, and the area is said", async () => {
+    await button(nora, "Usar la lista del MSP").click();
+    await tab(nora).getByText("61 condiciones").waitFor();
+    await tab(nora).getByText("61 condiciones").scrollIntoViewIfNeeded();
+    await shot(nora, "conditions");
+    await section(nora, "Emergencia");
+    await button(nora, "Registrar llegada").first().click();
+    await tab(nora).getByLabel("Motivo").fill("Ronchas inventadas");
+    await button(nora, "Registrar llegada").click();
+    await rows(nora).first().click();
+    await bar(nora, "Triaje");
+    const form = tab(nora).locator('[data-ui="clinic-triage"]');
+    await pick(nora, "Vía aérea", "Libre");
+    await pick(nora, "Respiración", "Sin dificultad");
+    await pick(nora, "Circulación", "Sin compromiso");
+    await pick(nora, "Condición", "Urticaria");
+    assert.ok(await form.getByRole("radio", { name: /Amarillo/ }).isChecked());
+    await pick(nora, "Área a la que va", "Primer contacto");
+    await form.getByLabel("Frecuencia cardíaca").fill("80");
+    await shot(nora, "condition");
+    // Another level than that of the condition has to be explained.
+    await form.getByRole("radio", { name: /Naranja/ }).check();
+    await button(nora, "Guardar triaje").click();
+    await form.getByText("Este dato es obligatorio.").waitFor();
+    await form.getByRole("radio", { name: /Amarillo/ }).check();
+    await button(nora, "Guardar triaje").click();
+    await rows(nora).getByText("Primer contacto").waitFor();
+    await rows(nora).first().dblclick();
+    await tab(nora).getByText("Urticaria").waitFor();
+    await pick(nora, "Dónde está", "Observación");
+    await tab(nora).getByText("Cambió de área").waitFor();
+  });
+
+  test("the waiting room sees numbers and no names, without signing in", async () => {
+    await section(nora, "Ajustes de emergencia");
+    await button(nora, "Abrir la pantalla").click();
+    const address = await tab(nora).getByLabel("Dirección de la pantalla").inputValue();
+    await shot(nora, "screen-key");
+    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const screen = await context.newPage();
+    screen.on("pageerror", (error) => errors.push(error.message));
+    const { pathname, hash } = new URL(address);
+    await screen.goto(new URL(pathname + hash, nora.url()).href);
+    await screen.getByText("Primero se atiende a quien está más grave").waitFor();
+    const said = await screen.locator('[data-ui="waiting-room"]').innerText();
+    assert.match(said, /Esperan atención\s+2/);
+    assert.ok(!/Elsa|Ronchas|Chaqueta/.test(said));
+    if (process.env.E2E_SHOTS)
+      await screen.screenshot({ path: `${process.env.E2E_SHOTS}/emergencia-room.png` });
+    await screen.setViewportSize({ width: 375, height: 812 });
+    assert.ok(
+      await screen.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    );
+    await button(nora, "Cerrar la pantalla").click();
+    await button(nora, "Abrir la pantalla").waitFor();
+    await screen.reload();
+    await screen.getByText("Esta pantalla no está abierta").waitFor();
+    await context.close();
+  });
+
+  test("somebody else looks at the triages again, and the times are counted", async () => {
+    await section(dora, "Calidad de emergencia");
+    await tab(dora).locator('[data-ui="clinic-emergency-waits"]').waitFor();
+    await shot(dora, "quality");
+    await button(dora, "Revisar el siguiente (3)").click();
+    await tab(dora).locator('[data-ui="clinic-triage-review"]').waitFor();
+    await shot(dora, "review");
+    assert.ok(!/Elsa|nora/.test(await tab(dora).innerText()));
+    await pick(dora, "Qué nivel le darías", "Rojo");
+    await button(dora, "Guardar revisión").click();
+    await tab(dora).getByText("Escribe qué encontraste.").waitFor();
+    await tab(dora).getByLabel("Qué encontraste").fill("Algo inventado");
+    await button(dora, "Guardar revisión").click();
+    await until(
+      async () => (await query("select 1 from clinic_triage_review")).length >= 1,
+      "the review",
+    );
+    await dora.setViewportSize({ width: 375, height: 812 });
+    await shot(dora, "phone-review");
+    await button(dora, "Volver").click();
+    await button(dora, "Revisar el siguiente (2)").waitFor();
+    await shot(dora, "phone-quality");
+    const body = tab(dora).locator("[data-form-body]:visible").first();
+    assert.ok(await body.evaluate((box) => box.scrollWidth <= box.clientWidth));
+    await dora.setViewportSize({ width: 1536, height: 816 });
+  });
+
   test("on a phone nothing is out of sight", async () => {
+    await section(nora, "Ajustes de emergencia");
+    await nora.setViewportSize({ width: 375, height: 812 });
+    await shot(nora, "phone-settings");
+    const settings = tab(nora).locator("[data-form-body]:visible").first();
+    assert.ok(await settings.evaluate((box) => box.scrollWidth <= box.clientWidth));
+    await nora.setViewportSize({ width: 1536, height: 816 });
     await section(nora, "Emergencia");
     await nora.setViewportSize({ width: 375, height: 812 });
     const fits = async (name) => {
