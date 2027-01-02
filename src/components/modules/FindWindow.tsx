@@ -83,7 +83,7 @@ export function FindWindow<Row>({
         data-finds
         data-ui="find-window"
         onKeyDown={keys}
-        className="@container flex h-full flex-col gap-3"
+        className="@container flex h-full flex-col gap-3 low:scroll-pb-14 low:overflow-y-auto"
       >
         <div className="flex shrink-0 flex-wrap gap-2">
           <SearchField
@@ -97,7 +97,7 @@ export function FindWindow<Row>({
         {note}
         <div
           aria-busy={late}
-          className={`min-h-0 flex-1 overflow-y-auto rounded-md border border-line ${late ? "opacity-60" : ""}`}
+          className={`min-h-0 flex-1 overflow-y-auto rounded-md border border-line low:flex-none ${late ? "opacity-60" : ""}`}
         >
           {instead ??
             (rows ? (
@@ -119,8 +119,8 @@ export function FindWindow<Row>({
               <p className="p-4 text-sm text-muted">{t("Cargando…")}</p>
             ))}
         </div>
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-          <p className="min-w-40 flex-1 truncate text-sm">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 bg-surface low:sticky low:bottom-0 low:z-20">
+          <p className="min-w-40 flex-1 truncate text-sm low:hidden">
             {one ? nameOf(one) : <span className="text-muted">{t("Elige uno de la lista.")}</span>}
           </p>
           {onPage ? <Pager page={page} more={more} onPage={onPage} /> : null}

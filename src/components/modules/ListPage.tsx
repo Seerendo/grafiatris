@@ -1,8 +1,12 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { t } from "@/app/i18n";
+import { SideStrip } from "./SideStrip";
 import { BAR } from "./text";
 
-/** A list of a module: what is done with it on top, and its table on all the rest of the window. */
+/**
+ * A list of a module: what is done with it on top, and its table on all the rest of the window. On
+ * a very low one, such as with the page enlarged, all of it scrolls.
+ */
 export function ListPage({
   tools,
   bar,
@@ -16,7 +20,7 @@ export function ListPage({
   foot?: ReactNode;
 }) {
   return (
-    <div data-finds className="flex h-full flex-col">
+    <div data-finds className="flex h-full flex-col low:scroll-pb-16 low:overflow-y-auto">
       <div
         data-list-tools
         className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line p-3"
@@ -24,7 +28,7 @@ export function ListPage({
         {tools}
       </div>
       {bar}
-      <div className="min-h-0 flex-1">{children}</div>
+      <div className="min-h-0 flex-1 low:flex-none">{children}</div>
       {foot}
     </div>
   );
@@ -38,7 +42,7 @@ export const Said = ({ children }: { children: ReactNode }) => (
 /**
  * What is done with the one that is chosen in a list. It is always there, so the rows do not move
  * under the pointer when one is chosen. In a narrow window it is under the list, at hand, and only
- * while there is one.
+ * while there is one. In a very low one too, in one line that stays in sight.
  */
 export function Bar({
   chosen,
@@ -74,21 +78,27 @@ export function Bar({
       role="toolbar"
       aria-label={t("Con lo seleccionado")}
       data-ui="module-bar"
-      className={`flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b border-line bg-surface px-3 py-1.5 @max-3xl:order-last @max-3xl:border-t @max-3xl:border-b-0 @max-3xl:py-2 @max-3xl:[&>button]:flex-1 ${chosen ? "" : "@max-3xl:hidden"}`}
+      className={`flex shrink-0 border-b border-line bg-surface low:sticky low:bottom-0 low:z-20 low:order-last low:border-t low:border-b-0 @max-3xl:order-last @max-3xl:border-t @max-3xl:border-b-0 ${chosen ? "" : "low:hidden @max-3xl:hidden"}`}
     >
-      <p
-        aria-live="polite"
-        title={chosen}
-        className={`min-w-32 flex-1 truncate text-sm @max-3xl:basis-full ${chosen ? "font-medium" : "text-muted"}`}
+      <SideStrip
+        back={t("Ver acciones anteriores")}
+        on={t("Ver más acciones")}
+        className="flex min-h-12 flex-wrap items-center gap-2 px-3 py-1.5 low:w-max low:min-w-full low:flex-nowrap! low:py-1! @max-3xl:py-2 @max-3xl:[&>button]:flex-1 low:[&>button]:flex-none! low:[&>button]:whitespace-nowrap"
       >
-        {chosen || idle || t("Nada seleccionado")}
-      </p>
-      {chosen && onOpen ? (
-        <button type="button" onClick={onOpen} className={BAR}>
-          {t("Abrir")}
-        </button>
-      ) : null}
-      {chosen ? children : null}
+        <p
+          aria-live="polite"
+          title={chosen}
+          className={`min-w-32 flex-1 truncate text-sm low:max-w-48 low:flex-none! low:basis-auto! @max-3xl:basis-full ${chosen ? "font-medium" : "text-muted"}`}
+        >
+          {chosen || idle || t("Nada seleccionado")}
+        </p>
+        {chosen && onOpen ? (
+          <button type="button" onClick={onOpen} className={BAR}>
+            {t("Abrir")}
+          </button>
+        ) : null}
+        {chosen ? children : null}
+      </SideStrip>
     </div>
   );
 }

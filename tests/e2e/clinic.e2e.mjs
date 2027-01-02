@@ -519,7 +519,8 @@ describe("clinic", { timeout: 300_000 }, () => {
     const whole = () =>
       page.locator('[data-ui="window-screen"]').evaluate((box) => box.clientWidth);
     const before = await width();
-    assert.ok(Math.abs((await whole()) - before - 256) <= 1, "all but the panel");
+    const panel = (await menu.boundingBox()).width;
+    assert.ok(Math.abs((await whole()) - before - panel) <= 1, "all but the panel");
     await page.getByRole("button", { name: "Menú", exact: true }).click();
     await menu.waitFor({ state: "hidden" });
     assert.ok(Math.abs((await whole()) - (await width())) <= 1);

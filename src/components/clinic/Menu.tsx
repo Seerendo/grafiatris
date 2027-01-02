@@ -42,7 +42,7 @@ export function Menu({
       // It stays for as long as the window.
     }
   };
-  const row = "flex h-11 w-full items-center text-sm @3xl:h-8";
+  const row = "flex min-h-11 w-full items-center py-1 text-sm @3xl:min-h-8";
   const draw = (entries: readonly Entry[], depth: number) => (
     <ul>
       {entries.map((entry) => {
@@ -60,7 +60,7 @@ export function Menu({
               aria-hidden="true"
               className={`size-4 shrink-0 ${current ? "text-accent" : "text-muted"}`}
             />
-            <span className="truncate">{t(name)}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">{t(name)}</span>
           </>
         );
         return (
@@ -112,7 +112,10 @@ export function Menu({
   const first = leaves(shown).filter((entry) => starred.includes(entry.id));
   return (
     <nav aria-label={t("Menú")} className="flex h-full min-h-0 flex-col">
-      <label className="flex h-11 shrink-0 items-center gap-1 border-b border-line bg-inset px-3 @3xl:h-9">
+      <label
+        data-field
+        className="flex h-11 shrink-0 items-center gap-1 border-b border-line bg-inset px-3 @3xl:h-9"
+      >
         <Search aria-hidden="true" className="size-4 shrink-0 text-faint" />
         <input
           type="search"

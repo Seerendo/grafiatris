@@ -59,6 +59,17 @@ what is looked for opens in a window over it ([FindWindow.tsx](../src/components
 **A new module uses these two**, `PatientField` and `Pick`, and no list of its own. `clinic-many.e2e.mjs` tries it with 400 patients. Since
 the patients are only read when the window opens, a form that does not need them no longer writes that they were seen.
 
+### What does not fit
+
+- A strip wider than its place, such as the sections of a page, has a button on each side and no bar of the browser
+  ([SideStrip.tsx](../src/components/modules/SideStrip.tsx)). The chosen one is brought into sight, also when the page chooses it to show what
+  is missing.
+- The names of the menu are never cut: one that does not fit takes another line.
+- Under 480 px of height (`low:`), as with the page enlarged two or three times, a list scrolls with all that is on top of it, and what is done
+  with the chosen one is in one line that stays below.
+- Where the keyboard is is always drawn. In the fields the line is inside, so nothing moves and the edge of what is wrong is still seen; with the
+  mouse there is only the caret.
+
 ### How a centre goes
 
 **Estadísticas → Panel general** ([overview.ts](../src/server/clinic/overview.ts)) is the first thing the direction sees. It counts, in one

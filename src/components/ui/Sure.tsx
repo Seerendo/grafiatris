@@ -2,7 +2,7 @@ import { useState } from "react";
 import { t } from "@/app/i18n";
 import { Modal } from "@/components/ui/Modal";
 
-/** Asks before something that cannot be undone. */
+/** Asks before something that matters. Enter, without looking, does nothing: it begins in Cancelar. */
 export function Sure({
   title,
   text,
@@ -23,6 +23,7 @@ export function Sure({
       <div className="mt-4 flex justify-end gap-2">
         <button
           type="button"
+          autoFocus
           onClick={onClose}
           className="h-10 rounded-md px-4 text-sm text-muted hover:text-fg"
         >

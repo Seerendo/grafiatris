@@ -289,7 +289,7 @@ function Workspace({
       <div className="flex min-h-0 flex-1">
         <aside
           data-ui="clinic-menu"
-          className={`min-h-0 flex-col border-line bg-surface @3xl:w-64 @3xl:shrink-0 @3xl:border-r ${menu.over ? "flex flex-1 @3xl:flex-none" : "hidden"} ${menu.folded ? "@3xl:hidden" : "@3xl:flex"}`}
+          className={`min-h-0 flex-col border-line bg-surface @3xl:w-72 @3xl:shrink-0 @3xl:border-r ${menu.over ? "flex flex-1 @3xl:flex-none" : "hidden"} ${menu.folded ? "@3xl:hidden" : "@3xl:flex"}`}
         >
           {side(place.kind === "section" ? place.id : null, tabs.open, leave)}
         </aside>

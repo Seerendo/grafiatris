@@ -132,7 +132,7 @@ export function DataTable<Row>({
   };
   const cell = "border-b border-line px-4 py-2 text-left align-middle";
   return (
-    <div className="h-full overflow-auto">
+    <div className="h-full overflow-auto low:h-auto">
       <table
         data-ui={name}
         // Drawn as cards it is still a table for whoever hears it.

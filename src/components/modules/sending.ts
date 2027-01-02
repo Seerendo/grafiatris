@@ -28,6 +28,11 @@ export function useSending(onSaved: () => void = () => {}) {
 /** Takes whoever writes to the first field that is wrong, once it is marked. */
 export function toFirstWrong(form: HTMLElement | null): void {
   requestAnimationFrame(() => {
+    // Its tab too: it may be the one that was open, and have been left out of sight.
+    form
+      ?.closest("form")
+      ?.querySelector('[data-ui="panes"] [aria-selected="true"]')
+      ?.scrollIntoView({ block: "nearest", inline: "center" });
     const wrong = form?.querySelector<HTMLElement>('[aria-invalid="true"]');
     wrong?.focus();
     wrong?.scrollIntoView({ block: "center" });

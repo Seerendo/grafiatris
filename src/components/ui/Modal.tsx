@@ -100,7 +100,7 @@ export function Modal({
       >
         {title}
       </h2>
-      <div className={`mt-3 short:mt-1 ${fills ? "min-h-0 flex-1" : ""}`}>{children}</div>
+      <div className={`mt-3 ${fills ? "min-h-0 flex-1" : "short:mt-1"}`}>{children}</div>
     </>
   );
   const dialog = (

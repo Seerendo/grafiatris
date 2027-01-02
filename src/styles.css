@@ -12,6 +12,8 @@
  */
 
 @custom-variant short (@media (max-height: 600px));
+/* So low that what is on top of a list would leave it no room: a page enlarged two or three times. */
+@custom-variant low (@media (max-height: 480px));
 
 @custom-variant compact {
   @container (width < 40rem) {
@@ -158,7 +160,10 @@ html[data-tone="light"] {
   }
 }
 
-/* Text inputs use the caret without focus rings or highlighted borders. Other controls retain keyboard focus rings. */
+/*
+ * The fields are drawn as focused only for whoever goes with the keyboard (input-modality.ts). The
+ * line is inside: it moves nothing, no box cuts it, and the edge of what is wrong stays in sight.
+ */
 input:not(
     [type="checkbox"],
     [type="radio"],
@@ -173,6 +178,34 @@ textarea:is(:focus, :focus-visible),
 select:is(:focus, :focus-visible) {
   outline: none;
   box-shadow: none;
+}
+
+html:not([data-modality="pointer"]) {
+  input:not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="range"],
+      [type="color"],
+      [type="file"],
+      [type="submit"],
+      [type="button"]
+    ):focus-visible,
+  textarea:focus-visible,
+  select:focus-visible,
+  [data-field]:has(> input:focus-visible) {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -3px;
+  }
+
+  /* One with an icon is drawn by its box. */
+  [data-field] > input:focus-visible {
+    outline: none;
+  }
+}
+
+/* In a strip that scrolls, what is outside of a tab is cut. */
+[role="tab"]:focus-visible {
+  outline-offset: -2px;
 }
 
 @supports (appearance: base-select) {

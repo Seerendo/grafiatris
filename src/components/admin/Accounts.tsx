@@ -1,5 +1,5 @@
-import { UserPlus } from "lucide-react";
-import { useState } from "react";
+import { UserPlus, UserX } from "lucide-react";
+import { useRef, useState } from "react";
 import { t } from "@/app/i18n";
 import { useMe } from "@/app/me";
 import type { InTab } from "@/components/clinic/ClinicScreen";
@@ -66,12 +66,18 @@ export function Accounts({ seen, onChanged, onTell }: InTab) {
   const [making, setMaking] = useState(false);
   /** Shown once: it is not kept anywhere. */
   const [given, setGiven] = useState<{ login: string; password: string } | null>(null);
-  const [asking, setAsking] = useState<"reset" | "admin" | null>(null);
+  const [asking, setAsking] = useState<"reset" | "admin" | "off" | null>(null);
   const wanted = foldText(query.trim());
   const shown = said?.accounts.filter((one) =>
     foldText(`${one.name} ${one.login}`).includes(wanted),
   );
   const one = shown?.find(({ id }) => id === picked);
+  // Out of what is shown it is let go, with what was being asked of it: it does not come back alone.
+  if (shown && picked && !one) {
+    setPicked("");
+    setAsking(null);
+  }
+  const help = useRef<HTMLParagraphElement>(null);
   return (
     <>
       {making ? (
@@ -114,6 +120,32 @@ export function Accounts({ seen, onChanged, onTell }: InTab) {
                 </p>
               ) : null}
               <Wrong>{doing.error || error}</Wrong>
+              <p
+                ref={help}
+                tabIndex={-1}
+                data-ui="accounts-help"
+                className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-1 border-b border-line px-3 text-xs text-muted outline-none @3xl:min-h-8"
+              >
+                {one ? (
+                  <>
+                    {t("Pulsa Escape en la fila o")}
+                    <button
+                      type="button"
+                      data-menu-skip
+                      onClick={() => {
+                        // This button goes away, and the focus on a row would choose it again.
+                        help.current?.focus({ preventScroll: true });
+                        setPicked("");
+                      }}
+                      className="min-h-11 text-accent underline underline-offset-2 @3xl:min-h-8"
+                    >
+                      {t("quita la selección")}
+                    </button>
+                  </>
+                ) : (
+                  t("Selecciona una fila para ver qué puedes hacer con esa cuenta.")
+                )}
+              </p>
               <Bar chosen={one && `${one.name} (${one.login})`}>
                 {one && one.id !== me ? (
                   <>
@@ -137,13 +169,22 @@ export function Accounts({ seen, onChanged, onTell }: InTab) {
                       type="button"
                       disabled={doing.busy}
                       onClick={() =>
-                        void doing.run(() =>
-                          accountActive({ data: { userId: one.id, active: !one.active } }),
-                        )
+                        one.active
+                          ? setAsking("off")
+                          : void doing.run(() =>
+                              accountActive({ data: { userId: one.id, active: true } }),
+                            )
                       }
-                      className={BAR}
+                      className={`${BAR} ${one.active ? "border-danger/50! text-danger @3xl:ml-4" : ""}`}
                     >
-                      {one.active ? t("Desactivar") : t("Activar")}
+                      {one.active ? (
+                        <>
+                          <UserX className="size-4 shrink-0" aria-hidden="true" />
+                          {t("Desactivar")}
+                        </>
+                      ) : (
+                        t("Activar")
+                      )}
                     </button>
                   </>
                 ) : null}
@@ -183,6 +224,21 @@ export function Accounts({ seen, onChanged, onTell }: InTab) {
           onYes={async () => {
             const made = await doing.run(() => accountReset({ data: { userId: one.id } }));
             if (made) setGiven({ login: one.login, password: made.password });
+            setAsking(null);
+          }}
+        />
+      ) : null}
+      {asking === "off" && one ? (
+        <Sure
+          title={t("¿Desactivar la cuenta de {0}?", { 0: one.login })}
+          text={t(
+            "{0} (usuario {1}) no podrá entrar y se cerrarán sus sesiones abiertas. Después puedes volver a activar la cuenta.",
+            { 0: one.name, 1: one.login },
+          )}
+          action={t("Desactivar")}
+          onClose={() => setAsking(null)}
+          onYes={async () => {
+            await doing.run(() => accountActive({ data: { userId: one.id, active: false } }));
             setAsking(null);
           }}
         />

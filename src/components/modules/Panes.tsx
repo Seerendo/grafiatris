@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { t } from "@/app/i18n";
+import { SideStrip } from "./SideStrip";
 
 /** One of the tabs inside of a page. */
 export type Pane = {
@@ -10,7 +11,10 @@ export type Pane = {
   show: () => ReactNode;
 };
 
-/** The tabs under the head of a page: what there is to say of something, a part at a time. */
+/**
+ * The tabs under the head of a page: what there is to say of something, a part at a time. When they
+ * do not fit, a button on each side goes to the rest, and the chosen one is brought into sight.
+ */
 export function PaneStrip({
   label,
   panes,
@@ -24,8 +28,7 @@ export function PaneStrip({
 }) {
   const go = (id: string, tab: HTMLElement | null) => {
     onChange(id);
-    tab?.focus();
-    tab?.scrollIntoView({ block: "nearest", inline: "center" });
+    tab?.focus({ preventScroll: true });
     const body = tab?.closest("form")?.querySelector("[data-form-body]");
     if (body) body.scrollTop = 0;
   };
@@ -40,34 +43,38 @@ export function PaneStrip({
     go(one.id, event.currentTarget.querySelector<HTMLElement>(`[data-pane="${one.id}"]`));
   };
   return (
-    <div
-      role="tablist"
-      aria-label={label}
-      data-ui="panes"
-      onKeyDown={keys}
-      className="flex shrink-0 overflow-x-auto border-b border-line bg-surface px-2"
-    >
-      {panes.map(({ id, name, wrong }) => (
-        <button
-          key={id}
-          type="button"
-          role="tab"
-          data-pane={id}
-          aria-selected={id === current}
-          tabIndex={id === current ? 0 : -1}
-          onClick={(event) => go(id, event.currentTarget)}
-          className="flex h-11 shrink-0 items-center gap-2 rounded-none! border-b-2 border-transparent px-3 text-sm whitespace-nowrap text-muted hover:text-fg aria-selected:border-accent aria-selected:font-medium aria-selected:text-fg"
-        >
-          {name}
-          {wrong ? (
-            <span
-              role="img"
-              aria-label={t("Hay algo que revisar")}
-              className="size-2 rounded-full bg-danger"
-            />
-          ) : null}
-        </button>
-      ))}
+    <div data-ui="panes" className="flex shrink-0 border-b border-line bg-surface">
+      <SideStrip
+        back={t("Ver secciones anteriores")}
+        on={t("Ver más secciones")}
+        selected={current}
+        role="tablist"
+        aria-label={label}
+        onKeyDown={keys}
+        className="flex w-max px-2"
+      >
+        {panes.map(({ id, name, wrong }) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            data-pane={id}
+            aria-selected={id === current}
+            tabIndex={id === current ? 0 : -1}
+            onClick={(event) => go(id, event.currentTarget)}
+            className="flex h-11 shrink-0 items-center gap-2 rounded-none! border-b-2 border-transparent px-3 text-sm whitespace-nowrap text-muted hover:text-fg aria-selected:border-accent aria-selected:font-medium aria-selected:text-fg"
+          >
+            {name}
+            {wrong ? (
+              <span
+                role="img"
+                aria-label={t("Hay algo que revisar")}
+                className="size-2 rounded-full bg-danger"
+              />
+            ) : null}
+          </button>
+        ))}
+      </SideStrip>
     </div>
   );
 }
