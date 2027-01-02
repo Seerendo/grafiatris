@@ -128,7 +128,7 @@ export const PATIENT_PANES: readonly PatientPane[] = [
         ],
       },
       {
-        name: "Identidad",
+        name: "Nombre social y género",
         fields: [
           { key: "socialName", label: "Nombre social", most: 120 },
           {

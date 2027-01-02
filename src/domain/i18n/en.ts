@@ -107,7 +107,7 @@ export const en: Record<string, string> = {
   "Número de registro en la SENESCYT": "SENESCYT registration number",
   "Escribe los nombres y el primer apellido, o ninguno de los dos.":
     "Write the given names and the first surname, or neither.",
-  Identidad: "Identity",
+  "Nombre social y género": "Social name and gender",
   "Nombre social": "Social name",
   "Nombre social: {0}": "Social name: {0}",
   "Sexo en el documento": "Sex in the document",
