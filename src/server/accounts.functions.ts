@@ -2,10 +2,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { LONGEST_PASSWORD, SHORTEST_PASSWORD, type Me } from "@/domain/accounts";
 import { ENTITIES, TYPES } from "@/domain/centres";
-import { ROLE_IDS } from "@/domain/permissions";
+import { MODULES } from "@/domain/permissions";
 import { storableText } from "@/domain/storable";
 import { authMiddleware } from "@/lib/auth/middleware";
 import * as accounts from "@/server/accounts";
+import * as centreRoles from "@/server/roles";
 
 /** Accounts, centres, roles and parts (server/accounts.ts). */
 
@@ -183,12 +184,40 @@ export const staffFind = createServerFn({ method: "POST" })
 const rolesShape = z.object({
   orgId: id,
   userId: id,
-  roles: z.array(z.enum(ROLE_IDS)).max(ROLE_IDS.length),
+  roles: z.array(id).max(centreRoles.MOST_ROLES),
 });
 export const staffRoles = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => rolesShape.parse(input))
   .handler(accounts.directorDoor(accounts.setRoles));
+
+export const roleList = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => orgShape.parse(input))
+  .handler(accounts.directorDoor(centreRoles.listRoles));
+
+const roleShape = z.object({
+  orgId: id,
+  /** None for one that is being made. */
+  id: id.optional(),
+  /** The one that was in sight: what somebody else changed meanwhile is not lost. */
+  version: z.number().int().min(0).default(0),
+  name: z.string().trim().max(60).transform(storableText).default(""),
+  about: z.string().trim().max(200).transform(storableText).default(""),
+  keys: z
+    .array(z.enum(MODULES.flatMap(({ abilities }) => abilities.map(({ key }) => key))))
+    .max(40),
+});
+export const roleSave = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => roleShape.parse(input))
+  .handler(accounts.directorDoor(centreRoles.saveRole));
+
+const endShape = z.object({ orgId: id, id });
+export const roleEnd = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => endShape.parse(input))
+  .handler(accounts.directorDoor(centreRoles.endRole));
 
 const branchShape = z.object({ orgId: id, name, ...codes });
 export const centreBranch = createServerFn({ method: "POST" })

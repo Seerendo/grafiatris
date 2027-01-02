@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import type { ClinicCentre } from "@/domain/clinic";
-import { keysOf, PERMISSION, type PermissionKey } from "@/domain/permissions";
+import { PERMISSION, type PermissionKey } from "@/domain/permissions";
 import type { Sql } from "@/lib/db";
 import { encryptionReady } from "@/server/crypto";
 import { UnauthorizedError } from "@/lib/auth/verify.server";
@@ -158,7 +158,7 @@ async function openClinic(userId: string, part: Part): Promise<ClinicContext> {
     { open: boolean },
   ];
   if (!open) throw new ClinicError("Esta parte está desactivada.");
-  const keys = new Map([...person.roles].map(([org, roles]) => [org, keysOf(roles)]));
+  const { keys } = person;
   const can = (key: PermissionKey) => [...keys.values()].some((held) => held.includes(key));
   if (!can(PERMISSION.clinicUse)) throw new ClinicError("No tienes un rol en ningún centro.");
   if (!encryptionReady())

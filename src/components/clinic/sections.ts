@@ -6,6 +6,7 @@ import {
   Eye,
   FileHeart,
   History,
+  IdCard,
   Inbox,
   Puzzle,
   UsersRound,
@@ -47,6 +48,7 @@ export type SectionId =
   | "connections"
   | "catalogs"
   | "team"
+  | "roles"
   | "centre-activity"
   | "accounts"
   | "centres"
@@ -181,6 +183,13 @@ export const MENU: Entry[] = [
         name: "Equipo",
         icon: UserCog,
         opens: "team",
+        permission: PERMISSION.centreStaff,
+      },
+      {
+        id: "roles",
+        name: "Roles",
+        icon: IdCard,
+        opens: "roles",
         permission: PERMISSION.centreStaff,
       },
       {

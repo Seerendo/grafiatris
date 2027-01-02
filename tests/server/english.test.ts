@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { translate } from "../../src/domain/i18n.ts";
+import { MODULES, ROLES } from "../../src/domain/permissions.ts";
 
 /** What is the same in both languages, or is a name. */
 const SAME = new Set([
@@ -28,5 +29,11 @@ test("everything the interface says is there in English", () => {
     ))
       if (!SAME.has(said!) && translate("en", said!) === said) missing.add(said!);
   }
+  for (const { name, about } of [
+    ...MODULES,
+    ...MODULES.flatMap(({ abilities }) => abilities),
+    ...Object.values(ROLES),
+  ].map((one) => ({ about: "", ...one })))
+    for (const said of [name, about]) if (said && translate("en", said) === said) missing.add(said);
   assert.deepEqual([...missing], []);
 });

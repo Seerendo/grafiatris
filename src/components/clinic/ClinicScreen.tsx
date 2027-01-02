@@ -7,6 +7,7 @@ import { Accounts } from "@/components/admin/Accounts";
 import { Activity } from "@/components/admin/Activity";
 import { Centres } from "@/components/admin/Centres";
 import { PartsOn } from "@/components/admin/PartsOn";
+import { Roles } from "@/components/admin/Roles";
 import { Team } from "@/components/admin/Team";
 import { WindowScreen } from "@/components/chrome/WindowScreen";
 import { Problem } from "@/components/modules/parts";
@@ -405,6 +406,7 @@ function TabBody({
     if (place.id === "parts") return <PartsOn {...inside} />;
     if (place.id === "activity") return <Activity all {...inside} />;
     if (place.id === "team") return <Team key={rest.orgId} {...inside} />;
+    if (place.id === "roles") return <Roles key={rest.orgId} {...inside} />;
     if (place.id === "centre-activity") return <Activity key={rest.orgId} {...inside} />;
     if (place.id === "catalogs") return <Catalogs key={rest.orgId} {...inside} />;
     if (place.id === "appointments") return <Appointments key={rest.orgId} {...inside} />;

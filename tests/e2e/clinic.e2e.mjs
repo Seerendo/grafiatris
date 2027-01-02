@@ -101,11 +101,12 @@ describe("clinic", { timeout: 300_000 }, () => {
       "Personas",
       "Duplicados",
       "Equipo",
+      "Roles",
       "Actividad",
       "Catálogos",
     ]);
     await tree(pages.boss).waitFor();
-    assert.deepEqual(await names(pages.boss), ["Equipo", "Actividad", "Catálogos"]);
+    assert.deepEqual(await names(pages.boss), ["Equipo", "Roles", "Actividad", "Catálogos"]);
   });
 
   /** Picks a row of a list, and does something with it in the bar outside. */
@@ -567,6 +568,7 @@ describe("clinic", { timeout: 300_000 }, () => {
       "Personas",
       "Duplicados",
       "Equipo",
+      "Roles",
       "Actividad",
     ]);
     await section(page, "Configuración");

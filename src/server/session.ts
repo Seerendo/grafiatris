@@ -1,6 +1,6 @@
 import type { Sql } from "@/lib/db";
 import { UnauthorizedError } from "@/lib/auth/verify.server";
-import { isRole, type RoleId } from "@/domain/permissions";
+import { rolesWith, type PermissionKey } from "@/domain/permissions";
 
 /** Who asks, read from the database every time: an account that is turned off is out at once. */
 export type Person = {
@@ -11,7 +11,9 @@ export type Person = {
   admin: boolean;
   mustChange: boolean;
   /** What they do in each centre. What waits to be confirmed is not here. */
-  roles: ReadonlyMap<string, readonly RoleId[]>;
+  roles: ReadonlyMap<string, readonly string[]>;
+  /** And what that lets them do there, as each centre has its roles. */
+  keys: ReadonlyMap<string, readonly PermissionKey[]>;
 };
 
 const SEEN_EVERY_MS = 60_000;
@@ -25,9 +27,10 @@ export async function readPerson(sql: Sql, userId: string): Promise<Person> {
       from app_person p join "user" u on u.id = p.user_id
       where p.user_id = ${userId} and p.active and exists (
         select 1 from "session" s where s."userId" = p.user_id and s."expiresAt" > now())`,
-    sql<{ org: string; role: string }>`
-      select org_id as org, role_id as role from app_org_member
-      where user_id = ${userId} and held_at is null`,
+    sql<{ org: string; role: string; name: string | null; keys: string | null }>`
+      select m.org_id as org, m.role_id as role, r.name, r.keys from app_org_member m
+      left join app_role r on r.org_id = m.org_id and r.id = m.role_id
+      where m.user_id = ${userId} and m.held_at is null`,
   ]);
   if (!row) throw new UnauthorizedError();
   const now = Date.now();
@@ -35,11 +38,16 @@ export async function readPerson(sql: Sql, userId: string): Promise<Person> {
     seenAt.set(userId, now);
     await sql`update app_person set last_seen_at = now() where user_id = ${userId}`;
   }
-  const byOrg = new Map<string, RoleId[]>();
+  const byOrg = new Map<string, string[]>();
+  const keys = new Map<string, PermissionKey[]>();
   // The database keeps them apart too (app_apart).
   if (!row.admin)
-    for (const { org, role } of roles)
-      if (isRole(role)) byOrg.set(org, [...(byOrg.get(org) ?? []), role]);
+    for (const { org, role, name, keys: own } of roles) {
+      const row = own === null ? [] : [{ id: role, name, about: "", keys: own, version: 1 }];
+      const held = rolesWith(row).find((one) => one.id === role)?.keys ?? [];
+      byOrg.set(org, [...(byOrg.get(org) ?? []), role]);
+      keys.set(org, [...new Set([...(keys.get(org) ?? []), ...held])]);
+    }
   return {
     id: userId,
     name: row.name,
@@ -47,6 +55,7 @@ export async function readPerson(sql: Sql, userId: string): Promise<Person> {
     admin: row.admin,
     mustChange: row.must,
     roles: byOrg,
+    keys,
   };
 }
 

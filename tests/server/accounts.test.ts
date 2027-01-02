@@ -118,6 +118,78 @@ test("only a centre that nobody directs is given a direction from outside", asyn
   assert.equal(mine.find((one: any) => one.id === branch).institution, "norte");
 });
 
+test("the direction says what each role does in its centre, and makes others", async () => {
+  const list = async () => (await good("rosa", "roleList", admin)).roles as any[];
+  const one = async (id: string) => (await list()).find((role) => role.id === id);
+  const save = (more: object) => ({ ...admin, name: "", keys: [], ...more });
+  await person("nora");
+  await good("rosa", "staffRoles", { ...admin, userId: "nora", roles: ["nursing"] });
+  await bad("nora", "clinicAppointments", admin, /acceso|rol/);
+
+  // Nursing gives appointments too, here and at once, and not in another centre.
+  const nursing = await one("nursing");
+  assert.deepEqual([nursing.changed, nursing.version, nursing.people], [false, 0, ["nora"]]);
+  const more = save({ id: "nursing", keys: [...nursing.keys.slice(1), "clinic.appoint"] });
+  await bad("dora", "roleSave", more, /rol/);
+  await bad("boss", "roleSave", more, /rol/);
+  await bad("eva", "roleSave", more, /rol/);
+  await good("rosa", "roleSave", more);
+  await good("nora", "clinicAppointments", admin);
+  assert.equal((await one("nursing")).changed, true);
+  const south = (await good("eva", "roleList", { orgId: "sur" })).roles as any[];
+  assert.equal(south.find(({ id }) => id === "nursing").keys.includes("clinic.appoint"), false);
+  // Whoever had it open from before does not undo it.
+  await bad("rosa", "roleSave", more, /Otra persona/);
+  await good("rosa", "roleEnd", { ...admin, id: "nursing" });
+  await bad("nora", "clinicAppointments", admin, /acceso|rol/);
+
+  // One of its own: with what it asks for, and never who works there.
+  const made = save({ name: " Turno de  noche ", keys: ["clinic.register", "centre.staff"] });
+  const { id } = await good("rosa", "roleSave", made);
+  const night = await one(id);
+  assert.equal(night.name, "Turno de noche");
+  assert.deepEqual(night.keys, [
+    "clinic.use",
+    "clinic.patients",
+    "clinic.enrol",
+    "clinic.register",
+  ]);
+  await bad("rosa", "roleSave", save({ name: "turno de noche", keys: ["clinic.study"] }), /nombre/);
+  await bad("rosa", "roleSave", save({ name: "ENFERMERÍA", keys: ["clinic.study"] }), /nombre/);
+  await bad("rosa", "roleSave", save({ name: "Nada", keys: ["centre.staff"] }), /función/);
+  await bad("rosa", "roleSave", save({ keys: ["clinic.study"] }), /nombre del rol/);
+  await bad("eva", "staffRoles", { orgId: "sur", userId: "libre", roles: [id] }, /ya no está/);
+  // It adds up with what they had.
+  await good("rosa", "staffRoles", { ...admin, userId: "nora", roles: ["nursing", id] });
+  const { centres: reach } = await good("nora", "clinicReach");
+  for (const key of ["clinic.nurse", "clinic.register"]) assert.ok(reach[0].keys.includes(key));
+  await bad("rosa", "roleEnd", { ...admin, id }, /quítaselo/);
+  await assert.rejects(sql`delete from app_role where id = ${id}`);
+  await good("rosa", "staffRoles", { ...admin, userId: "nora", roles: [] });
+  await good("rosa", "roleEnd", { ...admin, id });
+  await bad("rosa", "staffRoles", { ...admin, userId: "nora", roles: [id] }, /ya no está/);
+  const { events } = await good("rosa", "centreActivity", admin);
+  for (const said of [/Cambió el rol Enfermería.*Citas/, /Creó el rol Turno/, /Borró el rol Turno/])
+    assert.ok(
+      events.some((event: any) => said.test(event.message)),
+      String(said),
+    );
+});
+
+test("nobody gives themselves anything by changing a role they have", async () => {
+  await bad("rosa", "roleSave", { ...admin, id: "director", keys: ["clinic.study"] }, /Dirección/);
+  await bad("rosa", "roleEnd", { ...admin, id: "director" }, /Dirección/);
+  await join("norte", "rosa", "research");
+  await bad("rosa", "roleSave", { ...admin, id: "research", keys: ["clinic.practise"] }, /Tienes/);
+  await bad("rosa", "roleEnd", { ...admin, id: "research" }, /Tienes/);
+  await sql`delete from app_org_member where user_id = 'rosa' and role_id = 'research'`;
+  // Nor by hand.
+  await assert.rejects(sql`insert into app_role (org_id, id, keys)
+    values ('norte', 'director', 'clinic.practise')`);
+  await assert.rejects(sql`insert into app_role (org_id, id, name, keys)
+    values ('norte', 'otro', 'Otro', 'clinic.use,centre.staff')`);
+});
+
 test("a password that somebody else sets leaves the roles waiting to be confirmed", async () => {
   await good("dora", "careWaiting", { orgId: "norte" });
   const { password } = await good("boss", "accountReset", { userId: "dora" });

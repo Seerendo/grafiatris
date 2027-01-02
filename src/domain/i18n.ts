@@ -2,6 +2,7 @@ import { en } from "./i18n/en.ts";
 import { enCare } from "./i18n/en-care.ts";
 import { enEmergency } from "./i18n/en-emergency.ts";
 import { enEmergencyMore } from "./i18n/en-emergency-more.ts";
+import { enRoles } from "./i18n/en-roles.ts";
 import { enUrgent } from "./i18n/en-urgent.ts";
 import { enNursing } from "./i18n/en-nursing.ts";
 
@@ -23,7 +24,15 @@ export function isLocale(value: unknown): value is Locale {
 }
 
 const catalogs: Record<Exclude<Locale, "es">, Record<string, string>> = {
-  en: { ...en, ...enEmergency, ...enEmergencyMore, ...enUrgent, ...enNursing, ...enCare },
+  en: {
+    ...en,
+    ...enEmergency,
+    ...enEmergencyMore,
+    ...enRoles,
+    ...enUrgent,
+    ...enNursing,
+    ...enCare,
+  },
 };
 
 // What is left of «{0} de {1}» without its values fits almost any sentence: it says nothing of

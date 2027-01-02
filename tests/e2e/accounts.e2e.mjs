@@ -134,7 +134,7 @@ describe("accounts", { timeout: 300_000 }, () => {
     rosa = await open();
     await own(rosa, `rosa-${mark}`, given[0], OWN);
     await tree(rosa).waitFor();
-    assert.deepEqual(await names(rosa), ["Equipo", "Actividad", "Catálogos"]);
+    assert.deepEqual(await names(rosa), ["Equipo", "Roles", "Actividad", "Catálogos"]);
     await row(rosa, `rosa-${mark}`).click();
     assert.equal(await tab(rosa).getByRole("button", { name: "Cambiar roles" }).count(), 0);
     await tab(rosa).getByRole("button", { name: "Agregar al equipo" }).click();
@@ -142,11 +142,62 @@ describe("accounts", { timeout: 300_000 }, () => {
     await form.getByLabel("Usuario").fill(`nora-${mark}`);
     await form.getByRole("button", { name: "Buscar" }).click();
     await form.getByLabel("Admisión").check();
-    await form.getByLabel("Enfermería").check();
-    await shot(rosa, "roles");
+    await form.getByLabel("Enfermería", { exact: true }).check();
+    // What they add up to is said before it is given.
+    await form.getByText("Dar y cambiar citas").waitFor();
+    await form.getByText("Atender en enfermería").waitFor();
+    await shot(rosa, "member");
     await form.getByRole("button", { name: "Guardar" }).click();
     await row(rosa, `nora-${mark}`).filter({ hasText: "Admisión, Enfermería" }).waitFor();
     await shot(rosa, "team");
+  });
+
+  test("the direction sees what each role does, changes it and makes others", async () => {
+    await section(rosa, "Roles");
+    await row(rosa, "Enfermería").waitFor();
+    await shot(rosa, "roles");
+    const form = tab(rosa).locator('[data-ui="role-form"]');
+    await row(rosa, "Dirige el centro").dblclick();
+    await form.getByText("no se cambia").waitFor();
+    assert.equal(await form.getByRole("button", { name: "Guardar" }).count(), 0);
+    assert.equal(await form.getByLabel("Cambiar los catálogos del centro").isDisabled(), true);
+    await form.getByRole("button", { name: "Volver" }).click();
+    await row(rosa, "Mide, administra").click();
+    await tab(rosa).getByRole("button", { name: "Editar" }).click();
+    await form.getByText("Nora Inventada").waitFor();
+    await form.getByLabel("Dar y cambiar citas").check();
+    await shot(rosa, "role");
+    await form.getByRole("button", { name: "Guardar" }).click();
+    await row(rosa, "Mide, administra").filter({ hasText: "Modificado" }).waitFor();
+    await tab(rosa).getByRole("button", { name: "Restablecer" }).click();
+    await rosa.getByRole("dialog").getByRole("button", { name: "Restablecer" }).click();
+    await rosa.getByText("Modificado").waitFor({ state: "detached" });
+    // A copy of it begins with what it does, and what something needs comes with it.
+    await tab(rosa).getByRole("button", { name: "Copiar" }).click();
+    await form.getByRole("button", { name: "Guardar" }).click();
+    await form.getByText("Escribe el nombre del rol.").waitFor();
+    await form.getByLabel("Nombre del rol").fill("Enfermería de noche");
+    await form.getByLabel("Cambiar sus datos y unir duplicados").check();
+    assert.equal(await form.getByLabel("Ver quiénes son").isDisabled(), true);
+    await shot(rosa, "new-role");
+    await form.getByRole("button", { name: "Guardar" }).click();
+    await row(rosa, "Enfermería de noche").filter({ hasText: "Creado aquí" }).waitFor();
+    await rosa.setViewportSize({ width: 390, height: 844 });
+    await shot(rosa, "roles-phone");
+    await tab(rosa).getByRole("button", { name: "Editar" }).click();
+    await shot(rosa, "role-phone");
+    const body = form.locator("[data-form-body]");
+    assert.ok(await body.evaluate((box) => box.scrollWidth <= box.clientWidth));
+    await form.getByRole("button", { name: "Volver" }).click();
+    await rosa.setViewportSize({ width: 1280, height: 860 });
+    await section(rosa, "Equipo");
+    await row(rosa, `nora-${mark}`).dblclick();
+    await tab(rosa).locator('[data-ui="staff-form"]').getByLabel("Enfermería de noche").check();
+    await rosa.setViewportSize({ width: 390, height: 844 });
+    await shot(rosa, "member-phone");
+    await rosa.setViewportSize({ width: 1280, height: 860 });
+    await tab(rosa).getByRole("button", { name: "Guardar" }).click();
+    await row(rosa, `nora-${mark}`).filter({ hasText: "Enfermería de noche" }).waitFor();
   });
 
   test("what is being written waits for its owner when the session ends", async () => {

@@ -5,9 +5,8 @@ import { useMe } from "@/app/me";
 import { refreshScreen } from "@/app/screen";
 import type { InTab } from "@/components/clinic/ClinicScreen";
 import { NoMatch } from "@/components/clinic/parts";
-import { CHECK } from "@/components/clinic/PatientFields";
 import { DataTable } from "@/components/modules/DataTable";
-import { ROW, TextInput } from "@/components/modules/fields";
+import { TextInput } from "@/components/modules/fields";
 import { FormPage } from "@/components/modules/FormPage";
 import { Bar, ListPage } from "@/components/modules/ListPage";
 import { Part } from "@/components/modules/parts";
@@ -16,24 +15,28 @@ import { useUnsaved } from "@/components/modules/tabs";
 import { BAR, PLAIN, PRIMARY } from "@/components/modules/text";
 import type { Column } from "@/components/modules/use-columns";
 import { SearchField } from "@/components/ui/SearchField";
-import { ROLE_IDS, ROLES, type RoleId } from "@/domain/permissions";
+import type { Role } from "@/domain/permissions";
 import { foldText } from "@/domain/search-text";
 import { centreBranch, staffFind, staffList, staffRoles } from "@/server/accounts.functions";
 import { NewCentre } from "./Centres";
 import { NoRows, Tag, useDoing, useRead, Wrong } from "./parts";
+import { Abilities, Modules } from "./role-parts";
+import { roleAbout, roleName } from "./role-text";
 
 type Known = { id: string; name: string; login: string };
-type Member = Known & { active: boolean; held: boolean; roles: RoleId[] };
-const COLUMNS: Column<Member>[] = [
+type Member = Known & { active: boolean; held: boolean; roles: string[] };
+const columnsOf = (roles: readonly Role[]): Column<Member>[] => [
   { id: "name", name: "Nombre", cell: (one) => one.name, long: true },
   { id: "login", name: "Usuario", cell: (one) => one.login },
   {
     id: "roles",
     name: "Roles",
     cell: (one) =>
-      ROLE_IDS.filter((id) => one.roles.includes(id))
-        .map((id) => t(ROLES[id].name))
+      roles
+        .filter(({ id }) => one.roles.includes(id))
+        .map(roleName)
         .join(", "),
+    long: true,
   },
   {
     id: "state",
@@ -79,10 +82,11 @@ export function Team({ orgId, centres, seen, onChanged, onTell }: InTab) {
           onTell={onTell}
         />
       ) : open ? (
-        <Roles
+        <MemberRoles
           orgId={orgId}
           member={open === "new" ? undefined : open}
           staff={said?.staff ?? []}
+          all={said?.roles ?? []}
           onBack={back}
           onSaved={() => {
             back();
@@ -147,7 +151,7 @@ export function Team({ orgId, centres, seen, onChanged, onTell }: InTab) {
             <DataTable
               name="staff"
               label={t("Equipo")}
-              columns={COLUMNS}
+              columns={columnsOf(said?.roles ?? [])}
               rows={shown}
               keyOf={({ id }) => id}
               chosen={picked}
@@ -168,10 +172,11 @@ export function Team({ orgId, centres, seen, onChanged, onTell }: InTab) {
 }
 
 /** What somebody does in the centre; one who is not in it yet is found first, by their login. */
-function Roles({
+function MemberRoles({
   orgId,
   member,
   staff,
+  all,
   onBack,
   onSaved,
   onTell,
@@ -179,14 +184,16 @@ function Roles({
   orgId: string;
   member?: Member;
   staff: readonly Member[];
+  /** Those of the centre. */
+  all: readonly Role[];
   onBack: () => void;
   onSaved: () => void;
   onTell: (change: { dirty: boolean }) => void;
 }) {
   const [login, setLogin] = useState("");
   const [found, setFound] = useState<Known | null>(member ?? null);
-  const [had, setHad] = useState<readonly RoleId[]>(member?.roles ?? []);
-  const [roles, setRoles] = useState<readonly RoleId[]>(had);
+  const [had, setHad] = useState<readonly string[]>(member?.roles ?? []);
+  const [roles, setRoles] = useState<readonly string[]>(had);
   const [tried, setTried] = useState(false);
   const { busy, error, setError, send } = useSending();
   const dirty = found ? [...roles].sort().join() !== [...had].sort().join() : Boolean(login);
@@ -228,24 +235,53 @@ function Roles({
       }}
     >
       {found ? (
-        <Part title={t("Roles")}>
-          <div className={ROW}>
-            {ROLE_IDS.map((id) => (
-              <label key={id} className={CHECK}>
-                <input
-                  type="checkbox"
-                  checked={roles.includes(id)}
-                  onChange={(event) =>
-                    setRoles(
-                      event.target.checked ? [...roles, id] : roles.filter((one) => one !== id),
-                    )
-                  }
-                />
-                {t(ROLES[id].name)}
-              </label>
-            ))}
-          </div>
-        </Part>
+        <>
+          <Part title={t("Roles")}>
+            <p className="text-sm text-muted">
+              {t("Puedes dar varios: se suman. Qué hace cada uno se cambia en Roles.")}
+            </p>
+            <div className="grid gap-2 @3xl:grid-cols-2">
+              {all.map((role) => (
+                <label
+                  key={role.id}
+                  className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md border border-line p-3 text-sm has-checked:border-accent has-checked:bg-accent/10"
+                >
+                  <input
+                    type="checkbox"
+                    className="mt-0.5"
+                    aria-label={roleName(role)}
+                    checked={roles.includes(role.id)}
+                    onChange={(event) =>
+                      setRoles(
+                        event.target.checked
+                          ? [...roles, role.id]
+                          : roles.filter((one) => one !== role.id),
+                      )
+                    }
+                  />
+                  <span className="min-w-0 space-y-1">
+                    <span className="block font-medium">{roleName(role)}</span>
+                    {role.about ? (
+                      <span className="block text-xs text-muted">{roleAbout(role)}</span>
+                    ) : null}
+                    <Modules keys={role.keys} />
+                  </span>
+                </label>
+              ))}
+            </div>
+          </Part>
+          <Part title={t("Qué podrá hacer")}>
+            {roles.length ? (
+              <Abilities
+                keys={all.filter(({ id }) => roles.includes(id)).flatMap(({ keys }) => keys)}
+              />
+            ) : (
+              <p className="text-sm text-muted">
+                {t("Sin roles no está en el equipo del centro.")}
+              </p>
+            )}
+          </Part>
+        </>
       ) : (
         <Part title={t("Cuenta")}>
           <TextInput

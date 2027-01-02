@@ -4,6 +4,8 @@ There is no role for everything, and it is the database that refuses it, not onl
 
 ## Who there is
 
+This is how the roles come. [Each centre may change what they do](#the-roles-of-a-centre), all but **Dirección**, and make others.
+
 | Who                       | Does                                                                                                                     | Sees of a patient                                        |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
 | Runs the installation     | Accounts, centres, which parts are on, and the first direction                                                           | **Nothing**, and cannot have a role in a centre          |
@@ -19,8 +21,23 @@ one institution share the patients, since the patient is one.
 
 Everybody comes in to the same tree, with only the lines that are theirs: whoever runs the installation has **Administración** and nothing of care.
 
-The keys of each role are in [`src/domain/permissions.ts`](../src/domain/permissions.ts). Everything of a patient goes through one
+What each role comes with, and the list of all that can be given, are in [`src/domain/permissions.ts`](../src/domain/permissions.ts); what a centre changed is in the table `app_role`. Everything of a patient goes through one
 door, [`src/server/clinic/door.ts`](../src/server/clinic/door.ts): is the part on, does this person have the key **in that centre**.
+
+## The roles of a centre
+
+In **Administración → Roles**, its direction sees what each role opens, module by module, and changes it. It makes others too, from nothing or as a copy of one: «Enfermería de noche», which also registers patients and gives appointments.
+
+- **For one person, give them one more role**, in **Equipo**: they add up, and the form says all that they will be able to do together. **For all who have a role, change the role.**
+- A change is of that centre and no other, and applies at once to whoever has the role, without signing in again.
+- What something needs comes with it: nobody gives appointments without seeing who the patients are.
+- A role that came with the system can be put back as it came. One made in the centre is deleted once nobody has it.
+- **Dirección** is the same everywhere. To say who works in a centre, and as what, is only of it and goes in no other role: the database refuses it.
+- **Nobody changes a role they have**, for it would be to give it to themselves: somebody else of the direction does.
+- What was added and taken away is written in **Actividad**, with who did it.
+- A part that is off in the installation opens nothing, even if the role has it, and the form says so.
+
+To give **Atender y recetar** is to open the clinical record, with its reasons, to whoever has that role. The direction answers for who gets it: nothing checks that they are a physician.
 
 ## What keeps them apart
 
@@ -58,6 +75,7 @@ that patient. Each record they take goes to **Motivos de acceso** as if a physic
 
 - **Whoever has the server.** With the database and the file of the key, a record opens. Keep the key where whoever keeps the
   copies does not reach, and few people with access to that machine.
+- **A role that is given too much.** One that attends and also reviews the accesses is possible, as it was to give both roles to one person. Nobody reviews their own, and it stays in the log.
 - **Two people who agree, or one with two accounts.** Making a centre's direction out of a second account of one's own is possible
   only while the centre has none, and it stays in the log.
 - **A reason that is not true.** What is written opens the record at once, so an emergency never waits; it is the review that finds

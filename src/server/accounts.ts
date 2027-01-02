@@ -3,9 +3,10 @@ import { hashPassword } from "better-auth/crypto";
 import { centreDetails, type CentreDetails } from "@/domain/centres";
 import { validTaxId } from "@/domain/clinic-papers";
 import { LOGIN, mailOf, type Me } from "@/domain/accounts";
-import { ROLES, type RoleId } from "@/domain/permissions";
 import type { Sql } from "@/lib/db";
+import { AccountError } from "@/server/account-error";
 import { logActivity } from "@/server/audit";
+import { rolesIn } from "@/server/roles";
 import { placeName, placesIn } from "@/server/clinic/ecuador-places";
 import { endSessions, requirePerson, type Person } from "@/server/session";
 
@@ -15,7 +16,7 @@ import { endSessions, requirePerson, type Person } from "@/server/session";
  * of each; the direction says who works there and as what. Neither sees a patient, and nobody
  * gives a role to themselves.
  */
-export class AccountError extends Error {}
+
 type In<Input> = (context: { sql: Sql; person: Person }, input: Input) => Promise<object>;
 
 function door<Input>(allowed: (person: Person, input: Input) => boolean, run: In<Input>) {
@@ -366,7 +367,7 @@ export async function listStaff({ sql }: { sql: Sql }, { orgId }: { orgId: strin
     name: string;
     login: string;
     active: boolean;
-    role: RoleId;
+    role: string;
     held: boolean;
   }>`
     select m.user_id as id, u.name, p.login, p.active, m.role_id as role,
@@ -374,14 +375,14 @@ export async function listStaff({ sql }: { sql: Sql }, { orgId }: { orgId: strin
     from app_org_member m join "user" u on u.id = m.user_id
     join app_person p on p.user_id = m.user_id
     where m.org_id = ${orgId} order by lower(u.name), p.login, m.role_id`;
-  const staff = new Map<string, Omit<(typeof rows)[number], "role"> & { roles: RoleId[] }>();
+  const staff = new Map<string, Omit<(typeof rows)[number], "role"> & { roles: string[] }>();
   for (const { role, ...one } of rows) {
     const had = staff.get(one.id) ?? { ...one, roles: [] };
     had.roles.push(role);
     had.held ||= one.held;
     staff.set(one.id, had);
   }
-  return { staff: [...staff.values()] };
+  return { staff: [...staff.values()], roles: await rolesIn(sql, orgId) };
 }
 
 /** By the whole of their login: there is no list of everybody to look through. */
@@ -400,11 +401,15 @@ export async function findAccount(
 /** All the roles of somebody in a centre, as they are to be. Confirms the ones that waited. */
 export async function setRoles(
   { sql, person }: { sql: Sql; person: Person },
-  { orgId, userId, roles }: { orgId: string; userId: string; roles: readonly RoleId[] },
+  { orgId, userId, roles }: { orgId: string; userId: string; roles: readonly string[] },
 ) {
   if (userId === person.id) throw new AccountError("Nadie se da ni se quita roles a sí mismo.");
   const { login } = await accountOf(sql, userId);
   await sql.transaction(async (tx) => {
+    // None of them is removed meanwhile.
+    await tx`select 1 from app_role where org_id = ${orgId} for key share`;
+    const given = (await rolesIn(tx, orgId)).filter(({ id }) => roles.includes(id));
+    if (given.length !== new Set(roles).size) throw new AccountError("Ese rol ya no está.");
     await tx`delete from app_org_member where org_id = ${orgId} and user_id = ${userId}
       and role_id <> all (string_to_array(${roles.join()}, ','))`;
     for (const role of new Set(roles))
@@ -416,8 +421,8 @@ export async function setRoles(
       ...by(person),
       orgId,
       area: "Equipo",
-      message: roles.length
-        ? `Dejó a ${login} con: ${roles.map((id) => ROLES[id].name).join(", ")}`
+      message: given.length
+        ? `Dejó a ${login} con: ${given.map(({ name }) => name).join(", ")}`
         : `Quitó a ${login} del centro`,
     });
   });
